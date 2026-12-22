@@ -1,0 +1,23 @@
+/** Async data API. Every call simulates a network round trip; swap bodies for fetch() when pec_server is ready. */
+export * as realEstateApi from "./real-estate.ts";
+export * as eventsApi from "./events.ts";
+export * as ecommerceApi from "./ecommerce.ts";
+export * as financeApi from "./finance.ts";
+export * as operationsApi from "./operations.ts";
+export * as complianceApi from "./compliance.ts";
+export * as peopleApi from "./people.ts";
+export * as authApi from "./auth.ts";
+export { ApiError, FAIL_FLAG } from "./client.ts";
+export { useDb, useMutation, useQuery } from "./use-query.ts";
+export * as homeApi from "./home.ts";
+export * as draftsApi from "./drafts.ts";
+export * as reportsApi from "./reports.ts";
+export * as recordsApi from "./records.ts";
+export * as setupApi from "./setup.ts";
+export * as importsApi from "./imports.ts";
+export * as accessApi from "./access.ts";
+export * as auditApi from "./audit.ts";
+export * as settingsApi from "./settings.ts";
+export * as profileApi from "./profile.ts";
+export * as payrollTaxApi from "./payroll-tax.ts";
+export * as receiptsApi from "./receipts.ts";
