@@ -1,6 +1,5 @@
 "use client";
 
-import { IS_API } from "@/data/api/source";
 import { useOrgDb } from "@/data/api/org-db";
 import Link from "next/link";
 import { useCan, useSession } from "@/components/auth/session";
@@ -9,7 +8,6 @@ import { EmptyState, NoResultsState } from "@/components/blocks/states";
 import { ModuleBadge, type ModuleKey } from "@/components/ui/indicators";
 import { SearchInput } from "@/components/ui/search-input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { myActivity } from "@/data/api/profile";
 import { addDays, now, today } from "@/data/clock";
 import { auditModule } from "@/domain/audit";
 import type { Module } from "@/domain/permissions";
@@ -59,7 +57,7 @@ export function MyActivityPage() {
   const from =
     range === "all" ? "" : addDays(today(), range === "7d" ? -7 : -30);
   // The server already returns only my events.
-  const all = IS_API ? db.auditEvents : myActivity(db, user);
+  const all = db.auditEvents;
   const needle = q.trim().toLowerCase();
   const rows = all.filter(
     (e) =>

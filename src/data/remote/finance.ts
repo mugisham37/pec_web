@@ -1,15 +1,15 @@
-/** Server implementation of `demo/finance.ts`: same exports, same signatures. See docs/integration-B0.md. */
+/** Server implementation of `data/contracts/finance.ts`. See docs/integration-B0.md. */
 import { ifMatch } from "../http/versions.ts";
 import type { Account, Approval, Bill, Invoice, LedgerAccount, Transaction } from "../../domain/index.ts";
 import { today } from "../clock.ts";
-import type * as demo from "../demo/finance.ts";
-import { ApiError, http, newKey, type Page } from "../http/client.ts";
+import type * as contract from "../contracts/finance.ts";
+import { ApiError, http, newKey  } from "../http/client.ts";
 import { wire } from "./finance-wire.ts";
 
 // Constants and synchronous helpers.
 export { splitErrors, invoiceIssueErrors, billErrors } from "../rules/finance.ts";
 
-/* eslint-disable @typescript-eslint/no-explicit-any -- wire rows; the exported `typeof demo.x` is the contract */
+/* eslint-disable @typescript-eslint/no-explicit-any -- wire rows; the exported `typeof contract.x` is the contract */
 type Row = any;
 
 const enc = encodeURIComponent;
@@ -56,7 +56,7 @@ const tx = (id: string) => {
 
 /** A token names the server's undo command: "<kind>|<args…>". */
 const token = (...parts: string[]) => parts.join("|");
-export const undoFinance: typeof demo.undoFinance = async (t) => {
+export const undoFinance: typeof contract.undoFinance = async (t) => {
   const [kind, a, b, c] = t.split("|") as [string, string, string, string];
   const ref = enc(a ?? "");
   if (kind === "match" || kind === "transfer" || kind === "split") await post(`/transactions/${ref}/${kind}/undo`);
@@ -74,15 +74,15 @@ const listAccounts = async () => {
   const rows = await optional(get<Row[]>("/accounts"), []);
   return rows.map(({ balance, series, ...account }: Row) => ({ account: account as Account, balance: balance as number, trend: series as number[] }));
 };
-export const getFinanceRefs: typeof demo.getFinanceRefs = async () => {
+export const getFinanceRefs: typeof contract.getFinanceRefs = async () => {
   const [rows, ledgerAccounts] = await Promise.all([listAccounts(), optional(get<LedgerAccount[]>("/ledger-accounts"), [])]);
   return { rows, ledgerAccounts };
 };
-export const getAccounts: typeof demo.getAccounts = async () => {
+export const getAccounts: typeof contract.getAccounts = async () => {
   const rows = await listAccounts();
   return { rows, total: rows.reduce((s, r) => s + r.balance, 0) };
 };
-export const getBillingParties: typeof demo.getBillingParties = async () => {
+export const getBillingParties: typeof contract.getBillingParties = async () => {
   const [customers, tenancies] = await Promise.all([
     optional(all("/customers", { kind: "company" }).then((p) => p.items), []),
     optional(all("/tenancies").then((p) => p.items), []),
@@ -91,21 +91,21 @@ export const getBillingParties: typeof demo.getBillingParties = async () => {
   const party = (type: "customer" | "tenant") => (p: Row) => ({ type, id: p.id, name: p.name, tin: p.tin, email: p.email, phone: p.phone, address: p.address });
   return [...customers.map((c) => party("customer")(c.customer)), ...[...tenants.values()].map(party("tenant"))];
 };
-export const createAccount: typeof demo.createAccount = async ({ number, openingBalance, ...input }) => {
+export const createAccount: typeof contract.createAccount = async ({ number, openingBalance, ...input }) => {
   const digits = number.replace(/\D/g, "");
   return post<Account & { createdBy: string }>("/accounts", { ...input, numberMasked: digits ? `••${digits.slice(-4)}` : "—", openingBalance: String(openingBalance), openingDate: today() });
 };
-export const transfer: typeof demo.transfer = async ({ fromId, toId, amount, purpose, date }) =>
+export const transfer: typeof contract.transfer = async ({ fromId, toId, amount, purpose, date }) =>
   post("/transfers", { fromAccountId: fromId, toAccountId: toId, amount: String(amount), purpose, date });
-export const reverseTransfer: typeof demo.reverseTransfer = async (transferId) => {
+export const reverseTransfer: typeof contract.reverseTransfer = async (transferId) => {
   await post(`/transfers/${enc(transferId)}/reverse`);
 };
-export const getFinanceOverview: typeof demo.getFinanceOverview = async (cur, prev) =>
+export const getFinanceOverview: typeof contract.getFinanceOverview = async (cur, prev) =>
   get("/finance/overview", { from: cur.from, to: cur.to, prevFrom: prev.from, prevTo: prev.to });
 
 /* ───────────── Transactions ───────────── */
 
-export const getTransactions: typeof demo.getTransactions = async (f) => {
+export const getTransactions: typeof contract.getTransactions = async (f) => {
   const page = await get("/transactions", {
     view: f.view,
     from: f.from,
@@ -120,7 +120,7 @@ export const getTransactions: typeof demo.getTransactions = async (f) => {
   });
   return { rows: page.items.map(toTx), counts: page.counts, totals: page.totals, nextCursor: page.nextCursor ?? null };
 };
-export const getTransaction: typeof demo.getTransaction = async (ref) => {
+export const getTransaction: typeof contract.getTransaction = async (ref) => {
   const d = await get(`/transactions/${enc(ref)}`);
   return {
     tx: toTx(d.tx),
@@ -135,12 +135,12 @@ export const getTransaction: typeof demo.getTransaction = async (ref) => {
     locked: d.locked,
   };
 };
-export const matchTransaction: typeof demo.matchTransaction = async (txId, invoiceId) => {
+export const matchTransaction: typeof contract.matchTransaction = async (txId, invoiceId) => {
   const ref = tx(txId).ref;
   const r = await post(`/transactions/${enc(ref)}/match`, { invoiceId });
   return { token: token("match", ref), invoice: { id: invoiceId, ref: r.invoice } as Invoice, overpaid: r.overpaid };
 };
-export const categoriseTransaction: typeof demo.categoriseTransaction = async (txId, input) => {
+export const categoriseTransaction: typeof contract.categoriseTransaction = async (txId, input) => {
   const before = tx(txId);
   await http.patch(`/transactions/${enc(before.ref)}/category`, input, ifMatch(txId));
   const ledger = await optional(get<LedgerAccount[]>("/ledger-accounts"), []);
@@ -149,17 +149,17 @@ export const categoriseTransaction: typeof demo.categoriseTransaction = async (t
     category: ledger.find((l) => l.code === input.ledgerCode)?.name ?? input.ledgerCode,
   };
 };
-export const markAsTransfer: typeof demo.markAsTransfer = async (txId, counterAccountId) => {
+export const markAsTransfer: typeof contract.markAsTransfer = async (txId, counterAccountId) => {
   const ref = tx(txId).ref;
   const r = await post(`/transactions/${enc(ref)}/transfer`, { counterAccountId });
   return { token: token("transfer", ref), counter: r.counter, found: r.found };
 };
-export const excludeTransaction: typeof demo.excludeTransaction = async (txId) => {
+export const excludeTransaction: typeof contract.excludeTransaction = async (txId) => {
   const ref = tx(txId).ref;
   await post(`/transactions/${enc(ref)}/exclude`);
   return { token: token("exclude", ref) };
 };
-export const splitTransaction: typeof demo.splitTransaction = async (txId, parts) => {
+export const splitTransaction: typeof contract.splitTransaction = async (txId, parts) => {
   const ref = tx(txId).ref;
   await post(`/transactions/${enc(ref)}/split`, { parts: parts.map((p) => ({ ...p, amount: String(p.amount) })) });
   return { token: token("split", ref) };
@@ -167,10 +167,10 @@ export const splitTransaction: typeof demo.splitTransaction = async (txId, parts
 
 /* ───────────── Reports, budgets ───────────── */
 
-export const getPnl: typeof demo.getPnl = async (cur, cmp) => get("/reports/pnl", { from: cur.from, to: cur.to, cmpFrom: cmp.from, cmpTo: cmp.to });
-export const getTrialBalance: typeof demo.getTrialBalance = async (asOf) => get("/reports/trial-balance", { asOf });
-export const getBalanceSheet: typeof demo.getBalanceSheet = async (asOf, compareAsOf) => get("/reports/balance-sheet", { asOf, compareAsOf });
-export const getPnlDrill: typeof demo.getPnlDrill = async (code, column, span) => {
+export const getPnl: typeof contract.getPnl = async (cur, cmp) => get("/reports/pnl", { from: cur.from, to: cur.to, cmpFrom: cmp.from, cmpTo: cmp.to });
+export const getTrialBalance: typeof contract.getTrialBalance = async (asOf) => get("/reports/trial-balance", { asOf });
+export const getBalanceSheet: typeof contract.getBalanceSheet = async (asOf, compareAsOf) => get("/reports/balance-sheet", { asOf, compareAsOf });
+export const getPnlDrill: typeof contract.getPnlDrill = async (code, column, span) => {
   const d = await get("/reports/pnl/drill", { ledgerCode: code, column, from: span.from, to: span.to });
   // Journal lines: those that moved no money (invoices, bills) have no transaction ref.
   return {
@@ -178,8 +178,8 @@ export const getPnlDrill: typeof demo.getPnlDrill = async (code, column, span) =
     rows: d.rows.map((r: Row, i: number) => ({ ...r, id: String(i), ref: r.ref ?? "", description: r.memo, counterparty: r.counterparty ?? r.sourceType ?? "" }) as Transaction),
   };
 };
-export const getBudgetOverview: typeof demo.getBudgetOverview = async (fy) => get("/budgets", { fy });
-export const changeBudget: typeof demo.changeBudget = async (c) => {
+export const getBudgetOverview: typeof contract.getBudgetOverview = async (fy) => get("/budgets", { fy });
+export const changeBudget: typeof contract.changeBudget = async (c) => {
   const r = await post("/budgets/changes", { ...c, amount: String(c.amount) });
   return r.applied ? { applied: true as const, token: "" } : { applied: false as const, approver: r.approver as string };
 };
@@ -190,7 +190,7 @@ function toInvoice({ state, totals, payment, order, ...invoice }: Row) {
   return { invoice: seen(invoice as Invoice), state, totals, payment: payment && toTx(payment), order };
 }
 /** The server validates optional customer fields, so half-typed ones are left out. */
-function invoiceBody(p: Partial<demo.InvoiceDraft>) {
+function invoiceBody(p: Partial<contract.InvoiceDraft>) {
   const c = p.customer;
   return {
     departmentId: p.departmentId,
@@ -207,98 +207,98 @@ function invoiceBody(p: Partial<demo.InvoiceDraft>) {
     lines: p.lines?.map((l) => ({ description: l.description, quantity: l.quantity > 0 ? l.quantity : 1, unitPrice: String(Math.max(0, Math.round(l.unitPrice || 0))), vat: l.vat })),
   };
 }
-export const listInvoices: typeof demo.listInvoices = async () => (await all("/invoices")).items.map(toInvoice);
-export const pageInvoices: typeof demo.pageInvoices = async (p) => {
+export const listInvoices: typeof contract.listInvoices = async () => (await all("/invoices")).items.map(toInvoice);
+export const pageInvoices: typeof contract.pageInvoices = async (p) => {
   const d = await get("/invoices", p);
   return { ...d, nextCursor: d.nextCursor ?? null, items: d.items.map(toInvoice) };
 };
-export const getInvoice: typeof demo.getInvoice = async (ref) => toInvoice(await get(`/invoices/${enc(ref)}`));
-export const createInvoice: typeof demo.createInvoice = async (input) => toInvoice(await post("/invoices", invoiceBody(input))).invoice;
-export const saveInvoiceDraft: typeof demo.saveInvoiceDraft = async (id, patch) => {
+export const getInvoice: typeof contract.getInvoice = async (ref) => toInvoice(await get(`/invoices/${enc(ref)}`));
+export const createInvoice: typeof contract.createInvoice = async (input) => toInvoice(await post("/invoices", invoiceBody(input))).invoice;
+export const saveInvoiceDraft: typeof contract.saveInvoiceDraft = async (id, patch) => {
   await http.patch(`/invoices/${refOf(id)}`, invoiceBody(patch), ifMatch(id));
   return { savedAt: new Date().toISOString() };
 };
-export const discardInvoiceDraft: typeof demo.discardInvoiceDraft = async (id) => {
+export const discardInvoiceDraft: typeof contract.discardInvoiceDraft = async (id) => {
   await http.delete(`/invoices/${refOf(id)}`);
 };
-export const issueInvoice: typeof demo.issueInvoice = async (id, sentVia = []) => post(`/invoices/${refOf(id)}/issue`, { sentVia });
-export const voidInvoice: typeof demo.voidInvoice = async (id, reason) => {
+export const issueInvoice: typeof contract.issueInvoice = async (id, sentVia = []) => post(`/invoices/${refOf(id)}/issue`, { sentVia });
+export const voidInvoice: typeof contract.voidInvoice = async (id, reason) => {
   await post(`/invoices/${refOf(id)}/void`, { reason });
 };
-export const recordInvoicePayment: typeof demo.recordInvoicePayment = async (id, accountId) => {
+export const recordInvoicePayment: typeof contract.recordInvoicePayment = async (id, accountId) => {
   await post(`/invoices/${refOf(id)}/payments`, { accountId });
 };
 
 /* ───────────── Bills ───────────── */
 
 const toBill = (b: Row) => seen(b as Bill);
-export const listBills: typeof demo.listBills = async () => (await all("/bills")).items.map(({ total, ...b }: Row) => ({ bill: toBill(b), total }));
-export const getBills: typeof demo.getBills = async (view) => {
+export const listBills: typeof contract.listBills = async () => (await all("/bills")).items.map(({ total, ...b }: Row) => ({ bill: toBill(b), total }));
+export const getBills: typeof contract.getBills = async (view) => {
   const page = await all("/bills", { view });
   return { rows: page.items.map(toBill), counts: page.counts };
 };
-export const pageBills: typeof demo.pageBills = async (p) => {
+export const pageBills: typeof contract.pageBills = async (p) => {
   const d = await get("/bills", p);
   return { ...d, nextCursor: d.nextCursor ?? null, items: d.items.map(({ total, ...b }: Row) => toBill(b)) };
 };
-export const getBill: typeof demo.getBill = async (ref) => {
+export const getBill: typeof contract.getBill = async (ref) => {
   const { total, duplicate, last, approvals, ...bill } = await get(`/bills/${enc(ref)}`);
   return { bill: toBill(bill), total, duplicate, last, approvals: approvals.map((a: Row) => ({ ...a.approval, ...a.step }) as Approval) };
 };
-export const saveBill: typeof demo.saveBill = async (id, { net, vat, withholding, ...patch }) => {
+export const saveBill: typeof contract.saveBill = async (id, { net, vat, withholding, ...patch }) => {
   const str = (n?: number) => (n === undefined ? undefined : String(n));
   await http.patch(`/bills/${refOf(id)}`, { ...patch, net: str(net), vat: str(vat), withholding: str(withholding) }, ifMatch(id));
 };
-export const rejectBill: typeof demo.rejectBill = async (id, reason) => {
+export const rejectBill: typeof contract.rejectBill = async (id, reason) => {
   // The server has no supplier notification yet, so the flag is not sent.
   const ref = refs.get(id) ?? id;
   await post(`/bills/${enc(ref)}/reject`, { reason });
   return { token: token("reject", ref) };
 };
-export const scheduleBill: typeof demo.scheduleBill = async (id, date, accountId) => {
+export const scheduleBill: typeof contract.scheduleBill = async (id, date, accountId) => {
   await post(`/bills/${refOf(id)}/schedule`, { date, accountId });
 };
-export const unscheduleBill: typeof demo.unscheduleBill = async (id) => {
+export const unscheduleBill: typeof contract.unscheduleBill = async (id) => {
   await http.delete(`/bills/${refOf(id)}/schedule`);
 };
-export const approveBill: typeof demo.approveBill = async (id, payFrom) => {
+export const approveBill: typeof contract.approveBill = async (id, payFrom) => {
   const r = await post(`/bills/${refOf(id)}/approve`, { payFrom });
   if (r.status === "pending-approval") return { status: r.status, approver: String(r.approverRole ?? "the next approver").replace("-", " ") };
   return r.status === "paid" ? { status: r.status, reference: r.reference as string, total: r.total as number } : { status: "approved" as const };
 };
-export const approveBills: typeof demo.approveBills = async (ids) => {
+export const approveBills: typeof contract.approveBills = async (ids) => {
   const r = await post("/bills/approve", { ids });
   return { approved: r.approved, routed: r.sentOn };
 };
 
 /* ───────────── Reconciliation ───────────── */
 
-export const listReconciliations: typeof demo.listReconciliations = async () => get("/reconciliations");
-export const getReconciliation: typeof demo.getReconciliation = async (accountSlug, period) => {
+export const listReconciliations: typeof contract.listReconciliations = async () => get("/reconciliations");
+export const getReconciliation: typeof contract.getReconciliation = async (accountSlug, period) => {
   const w = await get(`/accounts/${enc(accountSlug)}/reconciliations/${enc(period)}`);
   return w.empty ? w : { ...w, books: w.books.map(toTx), outstanding: w.outstanding.map(toTx) };
 };
-export const matchStatementLine: typeof demo.matchStatementLine = async (lineId, txId) => {
+export const matchStatementLine: typeof contract.matchStatementLine = async (lineId, txId) => {
   await post(`/statement-lines/${enc(lineId)}/match`, { txId });
   refs.set(lineId, txId); // so Unmatch can be undone
 };
-export const unmatchStatementLine: typeof demo.unmatchStatementLine = async (lineId, matchedTxId) => {
+export const unmatchStatementLine: typeof contract.unmatchStatementLine = async (lineId, matchedTxId) => {
   await http.delete(`/statement-lines/${enc(lineId)}/match`);
   return { token: token("unmatch", lineId, matchedTxId ?? refs.get(lineId) ?? "") };
 };
-export const createEntryFromLine: typeof demo.createEntryFromLine = async (lineId, input) => {
+export const createEntryFromLine: typeof contract.createEntryFromLine = async (lineId, input) => {
   await post(`/statement-lines/${enc(lineId)}/entry`, input);
   const ledger = await optional(get<LedgerAccount[]>("/ledger-accounts"), []);
   return { token: token("entry", lineId), name: ledger.find((l) => l.code === input.ledgerCode)?.name ?? input.ledgerCode };
 };
-export const importStatement: typeof demo.importStatement = async (accountId, period) => post(`/accounts/${enc(accountId)}/statements`, { period });
-export const finishReconciliation: typeof demo.finishReconciliation = async (accountId, period) => {
+export const importStatement: typeof contract.importStatement = async (accountId, period) => post(`/accounts/${enc(accountId)}/statements`, { period });
+export const finishReconciliation: typeof contract.finishReconciliation = async (accountId, period) => {
   await post(`/accounts/${enc(accountId)}/reconciliations/${enc(period)}/finish`);
 };
 
 /* ───────────── Month-end close ───────────── */
 
-export const getClose: typeof demo.getClose = async (period) => {
+export const getClose: typeof contract.getClose = async (period) => {
   const v = await get(`/month-closes/${enc(period)}`);
   for (const t of v.tasks) if (t.version) taskVersions.set(`${period}:${t.id}`, t.version);
   return {
@@ -309,19 +309,19 @@ export const getClose: typeof demo.getClose = async (period) => {
 };
 // Task ids repeat across periods, so their versions can't live in the shared id map.
 const taskVersions = new Map<string, number>();
-export const setCloseTask: typeof demo.setCloseTask = async (period, taskId, done) => {
+export const setCloseTask: typeof contract.setCloseTask = async (period, taskId, done) => {
   const v = taskVersions.get(`${period}:${taskId}`);
   await http.put(`/month-closes/${enc(period)}/tasks/${enc(taskId)}`, { done }, { headers: v ? { "If-Match": String(v) } : {} });
 };
-export const countPettyCash: typeof demo.countPettyCash = async (period, counted) => {
+export const countPettyCash: typeof contract.countPettyCash = async (period, counted) => {
   const r = await post(`/month-closes/${enc(period)}/petty-cash-count`, { counted: String(Math.round(counted)) });
   return { token: "", expected: r.expected, diff: r.diff, note: r.note };
 };
-export const lockPeriod: typeof demo.lockPeriod = async (period) => post(`/month-closes/${enc(period)}/lock`);
-export const reopenPeriod: typeof demo.reopenPeriod = async (period, reason) => {
+export const lockPeriod: typeof contract.lockPeriod = async (period) => post(`/month-closes/${enc(period)}/lock`);
+export const reopenPeriod: typeof contract.reopenPeriod = async (period, reason) => {
   await post(`/month-closes/${enc(period)}/reopen`, { reason });
 };
-export const startClose: typeof demo.startClose = async (period) => {
+export const startClose: typeof contract.startClose = async (period) => {
   await post("/month-closes", { period });
 };
 

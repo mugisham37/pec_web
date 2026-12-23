@@ -1,4 +1,4 @@
-/** Pure profile rules shared by the demo and server implementations. No demo store. */
+/** Pure profile rules. No I/O. */
 import type { AuditEvent, Session, User } from "../../domain/index.ts";
 import { visibleAuditEvents } from "../../domain/audit.ts";
 import { lowerLimit } from "../../domain/delegation.ts";
@@ -8,7 +8,7 @@ import { defaultPreferences, type UserPreferences } from "../../domain/settings.
 import { passwordChecks } from "../auth.ts";
 import { nowIso, today } from "../clock.ts";
 import type { DB } from "../schema.ts";
-import type { MyDetails, DelegateChoice } from "../demo/profile.ts";
+import type { MyDetails, DelegateChoice } from "../contracts/profile.ts";
 
 /* ------------------------------------------------------------------ preferences */
 

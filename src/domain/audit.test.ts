@@ -1,29 +1,24 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildSeed } from "../data/seed/index.ts";
 import { auditRisk, auditScope, canonicalJson, chainAll, chainHead, sealAudit, verifyChain, visibleAuditEvents } from "./audit.ts";
 import type { AuditEvent } from "./people.ts";
 import type { PermissionUser } from "./permissions.ts";
 
-const db = buildSeed();
-
-test("seeded chain verifies and covers ~300 events over 30 days", () => {
-  assert.deepEqual(verifyChain(db.auditEvents), { ok: true, count: db.auditEvents.length });
-  assert.ok(db.auditEvents.length >= 280 && db.auditEvents.length <= 320, String(db.auditEvents.length));
-  assert.ok(db.auditEvents.every((e) => e.at >= "2026-11-21"));
-  assert.equal(db.auditEvents.filter((e) => e.action === "sign-in-failed").length, 3);
-  assert.ok(db.auditEvents.some((e) => e.action === "permission-change" && e.reason && e.affects?.length === 3));
+const event = (i: number, actorId: string, type = "bill"): AuditEvent => ({
+  id: `aud-${i}`, createdAt: "2026-12-01T09:00:00+02:00", actorId, action: "update", entity: { type, id: `${i}` },
+  entityRef: `REF-${i}`, summary: `Edit ${i}`, at: "2026-12-01T09:00:00+02:00", ip: "1",
 });
+const db = { auditEvents: chainAll([event(0, "usr-diane-kamanzi"), event(1, "usr-claudine-kamikazi", "order"), event(2, "usr-admin", "role"), event(3, "usr-admin")]) };
 
 test("editing, removing or reordering any event breaks the chain at that event", () => {
+  assert.deepEqual(verifyChain(db.auditEvents), { ok: true, count: 4 });
   const byseq = [...db.auditEvents].sort((a, b) => a.seq! - b.seq!);
-  const target = byseq[120];
+  const target = byseq[1]!;
   const edited = db.auditEvents.map((e) => (e.id === target.id ? { ...e, summary: e.summary + "!" } : e));
-  assert.deepEqual(verifyChain(edited), { ok: false, brokenAt: 120, eventId: target.id });
-  const removed = db.auditEvents.filter((e) => e.id !== target.id);
-  assert.equal(verifyChain(removed).ok, false);
-  const rehashedOne = db.auditEvents.map((e) => (e.id === target.id ? sealAudit({ ...e, summary: "forged" }, byseq[119]) : e));
-  assert.deepEqual(verifyChain(rehashedOne), { ok: false, brokenAt: 121, eventId: byseq[121].id });
+  assert.deepEqual(verifyChain(edited), { ok: false, brokenAt: 1, eventId: target.id });
+  assert.equal(verifyChain(db.auditEvents.filter((e) => e.id !== target.id)).ok, false);
+  const rehashedOne = db.auditEvents.map((e) => (e.id === target.id ? sealAudit({ ...e, summary: "forged" }, byseq[0]) : e));
+  assert.deepEqual(verifyChain(rehashedOne), { ok: false, brokenAt: 2, eventId: byseq[2]!.id });
 });
 
 test("appending keeps the chain valid; canonical JSON ignores key order", () => {

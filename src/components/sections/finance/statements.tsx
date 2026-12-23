@@ -27,7 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { Callout } from "@/components/ui/feedback";
 import { financeApi, reportsApi, useQuery } from "@/data/api";
-import type { ApiError } from "@/data/api/client";
+import type { ApiError } from "@/data/api";
 import {
   lastPeriods,
   periodEnd,

@@ -1,6 +1,5 @@
 "use client";
 
-import { IS_API } from "@/data/api/source";
 import { http } from "@/data/http/client";
 import {
   ArrowLeftIcon,
@@ -623,29 +622,11 @@ export function PhotoUploader({
 }
 
 
-/**
- * Downloads a stored document. shortcut: the demo store keeps no file bytes, so this saves a
- * stand-in with the real name and metadata; swap for the file URL when storage is wired.
- */
-export function downloadDocument(doc: {
-  name: string;
-  version?: number;
-  uploadedAt?: string;
-  id?: string;
-}) {
-  if (IS_API && doc.id) {
-    void http.get<{ url: string }>(`/documents/${doc.id}/download`).then(
-      ({ data }) => Object.assign(document.createElement("a"), { href: data.url, download: doc.name, rel: "noopener" }).click(),
-      (e) => notify.error("Couldn't download the file.", { description: errorText(e) }),
-    );
-    return;
-  }
-  const body = `${doc.name}\nVersion ${doc.version ?? 1}${doc.uploadedAt ? `\nUploaded ${doc.uploadedAt}` : ""}\n`;
-  const url = URL.createObjectURL(new Blob([body], { type: "text/plain" }));
-  const a = Object.assign(document.createElement("a"), {
-    href: url,
-    download: doc.name,
-  });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+/** Downloads a stored document from the server. */
+export function downloadDocument(doc: { name: string; version?: number; uploadedAt?: string; id?: string }) {
+  if (!doc.id) return void notify.error("This file isn't stored on the server yet.");
+  void http.get<{ url: string }>(`/documents/${doc.id}/download`).then(
+    ({ data }) => Object.assign(document.createElement("a"), { href: data.url, download: doc.name, rel: "noopener" }).click(),
+    (e) => notify.error("Couldn't download the file.", { description: errorText(e) }),
+  );
 }

@@ -10,7 +10,7 @@ async function Body({ params }: { params: Promise<{ reqRef: string }> }) {
   return <ReceiptCaptureScreen reqRef={decodeURIComponent(reqRef)} />;
 }
 
-/** S64 full-screen receipt camera: ?line= picks the line, ?demo=1 paints a receipt (no camera). */
+/** S64 full-screen receipt camera: ?line= picks the line. */
 export default function Page(props: PageProps<"/requisitions/[reqRef]/receipts/scan">) {
   return (
     <RequirePermission module="requisitions">

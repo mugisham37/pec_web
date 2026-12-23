@@ -32,7 +32,7 @@ export const Requisition = Base.extend({
   submittedAt: IsoDateTime.optional(),
   /** How the requester wants to be paid. */
   payMethod: z.enum(["bank", "momo", "cash"]).optional(),
-  /** Quotes and supporting files (names only in the demo). */
+  /** Quotes and supporting files. */
   attachments: z.array(z.object({ id: Id, name: z.string(), sizeBytes: z.number().int().nonnegative() })).optional(),
   /** Rule that routed it, frozen at submit: later rule changes don't touch requests in progress. */
   route: z.object({ ruleId: Id, ruleName: z.string(), version: z.number().int() }).optional(),
@@ -74,7 +74,7 @@ export const Receipt = Base.extend({
   /** Same as ebmNumber when read from an EBM receipt (kept for the capture form). */
   ebm: z.string().optional(),
   source: z.enum(["scan", "upload"]).optional(),
-  /** 0..1 confidence of the (simulated) reader. */
+  /** 0..1 confidence of the reader. */
   readConfidence: z.number().min(0).max(1).optional(),
   /** "ebm" claimable VAT; "other" (handwritten, foreign) has no claimable VAT. */
   proofKind: z.enum(["ebm", "other"]).optional(),

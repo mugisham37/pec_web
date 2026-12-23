@@ -61,7 +61,6 @@ import {
   type ApiError,
 } from "@/data/api";
 import { everyPage, useCursorList } from "@/hooks/use-cursor-list";
-import { IS_API } from "@/data/api/source";
 import { daysBetween, periodOf, today } from "@/data/clock";
 import { imageFor } from "@/data/media";
 import {
@@ -148,7 +147,7 @@ export function LandlordsList() {
     col.accessor((r) => r.properties.length, {
       id: "props",
       header: "Properties",
-      enableSorting: !IS_API,
+      enableSorting: false,
       cell: (c) =>
         c.row.original.properties.map((p) => p.name).join(", ") || "–",
       meta: { hideBelow: "lg" },
@@ -156,7 +155,7 @@ export function LandlordsList() {
     col.accessor((r) => r.occupied / Math.max(1, r.units), {
       id: "units",
       header: "Units",
-      enableSorting: !IS_API,
+      enableSorting: false,
       cell: (c) => (
         <span className="tabular-nums">
           {c.row.original.occupied}/{c.row.original.units} ·{" "}
@@ -168,7 +167,7 @@ export function LandlordsList() {
     col.accessor((r) => r.current.collected, {
       id: "collected",
       header: `Collected ${monthName(period).slice(0, 3)}`,
-      enableSorting: !IS_API,
+      enableSorting: false,
       cell: (c) => (
         <span className="tabular-nums">{formatRWF(c.getValue())}</span>
       ),
@@ -177,7 +176,7 @@ export function LandlordsList() {
     col.accessor((r) => r.last.remaining, {
       id: "owed",
       header: `${prev ? monthName(prev).slice(0, 3) : "Last"} payout`,
-      enableSorting: !IS_API,
+      enableSorting: false,
       cell: (c) => {
         const r = c.row.original;
         const p = r.state.payout;
@@ -201,7 +200,7 @@ export function LandlordsList() {
     col.accessor((r) => r.landlord.paymentDay, {
       id: "day",
       header: "Pays on",
-      enableSorting: !IS_API,
+      enableSorting: false,
       cell: (c) => `Day ${c.getValue()}`,
       meta: { hideBelow: "xl" },
     }),

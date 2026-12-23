@@ -2,7 +2,6 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { lastChange } from "@/data/remote/audit";
-import { IS_API } from "@/data/api/source";
 import { ArrowUpRightIcon } from "lucide-react";
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
@@ -15,30 +14,13 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useDb } from "@/data/api";
 import { formatDate } from "@/lib/format";
 
 /** "Last changed 14 Dec by Eric Mugabo" from the newest audit event on these entity types. */
-export function useLastChanged(types: string[], ids?: string[]) {
-  const db = useDb();
+export function useLastChanged(types: string[]) {
   const canAudit = useCan("audit-log", "view");
-  // Api mode: from the audit log, so only roles that may read it see the line.
-  const server = useQuery({ queryKey: ["last-changed", types], queryFn: () => lastChange(types), enabled: IS_API && canAudit });
-  if (IS_API) return server.data;
-  const e = db.auditEvents
-    .filter(
-      (x) =>
-        types.includes(x.entity.type) &&
-        (!ids || ids.includes(x.entity.id)) &&
-        x.action !== "view",
-    )
-    .reduce<(typeof db.auditEvents)[number] | undefined>(
-      (m, x) => (!m || x.at > m.at ? x : m),
-      undefined,
-    );
-  if (!e) return undefined;
-  const who = db.users.find((u) => u.id === e.actorId)?.name ?? "PEC";
-  return { at: e.at, who, id: e.id };
+  // From the audit log, so only roles that may read it see the line.
+  return useQuery({ queryKey: ["last-changed", types], queryFn: () => lastChange(types), enabled: canAudit }).data;
 }
 
 /** Settings page header: title, sub, and on the right "Last changed … · View in audit log ↗". */

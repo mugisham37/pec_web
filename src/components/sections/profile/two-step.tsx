@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { IS_API } from "@/data/api/source";
 import { startTwoStep } from "@/data/remote/people";
 import { errorText, notify } from "@/lib/feedback";
 
@@ -11,7 +10,6 @@ export function useTwoStepSetup(open: boolean) {
   // Not a query: it is a POST, and every write refetches all queries (it would loop and swap the secret).
   const asked = useRef(false);
   useEffect(() => {
-    if (!IS_API) return;
     if (!open) {
       asked.current = false;
       return;

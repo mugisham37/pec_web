@@ -2,7 +2,6 @@
 
 import { useMemo } from "react";
 import { useSession } from "@/components/auth/session";
-import { useDb } from "@/data/api";
 import { can } from "@/domain/permissions";
 import type { User } from "@/domain";
 import type { QuickAction } from "@/hooks/use-global-search";
@@ -35,10 +34,8 @@ const ACTIONS: (QuickAction & { allowed: (u: User) => boolean })[] = [
 /** Role-filtered quick actions for Ctrl K and /search. */
 export function useQuickActions(): QuickAction[] {
   const { user } = useSession();
-  const db = useDb();
   return useMemo(
     () => (user ? ACTIONS.filter((a) => a.allowed(user)).map(({ label, href, keywords }) => ({ label, href, keywords })) : []),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- roles feed permission checks
-    [user, db.roles],
+    [user],
   );
 }

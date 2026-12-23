@@ -93,7 +93,6 @@ export function OrderDraftForm({ orderRef }: { orderRef: string }) {
   const [search, setSearch] = useState("");
   const [mode, setMode] = useState<Mode>("pay-now");
   const [payment, setPayment] = useState<CollectedPayment>();
-  const [push, setPush] = useState("idle");
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [discard, setDiscard] = useState(false);
@@ -762,7 +761,6 @@ export function OrderDraftForm({ orderRef }: { orderRef: string }) {
                     amount={sum.total}
                     defaultPhone={customer?.customer.contact.phone ?? ""}
                     methods={["momo", "airtel", "cash", "card", "bank"]}
-                    onPushChange={setPush}
                     onCollected={setPayment}
                   />
                 )
@@ -801,20 +799,17 @@ export function OrderDraftForm({ orderRef }: { orderRef: string }) {
                   size="lg"
                   disabled={
                     busy ||
-                    push === "waiting" ||
                     !o.lines.length ||
                     (mode === "pay-now" && !payment)
                   }
                   onClick={() => void place(mode)}
                 >
-                  {push === "waiting"
-                    ? "Waiting for the customer…"
-                    : confirmLabel}
+                  {confirmLabel}
                 </Button>
                 <Button
                   variant="outline"
                   size="lg"
-                  disabled={busy || push === "waiting"}
+                  disabled={busy}
                   onClick={() => void place("pending")}
                   className="max-lg:hidden"
                 >

@@ -1,8 +1,8 @@
-import * as demo from "../demo/ecommerce.ts";
+import type * as contract from "../contracts/ecommerce.ts";
 import * as remote from "../remote/ecommerce.ts";
-import { pick } from "./source.ts";
 
-export type * from "../demo/ecommerce.ts";
+export type * from "../contracts/ecommerce.ts";
+const api: Omit<typeof contract, "orderInvoice" | "applyEcommerceApproval"> = remote;
 export const {
   seesCost,
   ORDER_INVOICE_DAYS,
@@ -60,4 +60,4 @@ export const {
   receiveReturn,
   completeReturn,
   rejectReturn,
-} = pick<Omit<typeof demo, "orderInvoice" | "applyEcommerceApproval">>(demo, remote);
+} = api;

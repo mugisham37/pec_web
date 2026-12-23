@@ -2,7 +2,6 @@
 
 /** S59 Done ("PEC is ready"), the /setup entry redirect, and the Home resume card + guard. */
 
-import { IS_API } from "@/data/api/source";
 import { OrgGate, useOrgDb } from "@/data/api/org-db";
 import { ArrowRightIcon, CheckIcon, MinusIcon, RocketIcon } from "lucide-react";
 import Link from "next/link";
@@ -129,7 +128,6 @@ export function SetupEntry() {
  */
 export function SetupResumeCard() {
   const { user } = useSession();
-  if (!IS_API) return <ResumeCard />;
   // Only admins and the CEO may read setup state; this card sits outside the settings screens.
   return user && (user.role === "system-admin" || user.role === "ceo") ? (
     <OrgGate part="org" fallback={null}>

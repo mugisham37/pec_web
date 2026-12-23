@@ -8,7 +8,7 @@ import {
   UndoIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { StickyFooterBar } from "@/components/blocks/bars";
@@ -45,7 +45,6 @@ import {
 } from "@/components/ui/tooltip";
 import { UploadDropzone } from "@/components/ui/upload-dropzone";
 import { importsApi, useQuery } from "@/data/api";
-import { IS_API } from "@/data/api/source";
 import type { ImportJob, ImportType } from "@/domain/index";
 import {
   autoMatch,
@@ -63,7 +62,7 @@ import { errorText } from "@/lib/feedback";
 import { formatDate, formatFileSize } from "@/lib/format";
 import { parseAsString, useQueryState } from "@/lib/url-state";
 import { cn } from "@/lib/utils";
-import { IMPORT_DEST, SAMPLE_FILE, templateHref } from "./import-parts";
+import { IMPORT_DEST, templateHref } from "./import-parts";
 
 const STEPS = ["upload", "match", "check", "run"] as const;
 type StepId = (typeof STEPS)[number];
@@ -74,8 +73,8 @@ const STEP_LABEL: Record<StepId, string> = {
   run: "Import",
 };
 const MAX_ROWS = 5000;
-// The server takes the whole file as one job; demo mode sends it in chunks to show progress.
-const CHUNK = IS_API ? MAX_ROWS : 50;
+// The server takes the whole file as one job.
+const CHUNK = MAX_ROWS;
 
 type FileInfo = { name: string; size: number; at: string; grid: string[][] };
 type Filter = "all" | "errors" | "warnings" | "ready" | "duplicates";
@@ -106,7 +105,6 @@ async function readFile(file: File | Blob, name: string): Promise<string[][]> {
 export function ImportFlow({ type }: { type: ImportType }) {
   const def = IMPORT_TYPES[type];
   const router = useRouter();
-  const params = useSearchParams();
   const online = useOnline();
   const [stepParam, setStep] = useQueryState("step", {
     ...parseAsString,
@@ -204,22 +202,6 @@ export function ImportFlow({ type }: { type: ImportType }) {
       setReading(undefined);
     }
   };
-
-  // ?sample=1 loads the demo tenants file.
-  const sampleLoaded = useRef(false);
-  useEffect(() => {
-    if (
-      type !== "tenants" ||
-      params.get("sample") !== "1" ||
-      sampleLoaded.current
-    )
-      return;
-    sampleLoaded.current = true;
-    void fetch(SAMPLE_FILE)
-      .then((r) => r.blob())
-      .then((b) => load(b, "tenants_kacyiru_2026.csv"));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per visit
-  }, [type, params]);
 
   useEffect(() => heading.current?.focus(), [step]);
 
@@ -387,19 +369,6 @@ export function ImportFlow({ type }: { type: ImportType }) {
               <FileSpreadsheetIcon aria-hidden className="size-4" /> Start from
               our {def.label.toLowerCase()} template
             </a>
-            {type === "tenants" ? (
-              <Button
-                variant="link"
-                className="min-h-11 px-0"
-                onClick={() =>
-                  void fetch(SAMPLE_FILE)
-                    .then((r) => r.blob())
-                    .then((b) => load(b, "tenants_kacyiru_2026.csv"))
-                }
-              >
-                Use the sample file (248 rows)
-              </Button>
-            ) : null}
           </div>
           <Callout tone="info">
             Fields PEC needs:{" "}

@@ -4,10 +4,9 @@ RUN npm install -g pnpm@9.15.9
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
-# Both are baked in at build time (rewrites are resolved by `next build`).
+# Baked in at build time (rewrites are resolved by `next build`).
 ARG API_ORIGIN
-ARG NEXT_PUBLIC_DATA_SOURCE=api
-ENV API_ORIGIN=$API_ORIGIN NEXT_PUBLIC_DATA_SOURCE=$NEXT_PUBLIC_DATA_SOURCE NEXT_TELEMETRY_DISABLED=1
+ENV API_ORIGIN=$API_ORIGIN NEXT_TELEMETRY_DISABLED=1
 RUN test -n "$API_ORIGIN" || (echo "--build-arg API_ORIGIN is required" && false)
 RUN pnpm build
 

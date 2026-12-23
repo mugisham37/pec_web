@@ -1,12 +1,9 @@
 # Data source
 
-`NEXT_PUBLIC_DATA_SOURCE` is `demo` or `api`, fixed at build time (`next.config.ts`).
-Unset, `pnpm build` uses `api` and `pnpm dev` uses `demo`. A demo build needs `NEXT_PUBLIC_DATA_SOURCE=demo`.
-Tests run on demo.
+The app reads and writes `pec_server` only. There is no demo mode and no seeded data in the front end.
 
-In `api` mode:
-- `scripts/strip-demo.cjs` (Turbopack loader) empties the seed and points every `src/data/api/*` switch at `src/data/remote/*`.
-  Pure helpers both sides use (validation, constants, calculators) live in `src/data/rules/*`; `remote/*` may only `import type` from demo.
-- `scripts/check-no-demo.mjs` runs at the end of `pnpm build` and fails if the output holds `DEMO_MARKER`.
+- Set `API_ORIGIN` (default `http://localhost:4000`). It is used by the `/api/v1` rewrite in `next.config.ts` and by the server guard.
+- The server must be running and reachable from the Next server.
+- Screens import `src/data/api/*`, which re-exports `src/data/remote/*` (axios client in `src/data/http`).
+- `src/data/contracts/*` holds the types of that API (`remote/*` is checked against them). `src/data/rules/*` and `src/data/selectors/*` are pure.
 - `components/auth/server-guard.tsx` redirects to `/sign-in` or `/403` from the protected layouts.
-  `API_ORIGIN` must be reachable from the Next server.

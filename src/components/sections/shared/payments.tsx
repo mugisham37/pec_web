@@ -42,12 +42,8 @@ import type { PaymentMethod } from "@/domain/common";
 import { allocate, type Allocatable, type Allocation } from "@/lib/allocation";
 import { errorText, notify } from "@/lib/feedback";
 import { formatDate, formatRWF } from "@/lib/format";
-import {
-  normalizeRwPhone,
-  simulatedOutcome,
-  type PushOutcome,
-  type PushState,
-} from "@/lib/momo";
+import { normalizeRwPhone } from "@/lib/momo";
+import { momoStatus, type MomoResult } from "@/data/remote/momo";
 import { cn } from "@/lib/utils";
 import { LinesSkeleton } from "../scaffold/overview-page";
 
@@ -147,12 +143,13 @@ const METHOD_ICON: Record<PaymentMethod, ReactNode> = {
   bank: <LandmarkIcon />,
   card: <CreditCardIcon />,
 };
-const PUSH_SECONDS = 60;
+
+/** Mobile money prompt lifecycle. */
+export type PushState = "idle" | "waiting" | "paid" | "declined" | "timeout";
 
 /**
- * Collects the money for one amount: MoMo / Airtel push request (waiting → paid / declined /
- * timeout, simulated from the number: ends in 0 declines, 9 times out), cash with change,
- * bank reference or card terminal slip. Calls `onCollected` once the money is in.
+ * Collects the money for one amount: MoMo / Airtel (a server push where `requestPush` is given,
+ * else the transaction ID), cash with change, bank reference or card terminal slip. Calls `onCollected` once the money is in.
  * Used by S13 S23 S27 S28 S33 and RecordPaymentForm.
  */
 export function PaymentCollector({
@@ -163,9 +160,7 @@ export function PaymentCollector({
   onCollected,
   busy,
   defaultPhone = "",
-  /** Speeds up the demo push (ms until the outcome). */
-  pushDelayMs = 3500,
-  onPushChange,
+  requestPush,
 }: {
   amount: number;
   methods?: PaymentMethod[];
@@ -174,9 +169,8 @@ export function PaymentCollector({
   onCollected: (p: CollectedPayment) => void;
   busy?: boolean;
   defaultPhone?: string;
-  pushDelayMs?: number;
-  /** Reports the push state so the caller can block Confirm while waiting (S28). */
-  onPushChange?: (s: PushState) => void;
+  /** Where the server can send a mobile money prompt; without it the transaction ID is typed in. */
+  requestPush?: (p: { phone: string; amount: number; method: "momo" | "airtel" }) => Promise<MomoResult>;
 }) {
   const id = useId();
   const [local, setLocal] = useState<PaymentMethod>(methods[0]!);
@@ -185,20 +179,12 @@ export function PaymentCollector({
     onMethodChange ? onMethodChange(m) : setLocal(m);
   const [phone, setPhone] = useState(defaultPhone);
   const [phoneTouched, setPhoneTouched] = useState(false);
-  const [push, setPushState] = useState<PushState>("idle");
-  const setPush = (s: PushState) => {
-    setPushState(s);
-    onPushChange?.(s);
-  };
-  const [left, setLeft] = useState(PUSH_SECONDS);
+  const [push, setPush] = useState<PushState>("idle");
   const [tendered, setTendered] = useState<number | null>(null);
   const [reference, setReference] = useState("");
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const clear = () => {
-    timers.current.forEach(clearTimeout);
-    timers.current = [];
-  };
-  useEffect(() => clear, []);
+  // Bumped on cancel or unmount so a late poll is ignored.
+  const attempt = useRef(0);
+  useEffect(() => () => void attempt.current++, []);
 
   const normalized = normalizeRwPhone(phone);
   const mobile = method === "momo" || method === "airtel";
@@ -207,43 +193,29 @@ export function PaymentCollector({
       ? "Enter a Rwandan mobile number, e.g. 0788 123 456"
       : undefined;
 
-  const sendPush = () => {
+  const sendPush = async () => {
     setPhoneTouched(true);
-    if (!normalized || amount <= 0) return;
-    clear();
+    if (!requestPush || !normalized || amount <= 0 || (method !== "momo" && method !== "airtel")) return;
+    const mine = ++attempt.current;
     setPush("waiting");
-    setLeft(PUSH_SECONDS);
-    const outcome: PushOutcome = simulatedOutcome(normalized);
-    const tick = (s: number) => {
-      if (s <= 0) return;
-      timers.current.push(
-        setTimeout(() => {
-          setLeft(s - 1);
-          tick(s - 1);
-        }, 1000),
-      );
-    };
-    tick(PUSH_SECONDS);
-    timers.current.push(
-      setTimeout(
-        () => {
-          clear();
-          setPush(outcome);
-          if (outcome === "paid")
-            onCollected({
-              method,
-              phone: normalized,
-              reference: `${method === "momo" ? "MP" : "AM"}${normalized.replace(/\D/g, "").slice(-6)}${String(amount).slice(-3)}`,
-            });
-        },
-        outcome === "timeout"
-          ? Math.min(pushDelayMs * 2, PUSH_SECONDS * 1000)
-          : pushDelayMs,
-      ),
-    );
+    try {
+      let r = await requestPush({ phone: normalized, amount, method });
+      // shortcut: polls for 60 s; use the server's event stream if providers get slower.
+      for (let i = 0; r.status === "pending" && i < 30 && mine === attempt.current; i++) {
+        await new Promise((done) => setTimeout(done, 2000));
+        r = await momoStatus(method, r.providerRef);
+      }
+      if (mine !== attempt.current) return;
+      setPush(r.status === "success" ? "paid" : r.status === "failed" ? "declined" : "timeout");
+      if (r.status === "success") onCollected({ method, phone: normalized, reference: r.providerRef });
+    } catch (e) {
+      if (mine !== attempt.current) return;
+      setPush("idle");
+      notify.error("Couldn't send the request.", { description: errorText(e) });
+    }
   };
   const cancelPush = () => {
-    clear();
+    attempt.current++;
     setPush("idle");
   };
 
@@ -279,7 +251,7 @@ export function PaymentCollector({
         ))}
       </div>
 
-      {mobile ? (
+      {mobile && requestPush ? (
         <AnimatePresence mode="wait" initial={false}>
           {push === "idle" ? (
             <motion.div
@@ -306,7 +278,7 @@ export function PaymentCollector({
                   aria-invalid={Boolean(phoneError)}
                 />
               </FormField>
-              <Button onClick={sendPush} disabled={amount <= 0 || busy}>
+              <Button onClick={() => void sendPush()} disabled={amount <= 0 || busy}>
                 Send request for {formatRWF(amount, true)}
               </Button>
             </motion.div>
@@ -343,8 +315,7 @@ export function PaymentCollector({
                       Waiting for {normalized} to approve
                     </div>
                     <div className="text-ink-3">
-                      Ask the payer to enter their PIN on their phone. {left} s
-                      left.
+                      Ask the payer to enter their PIN on their phone.
                     </div>
                   </>
                 ) : push === "paid" ? (
@@ -379,7 +350,7 @@ export function PaymentCollector({
                 </Button>
               ) : push !== "paid" ? (
                 <div className="flex flex-col gap-1.5 sm:flex-row">
-                  <Button variant="outline" size="sm" onClick={sendPush}>
+                  <Button variant="outline" size="sm" onClick={() => void sendPush()}>
                     Send again
                   </Button>
                   {methods.includes("cash") ? (
@@ -445,11 +416,13 @@ export function PaymentCollector({
       ) : (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <FormField
-            label={method === "bank" ? "Bank reference" : "Card slip number"}
+            label={mobile ? `${METHOD_LABEL[method]} transaction ID` : method === "bank" ? "Bank reference" : "Card slip number"}
             htmlFor={`${id}-ref`}
             className="flex-1"
             helper={
-              method === "bank"
+              mobile
+                ? "From the confirmation SMS, once the money has arrived"
+                : method === "bank"
                 ? "From the bank statement or transfer slip"
                 : "Last digits printed on the terminal slip"
             }
@@ -458,7 +431,7 @@ export function PaymentCollector({
               id={`${id}-ref`}
               value={reference}
               onChange={(e) => setReference(e.target.value)}
-              placeholder={method === "bank" ? "FT26355XXXX" : "000123"}
+              placeholder={mobile ? "Transaction ID" : method === "bank" ? "FT26355XXXX" : "000123"}
             />
           </FormField>
           <Button
@@ -466,7 +439,7 @@ export function PaymentCollector({
             loading={busy}
             onClick={() => onCollected({ method, reference: reference.trim() })}
           >
-            Record {method === "bank" ? "transfer" : "card payment"}
+            Record {mobile ? "payment" : method === "bank" ? "transfer" : "card payment"}
           </Button>
         </div>
       )}
@@ -496,7 +469,9 @@ export function RecordPaymentForm({
   loading,
   defaultPhone,
   autoAccount,
+  requestPush,
 }: {
+  requestPush?: Parameters<typeof PaymentCollector>[0]["requestPush"];
   /** Show the company account picker (api mode). */
   autoAccount?: boolean;
   /** Prefills the MoMo / Airtel number (the payer's phone). */
@@ -588,6 +563,7 @@ export function RecordPaymentForm({
       <section aria-label="Collect payment" className="flex flex-col gap-2">
         <h3 className="text-sm font-semibold">Payment method</h3>
         <PaymentCollector
+          requestPush={requestPush}
           amount={error ? 0 : value}
           methods={methods}
           method={method}

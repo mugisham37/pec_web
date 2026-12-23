@@ -1,10 +1,10 @@
-/** Server implementation of `demo/settings.ts`: same exports, same signatures. See docs/integration-B0.md. */
+/** Server implementation of `data/contracts/settings.ts`. See docs/integration-B0.md. */
 import type { Account, ApprovalRule, Company, Department, DepartmentId } from "../../domain/index.ts";
 import type { TaxRateVersion } from "../../domain/payroll.ts";
 import type { NumberFormat, SetupState } from "../../domain/settings.ts";
-import type * as demo from "../demo/settings.ts";
+import type * as contract from "../contracts/settings.ts";
 import { http, newKey, toMoney } from "../http/client.ts";
-import { all, allowed, clean } from "./pages.ts";
+import {  allowed, clean } from "./pages.ts";
 import { listRoles, listUsers } from "./people.ts";
 import { uploadFile } from "./upload.ts";
 
@@ -32,9 +32,9 @@ export async function logoKey(logo: string | undefined): Promise<string | null |
   return uploadFile(new File([blob], "logo", { type: blob.type }), "/company/logo/upload");
 }
 
-export const getCompany: typeof demo.getCompany = async () => toCompany((await http.get<CompanyRow>("/company")).data);
+export const getCompany: typeof contract.getCompany = async () => toCompany((await http.get<CompanyRow>("/company")).data);
 
-export const saveCompanyProfile: typeof demo.saveCompanyProfile = async ({ logo, ...v }) => {
+export const saveCompanyProfile: typeof contract.saveCompanyProfile = async ({ logo, ...v }) => {
   const body = {
     legalName: v.legalName ?? "",
     tradingName: v.tradingName ?? "",
@@ -49,7 +49,7 @@ export const saveCompanyProfile: typeof demo.saveCompanyProfile = async ({ logo,
   return toCompany((await http.put<CompanyRow>("/company", body, match("company"))).data);
 };
 
-export const verifyTin: typeof demo.verifyTin = async (tin) =>
+export const verifyTin: typeof contract.verifyTin = async (tin) =>
   (await http.get<{ registered: boolean }>(`/integrations/rra/tin/${encodeURIComponent(tin.replace(/\s/g, ""))}`)).data.registered;
 
 type DepartmentRow = object & { id: DepartmentId; version: number };
@@ -57,11 +57,11 @@ const toDepartment = (d: DepartmentRow) => {
   versions.set(d.id, d.version);
   return clean<Department & { people: number; openRequests: number }>(d);
 };
-export const saveDepartment: typeof demo.saveDepartment = async (id, input) => {
+export const saveDepartment: typeof contract.saveDepartment = async (id, input) => {
   const body = { name: input.name, code: input.code ?? "", headId: input.headId || null, colour: input.colour ?? null };
   return toDepartment((await http.put<DepartmentRow>(`/departments/${id}`, body, match(id))).data);
 };
-export const setDepartmentArchived: typeof demo.setDepartmentArchived = async (id, archived) => {
+export const setDepartmentArchived: typeof contract.setDepartmentArchived = async (id, archived) => {
   toDepartment((await http.post<DepartmentRow>(`/departments/${id}/archive`, { archived })).data);
 };
 
@@ -70,13 +70,13 @@ const toFormat = (f: FormatRow) => {
   versions.set(f.id, f.version);
   return f;
 };
-export const updateNumberFormat: typeof demo.updateNumberFormat = async (id, { prefix, sep, year, pad, reset, next }) =>
+export const updateNumberFormat: typeof contract.updateNumberFormat = async (id, { prefix, sep, year, pad, reset, next }) =>
   toFormat((await http.put<FormatRow>(`/number-formats/${encodeURIComponent(id)}`, { prefix, sep, year, pad, reset, next }, match(id))).data);
 
-export const listTaxRates: typeof demo.listTaxRates = async () => (await http.get<TaxRateVersion[]>("/tax-rates")).data;
-export const addTaxRateVersion: typeof demo.addTaxRateVersion = async (input) =>
+export const listTaxRates: typeof contract.listTaxRates = async () => (await http.get<TaxRateVersion[]>("/tax-rates")).data;
+export const addTaxRateVersion: typeof contract.addTaxRateVersion = async (input) =>
   (await http.post<TaxRateVersion>("/tax-rates", input, { idempotencyKey: newKey() })).data;
-export const cancelTaxRateVersion: typeof demo.cancelTaxRateVersion = async (id) => {
+export const cancelTaxRateVersion: typeof contract.cancelTaxRateVersion = async (id) => {
   await http.delete(`/tax-rates/${encodeURIComponent(id)}`);
 };
 

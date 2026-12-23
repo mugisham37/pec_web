@@ -1,8 +1,8 @@
-import * as demo from "../demo/setup.ts";
+import type * as contract from "../contracts/setup.ts";
 import * as remote from "../remote/setup.ts";
-import { pick } from "./source.ts";
 
-export type * from "../demo/setup.ts";
+export type * from "../contracts/setup.ts";
+const api: typeof contract = remote;
 export const {
   taxSetupErrors,
   accountErrors,
@@ -17,4 +17,4 @@ export const {
   saveAccount,
   removeAccount,
   restoreAccount,
-} = pick<typeof demo>(demo, remote);
+} = api;

@@ -39,15 +39,11 @@ import {
   SearchPreview,
   SearchResultRow,
   type SearchHit as KitHit,
-  type SearchPreviewData,
 } from "@/components/blocks/search";
 import { Kbd } from "@/components/ui/kbd";
 import { can } from "@/domain/permissions";
 import type { User } from "@/domain";
-import type { DB } from "@/data/schema";
-import { IS_API } from "@/data/api/source";
 import { useLiveBadges } from "@/hooks/use-live-badges";
-import { approvalsFor } from "@/data/selectors/operations";
 import {
   type SearchHit as Doc,
   type SearchKind,
@@ -55,7 +51,6 @@ import {
 } from "@/data/selectors/search";
 import { useGlobalSearch, type QuickAction } from "@/hooks/use-global-search";
 import { useRecentSearches } from "@/hooks/use-recent-searches";
-import { formatDate } from "@/lib/format";
 import type { StatusTone } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 
@@ -191,112 +186,6 @@ export function toKitHit(d: Doc, shortcut?: string[]): KitHit {
   };
 }
 
-const kb = (n: number) =>
-  n >= 1_000_000
-    ? `${(n / 1_000_000).toFixed(1)} MB`
-    : `${Math.max(1, Math.round(n / 1024))} KB`;
-
-/** One preview per kind, read from the live store. */
-export function previewFor(d: Doc, db: DB): SearchPreviewData {
-  switch (d.kind) {
-    case "supplier": {
-      const s = db.suppliers.find((x) => x.id === d.id);
-      const bills = db.bills.filter((b) => b.supplierName === d.title);
-      const open = bills.filter(
-        (b) => b.status !== "paid" && b.status !== "void",
-      );
-      const last = bills
-        .map((b) => b.paidAt)
-        .filter((x): x is string => !!x)
-        .sort()
-        .at(-1);
-      return {
-        kind: "supplier",
-        name: d.title,
-        subtitle: `Supplier · ${bills.length} bill${bills.length === 1 ? "" : "s"}`,
-        tin: s?.tin.replace(/(\d{3})(?=\d)/g, "$1 "),
-        tinVerified: !!s?.tin && /^\d{9}$/.test(s.tin),
-        openBills: {
-          count: open.length,
-          amount: open.reduce((t, b) => t + b.net + b.vat - b.withholding, 0),
-        },
-        lastPaid: last ? formatDate(last) : undefined,
-      };
-    }
-    case "person":
-    case "tenant": {
-      const u = db.users.find((x) => x.id === d.id);
-      const t = db.tenants.find((x) => x.id === d.id);
-      return {
-        kind: "person",
-        name: d.title,
-        role: d.kind === "tenant" ? "Tenant" : (u?.title ?? "Staff"),
-        department: u?.department ?? undefined,
-        email: u?.email ?? t?.contact.email,
-        phone: u?.phone ?? t?.contact.phone,
-      };
-    }
-    case "requisition":
-    case "bill":
-    case "invoice": {
-      const r = db.requisitions.find((x) => x.id === d.id);
-      const b = db.bills.find((x) => x.id === d.id);
-      const owner = r
-        ? db.users.find((u) => u.id === r.requesterId)?.name
-        : undefined;
-      return {
-        kind: d.kind === "requisition" ? "request" : "bill",
-        title: d.title,
-        refCode: d.ref ?? "",
-        amount: d.amount ?? 0,
-        status: statusOf(d.status) ?? { label: "Open", tone: "neutral" },
-        party: r?.payee.name ?? b?.supplierName,
-        owner,
-        due: b?.dueDate ? formatDate(b.dueDate) : undefined,
-      };
-    }
-    case "document": {
-      const doc = db.documents.find((x) => x.id === d.id);
-      return {
-        kind: "document",
-        name: d.title,
-        size: doc
-          ? `${doc.mime.split("/")[1]?.split(".").at(-1)?.toUpperCase()} · ${kb(doc.sizeBytes)}`
-          : undefined,
-        attachedTo: doc?.link ? `${doc.link.type} ${doc.link.id}` : undefined,
-      };
-    }
-    case "event": {
-      const e = db.events.find((x) => x.id === d.id);
-      const sold = db.tickets?.filter((t) => t.eventId === d.id).length;
-      return {
-        kind: "event",
-        name: d.title,
-        refCode: d.ref ?? "",
-        date: d.date ? formatDate(d.date) : "",
-        venue: e?.venue,
-        ticketsSold: sold,
-        status: d.open
-          ? { label: "Upcoming", tone: "info" }
-          : { label: "Past", tone: "neutral" },
-      };
-    }
-    case "contract":
-      return {
-        kind: "document",
-        name: d.title,
-        refCode: d.ref,
-        status: statusOf(d.status),
-      };
-    default:
-      return {
-        kind: d.kind === "action" ? "action" : "page",
-        title: d.title,
-        description: d.subtitle,
-      };
-  }
-}
-
 /** Contextual actions per record, hidden when not allowed. First one gets Ctrl ⇧ Y. */
 export function entityActions(d: Doc, user: User): QuickAction[] {
   const out: QuickAction[] = [];
@@ -360,7 +249,7 @@ export function GlobalSearch({
   quickActions?: QuickAction[];
   autoFocus?: boolean;
 }) {
-  const { result, user, db } = useGlobalSearch(query, scope, quickActions);
+  const { result, user } = useGlobalSearch(query, scope, quickActions);
   const live = useLiveBadges(user?.id);
   const { recent, remember, clear } = useRecentSearches(user?.id);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -546,7 +435,7 @@ export function GlobalSearch({
               recent={recent}
               onRecent={(r) => onQueryChange(r)}
               onClearRecent={clear}
-              waiting={live ? live.waiting : user ? approvalsFor(db, user).length : 0}
+              waiting={live.waiting}
               quickActions={quickActions}
               onOpen={(href) => onOpen(href)}
             />
@@ -621,8 +510,7 @@ export function GlobalSearch({
             className="hidden w-[38%] shrink-0 overflow-y-auto lg:block"
           >
             <SearchPreview
-              // Server ids aren't in the demo store: show the plain preview.
-              data={IS_API && active.kind !== "action" ? { kind: "page", title: active.title, description: active.subtitle } : previewFor(active, db)}
+              data={{ kind: active.kind === "action" ? "action" : "page", title: active.title, description: active.subtitle }}
               actions={[
                 { label: "Open", primary: true, onClick: () => open(active) },
                 ...actions.map((a) => ({

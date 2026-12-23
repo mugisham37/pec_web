@@ -1,6 +1,6 @@
 import type * as D from "../domain/index.ts";
 
-/** Every collection in the demo store. Aggregates (balances, stock, occupancy, KPIs) are never stored. */
+/** Every collection in the store shape. Aggregates (balances, stock, occupancy, KPIs) are never stored. */
 export type DB = {
   version: number;
   company: D.Company;

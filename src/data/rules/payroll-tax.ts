@@ -1,7 +1,7 @@
-/** Pure payroll-tax rules shared by the demo and server implementations. No demo store. */
+/** Pure payroll-tax rules. No I/O. */
 import { withinLimit } from "../../domain/rules.ts";
 import { today } from "../clock.ts";
-import type { PayeFileInput } from "../demo/payroll-tax.ts";
+import type { PayeFileInput } from "../contracts/payroll-tax.ts";
 
 /** Who may pay without an approval: finance manager or CEO, within their own limit. */
 export const canPayDirect = (role: string, amount: number) =>

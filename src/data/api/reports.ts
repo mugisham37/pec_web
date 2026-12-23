@@ -1,8 +1,8 @@
-import * as demo from "../demo/reports.ts";
+import type * as contract from "../contracts/reports.ts";
 import * as remote from "../remote/reports.ts";
-import { pick } from "./source.ts";
 
-export type * from "../demo/reports.ts";
+export type * from "../contracts/reports.ts";
+const api: typeof contract = remote;
 export const {
   scheduleErrors,
   getReportsState,
@@ -11,4 +11,4 @@ export const {
   saveSchedule,
   setScheduleActive,
   recordExport,
-} = pick<typeof demo>(demo, remote);
+} = api;

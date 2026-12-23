@@ -2,7 +2,7 @@
 
 import { useOpsDb } from "@/data/api/ops-db";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import {  useState } from "react";
 import { CameraCapture } from "@/components/blocks/mobile";
 import { ErrorState } from "@/components/blocks/states";
 import { useQuery } from "@/data/api";
@@ -16,18 +16,15 @@ import { useOnline } from "@/hooks/use-online";
 import { rememberThumb } from "@/hooks/use-receipt-queue";
 import { errorText, notify, toastUndo } from "@/lib/feedback";
 import { enqueueReceipt } from "@/lib/receipt-queue";
-import {
-  paintReceipt,
-  type ReadResult,
-} from "@/lib/receipt-reader";
-import { parseAsBoolean, parseAsInteger } from "@/lib/url-parsers";
+import type { ReadResult } from "@/lib/receipt-reader";
+import { parseAsInteger } from "@/lib/url-parsers";
 import { useQueryState } from "@/lib/url-state";
 import { requisitionError } from "./requisition-parts";
 import { ReceiptCheckSheet } from "./receipt-check-sheet";
 
 type Data = Awaited<ReturnType<typeof receiptsApi.getReceipts>>;
 
-/** Photo/file → simulated read → check sheet → save (online) or queue (offline). Shared by the camera and the desktop dropzone. */
+/** Photo/file → server read → check sheet → save (online) or queue (offline). Shared by the camera and the desktop dropzone. */
 export function useReceiptFlow(
   d: Data | undefined,
   askedLine?: number,
@@ -137,32 +134,14 @@ export function useReceiptFlow(
   };
 }
 
-/** S64 `/requisitions/[reqRef]/receipts/scan?line=`: full-screen camera; `?demo=1` uses a painted receipt (headless / no camera). */
+/** S64 `/requisitions/[reqRef]/receipts/scan?line=`: full-screen camera. */
 export function ReceiptCaptureScreen({ reqRef }: { reqRef: string }) {
   const router = useRouter();
   const q = useQuery(() => receiptsApi.getReceipts(reqRef), [reqRef]);
   const [line] = useQueryState("line", { ...parseAsInteger, default: -1 });
-  const [demo] = useQueryState("demo", { ...parseAsBoolean, default: false });
   const back = `/requisitions/${encodeURIComponent(reqRef)}/receipts`;
   const flow = useReceiptFlow(q.data, line >= 0 ? line : undefined);
   const d = q.data;
-  const [demoUrl, setDemoUrl] = useState<string>();
-  const demoFields = d && {
-    vendor: d.requisition.payee.name,
-    tin: d.requisition.payee.tin,
-    ebm: `SDC-0042-${String(118734 + Math.max(line, 0)).slice(-6)}`,
-    date: d.paidAt ?? today(),
-    total: d.lines[Math.max(line, 0)]?.amount ?? d.paid,
-  };
-  useEffect(() => {
-    if (!demo || !demoFields) return;
-    void paintReceipt({
-      ...demoFields,
-      vat: Math.round((demoFields.total * 18) / 118),
-    }).then((b) => b && setDemoUrl(URL.createObjectURL(b)));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- paint once per request/line
-  }, [demo, d?.requisition.id, line]);
-
   if (q.error && !d)
     return (
       <div className="grid min-h-dvh place-items-center bg-canvas p-4">
@@ -196,23 +175,6 @@ export function ReceiptCaptureScreen({ reqRef }: { reqRef: string }) {
         }
         onCapture={(b) => void flow.start(b, "scan")}
         onUpload={(f) => void flow.start(f, "upload", f.name)}
-        preview={
-          demo ? (
-            <div className="grid size-full place-items-center bg-[radial-gradient(circle_at_50%_40%,#3a3530,#0d0c0b)]">
-              {demoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element -- painted demo receipt
-                <img
-                  src={demoUrl}
-                  alt="Receipt in front of the camera"
-                  className="w-[58%] max-w-80 -rotate-3 shadow-2xl"
-                />
-              ) : null}
-            </div>
-          ) : undefined
-        }
-        capturePreview={async () =>
-          demoUrl ? await (await fetch(demoUrl)).blob() : null
-        }
       />
       {flow.sheet}
     </>

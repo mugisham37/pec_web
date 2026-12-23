@@ -1,10 +1,10 @@
-/** Pure settings rules shared by the demo and server implementations. No demo store. */
+/** Pure settings rules. No I/O. */
 import type { DepartmentId } from "../../domain/index.ts";
 import { type PayeBand } from "../../domain/payroll.ts";
 import { lastRefNumber, type NumberFormat } from "../../domain/settings.ts";
 import { today } from "../clock.ts";
 import type { DB } from "../schema.ts";
-import type { CompanyProfileInput, NumberFormatInput } from "../demo/settings.ts";
+import type { CompanyProfileInput, NumberFormatInput } from "../contracts/settings.ts";
 
 /** Field rules shared by the form and the API (S57 §7 wording). */
 export function companyErrors(
@@ -78,7 +78,7 @@ export const YEAR = () => today().slice(0, 4);
 
 /** Last number used and the next one that will be issued, per format. */
 export function numberingState(db: DB, f: NumberFormat) {
-  // The server sends `last`; the demo derives it from the records.
+  // The server sends `last`; otherwise derived from the records.
   const last = (f as { last?: number }).last ?? lastRefNumber(NUMBERED[f.docType](db), f, YEAR());
   return { last, next: Math.max(last + 1, f.next ?? 1) };
 }

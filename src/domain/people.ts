@@ -138,7 +138,7 @@ export const Session = z.object({
   startedAt: IsoDateTime,
   lastSeenAt: IsoDateTime,
   trusted: z.boolean(),
-  /** The session this browser is using (demo: the newest one of the signed-in user). */
+  /** The session this browser is using (the newest one of the signed-in user). */
   current: z.boolean().optional(),
 });
 export type Session = z.infer<typeof Session>;

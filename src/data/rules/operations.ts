@@ -1,4 +1,4 @@
-/** Pure operations rules shared by the demo and server implementations. No demo store. */
+/** Pure operations rules. No I/O. */
 import type { ApprovalRule, DepartmentId, User } from "../../domain/index.ts";
 
 /** Finance can see and work every requisition (pay, reconcile) even where the matrix says "own". */

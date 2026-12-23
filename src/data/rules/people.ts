@@ -1,8 +1,7 @@
-/** Pure people rules shared by the demo and server implementations. No demo store. */
-import { IS_API } from "../api/source.ts";
+/** Pure people rules. No I/O. */
 import { addDays, today } from "../clock.ts";
 import type { AuditEvent, RoleSlug, User } from "../../domain/index.ts";
-import type { InviteInput, InviteErrors } from "../demo/people.ts";
+import type { InviteInput, InviteErrors } from "../contracts/people.ts";
 
 /** Comment text of an audit event, if it is a comment. */
 export const commentOf = (e: AuditEvent): string | undefined => {
@@ -26,9 +25,7 @@ export function inviteErrors(input: InviteInput, users: readonly Pick<User, "id"
   const e: InviteErrors = {};
   if (input.name.trim().split(/\s+/).length < 2) e.name = "Enter a full name";
   const email = input.email.trim().toLowerCase();
-  // The server accepts any address; only the demo company is tied to one domain.
-  if (IS_API && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e.email = "Enter a valid email address";
-  else if (!IS_API && !/^[^\s@]+@pec\.rw$/.test(email)) e.email = "Use a company email (@pec.rw)";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e.email = "Enter a valid email address";
   else {
     const taken = users.find((u) => u.email.toLowerCase() === email && u.id !== selfId);
     if (taken) e.email = `This email already belongs to ${taken.name}`;

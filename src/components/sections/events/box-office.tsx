@@ -44,7 +44,6 @@ import { Input } from "@/components/ui/input";
 import { MonoRef } from "@/components/ui/money";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { IS_API } from "@/data/api/source";
 import { resendTicketSms } from "@/data/remote/events";
 import { eventsApi, useQuery } from "@/data/api";
 import { today } from "@/data/clock";
@@ -1006,7 +1005,7 @@ export function OrderReceiptPage({ orderRef }: { orderRef: string }) {
                 onClick={async () => {
                   setResending(true);
                   try {
-                    if (IS_API) await resendTicketSms(o.orderRef);
+                    await resendTicketSms(o.orderRef);
                     notify.success(`Tickets re-sent to ${o.sale.buyerPhone}.`);
                   } catch (e) {
                     notify.error("Couldn't resend the SMS.", { description: errorText(e) });

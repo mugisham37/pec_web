@@ -67,7 +67,6 @@ import { useEventDetail } from "./event-detail";
 import { BudgetVsActualList, categoryColor, DocumentIcon } from "./parts";
 import { ReceiptReminderModal } from "./report";
 import { SimpleSelect } from "@/components/sections/finance/parts";
-import { IS_API } from "@/data/api/source";
 import { linkEventBill, listLinkableBills, resendTicketSms, unlinkEventBill } from "@/data/remote/events";
 
 const shortDate = (d: string) =>
@@ -1009,10 +1008,10 @@ export function EventAttendeesTab() {
     cancelled: ["Cancelled", "danger"],
     used: ["Checked in", "success"],
   };
-  // Api mode queues a real SMS for the whole order; demo only says so.
+  // Queues a real SMS for the whole order.
   const resend = async (r: AttendeeRow) => {
     try {
-      if (IS_API) await resendTicketSms(r.sale.orderRef ?? r.sale.ref);
+      await resendTicketSms(r.sale.orderRef ?? r.sale.ref);
       notify.success(`Ticket ${r.ticket.code} sent to ${r.sale.buyerPhone}`);
     } catch (e) {
       notify.error("Couldn't resend the SMS.", { description: errorText(e) });
@@ -1276,7 +1275,7 @@ export function EventBudgetTab() {
                   <span className="w-28 text-right font-semibold tabular-nums">
                     {formatRWF(b.net)}
                   </span>
-                  {IS_API && canEdit ? <UnlinkBill slug={d.event.slug} billId={b.id} billRef={b.ref} /> : null}
+                  {canEdit ? <UnlinkBill slug={d.event.slug} billId={b.id} billRef={b.ref} /> : null}
                 </li>
               ))}
             </ul>
@@ -1286,7 +1285,7 @@ export function EventBudgetTab() {
               supplier bills for this event.
             </p>
           )}
-          {IS_API && canEdit ? <LinkBill slug={d.event.slug} /> : null}
+          {canEdit ? <LinkBill slug={d.event.slug} /> : null}
         </Panel>
       </div>
       <div className="flex min-w-0 flex-col gap-6">

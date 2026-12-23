@@ -34,6 +34,7 @@ import { Label } from "@/components/ui/label";
 import { MonoRef } from "@/components/ui/money";
 import { Textarea } from "@/components/ui/textarea";
 import { realEstateApi, useQuery } from "@/data/api";
+import { requestLeaseMomo } from "@/data/remote/momo";
 import { UNIT_TYPE_LABEL } from "@/data/selectors";
 import { useOnline } from "@/hooks/use-online";
 import { errorText, notify, toastUndo } from "@/lib/feedback";
@@ -243,6 +244,7 @@ export function UnitPanel({
         >
           <RecordPaymentForm
             autoAccount
+            requestPush={(p) => requestLeaseMomo(d.lease!.ref, p)}
             payer={d.tenant?.name ?? "the tenant"}
             items={items}
             allowCredit={false}

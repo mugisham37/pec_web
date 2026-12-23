@@ -1,7 +1,7 @@
-/** Pure events rules shared by the demo and server implementations. No demo store. */
+/** Pure events rules. No I/O. */
 import type { EventBudgetLine } from "../../domain/index.ts";
 import { BUDGET_LABEL } from "../selectors/events.ts";
-import type { OverviewGrain } from "../demo/events.ts";
+import type { OverviewGrain } from "../contracts/events.ts";
 
 /** Date range of a period: "2026-12" month, quarter or calendar year containing it. */
 export function periodRange(

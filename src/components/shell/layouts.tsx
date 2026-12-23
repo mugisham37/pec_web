@@ -1,7 +1,6 @@
 "use client";
 
 import { useQuery as useServerQuery } from "@tanstack/react-query";
-import { IS_API } from "@/data/api/source";
 import { useShellDb } from "@/data/api/ops-db";
 import { formatDistanceStrict } from "date-fns";
 import Link from "next/link";
@@ -31,11 +30,9 @@ import {
   PlusIcon,
 } from "lucide-react";
 import { ResponsiveSheet } from "@/components/blocks/overlays";
-import { preferencesOf } from "@/data/api/profile";
 import { peopleApi, profileApi } from "@/data/api";
 import { now } from "@/data/clock";
-import type { DB } from "@/data/db";
-import { approvalsFor } from "@/data/selectors/operations";
+import type { DB } from "@/data/schema";
 import { entityName } from "@/data/selectors/names";
 import { ROLE_LABELS, type User } from "@/domain/people";
 import { can } from "@/domain/permissions";
@@ -61,7 +58,6 @@ import {
 } from "./app-sidebar";
 import { CommandPalette } from "./command-palette";
 import { useQuickActions } from "./quick-actions";
-import { DevMenuItems } from "./dev-menu";
 import {
   TopBar,
   type Crumb,
@@ -317,9 +313,8 @@ function PhoneNav({
 }
 
 /** Applies Display preferences to <html>: density (table rows) and reduce motion (CSS). */
-function useDisplayPrefs(db: DB, user: User | null) {
-  const server = useServerQuery({ queryKey: ["my-preferences", user?.id], queryFn: () => profileApi.getMyPreferences(), enabled: IS_API && !!user });
-  const display = IS_API ? server.data?.display : user ? preferencesOf(db, user).display : undefined;
+function useDisplayPrefs(user: User | null) {
+  const display = useServerQuery({ queryKey: ["my-preferences", user?.id], queryFn: () => profileApi.getMyPreferences(), enabled: !!user }).data?.display;
   const density = display?.density;
   const reduce = display?.reduceMotion;
   useEffect(() => {
@@ -346,7 +341,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteQuery, setPaletteQuery] = useState("");
   const quickActions = useQuickActions();
-  const reduceMotion = useDisplayPrefs(db, user);
+  const reduceMotion = useDisplayPrefs(user);
   const queuedReceipts = useReceiptQueueSync();
   const [picked, setPicked] = useState<Workspace | null>(null);
 
@@ -362,21 +357,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const workspace = allowed.includes(wanted) ? wanted : allowed[0];
 
   const live = useLiveBadges(user?.id);
-  const mine = useMemo(
-    () =>
-      user
-        ? db.notifications
-            .filter((n) => n.userId === user.id)
-            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        : [],
-    [db.notifications, user],
-  );
-  const unread = live ? live.unread : mine.filter((n) => !n.readAt).length;
-  const demoWaiting = useMemo(
-    () => (user ? approvalsFor(db, user).length : 0),
-    [db, user],
-  );
-  const waiting = live ? live.waiting : demoWaiting;
+  const { unread, waiting } = live;
   const sections = useMemo(
     () =>
       user
@@ -396,7 +377,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     name: WORKSPACE_LABELS[w],
     color: WORKSPACE_COLOR[w],
   }));
-  const notifications: Notification[] = (live ? live.items : mine.slice(0, 12)).map((n) => ({
+  const notifications: Notification[] = live.items.map((n) => ({
     id: n.id,
     title: n.title,
     time: formatDistanceStrict(new Date(n.createdAt), now(), {
@@ -436,9 +417,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   useBackOnlineToast();
 
   useEffect(() => {
+    if (status === "signed-in") sessionStorage.removeItem("pec:signed-out");
     if (status !== "signed-out") return;
     // Deliberate sign-out goes to a clean /sign-in, not back to the page you left.
-    const left = sessionStorage.getItem("pec:signed-out"); // cleared by startSession
+    const left = sessionStorage.getItem("pec:signed-out"); // cleared once signed in again
     router.replace(
       left
         ? "/sign-in"
@@ -456,7 +438,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
     );
   const current = toCurrentUser(user);
-  const devMenu = <DevMenuItems />;
   const newItems = NEW_ITEMS.filter((i) => i.allowed(user)).map((i) => ({
     label: i.label,
     href: i.href,
@@ -482,7 +463,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             router.push(WORKSPACE_HOME[w]);
           }}
           user={current}
-          menuExtra={devMenu}
         />
         <SidebarInset className="min-w-0 bg-canvas">
           <TopBar
@@ -492,7 +472,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             notifications={notifications}
             onMarkAllRead={markAllRead}
             user={current}
-            menuExtra={devMenu}
           />
           <OfflineBanner
             queued={queuedReceipts}

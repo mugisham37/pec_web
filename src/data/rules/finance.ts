@@ -1,6 +1,6 @@
-/** Pure finance rules shared by the demo and server implementations. No demo store. */
+/** Pure finance rules. No I/O. */
 import type { Bill } from "../../domain/index.ts";
-import type { SplitPart, InvoiceDraft } from "../demo/finance.ts";
+import type { SplitPart, InvoiceDraft } from "../contracts/finance.ts";
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 

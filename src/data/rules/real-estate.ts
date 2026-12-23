@@ -1,8 +1,8 @@
-/** Pure real-estate rules shared by the demo and server implementations. No demo store. */
+/** Pure real-estate rules. No I/O. */
 import type { Property } from "../../domain/index.ts";
 import { addDays, today } from "../clock.ts";
 import type { DB } from "../schema.ts";
-import type { NewUnitInput, PropertyInput, LeaseInput } from "../demo/real-estate.ts";
+import type { NewUnitInput, PropertyInput, LeaseInput } from "../contracts/real-estate.ts";
 
 export const UPI_RE = /^\d\/\d{2}\/\d{2}\/\d{2}\/\d{3,5}$/;
 

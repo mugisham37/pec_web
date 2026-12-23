@@ -1,8 +1,8 @@
-import * as demo from "../demo/real-estate.ts";
+import type * as contract from "../contracts/real-estate.ts";
 import * as remote from "../remote/real-estate.ts";
-import { pick } from "./source.ts";
 
-export type * from "../demo/real-estate.ts";
+export type * from "../contracts/real-estate.ts";
+const api: typeof contract = remote;
 export const {
   unitErrors,
   propertyBasicsErrors,
@@ -70,4 +70,4 @@ export const {
   moveDealStage,
   recordBuyerPayment,
   createListing,
-} = pick<typeof demo>(demo, remote);
+} = api;

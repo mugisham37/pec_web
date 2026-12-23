@@ -16,7 +16,7 @@ import {
   SlidersHorizontalIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect,  useState, useSyncExternalStore } from "react";
 import { useSession } from "@/components/auth/session";
 import { PageHeader } from "@/components/blocks/entity-header";
 import {
@@ -49,10 +49,9 @@ import { ModuleBadge, RiskBadge } from "@/components/ui/indicators";
 import { PersonAvatar } from "@/components/ui/identity";
 import { SearchInput } from "@/components/ui/search-input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { auditApi, useDb, useQuery } from "@/data/api";
+import { auditApi, useQuery } from "@/data/api";
 import type { AuditRow as Entry } from "@/data/api/audit";
 import { serverDb } from "@/data/api/org-db";
-import { IS_API } from "@/data/api/source";
 import { useCursorList } from "@/hooks/use-cursor-list";
 import { now, today } from "@/data/clock";
 import {
@@ -67,7 +66,6 @@ import {
   type AuditRange,
 } from "@/data/selectors/audit";
 import type { AuditEvent } from "@/domain/people";
-import { ROLE_LABELS } from "@/domain/people";
 import { csvFileName, downloadCsv } from "@/lib/csv";
 import { errorText, notify } from "@/lib/feedback";
 import { formatDate } from "@/lib/format";
@@ -324,9 +322,8 @@ export function AuditLogPage() {
     (outside.data && outside.data.id === eventId
       ? { ...outside.data, group: auditGroup(outside.data) }
       : undefined);
-  // Api mode has no store to look ids up in: record links fall back to the reference.
-  const demoDb = useDb();
-  const db = IS_API ? serverDb() : demoDb;
+  // No store to look ids up in: record links fall back to the reference.
+  const db = serverDb();
   const detail = (r: Row): AuditEventView => {
     const sessionStart = r.sessionId
       ? db.sessions?.find((s) => s.id === r.sessionId)?.startedAt

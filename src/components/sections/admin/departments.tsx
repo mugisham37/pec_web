@@ -1,6 +1,5 @@
 "use client";
 
-import { IS_API } from "@/data/api/source";
 import { useOrgDb } from "@/data/api/org-db";
 import { createColumnHelper } from "@tanstack/react-table";
 import { ArchiveIcon, ArchiveRestoreIcon, PencilIcon } from "lucide-react";
@@ -58,7 +57,7 @@ export function DepartmentsPage() {
       ...d,
       manager: m?.name,
       managerRole: m ? ROLE_LABELS[m.role] : undefined,
-      ...(IS_API ? (d as typeof d & ReturnType<typeof departmentUsage>) : departmentUsage(db, d.id)),
+      ...(d as typeof d & ReturnType<typeof departmentUsage>),
     };
   });
 

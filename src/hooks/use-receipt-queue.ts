@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import type { Receipt } from "@/domain";
 import { receiptsApi } from "@/data/api";
 import { useOnline } from "@/hooks/use-online";
@@ -12,7 +12,6 @@ import {
   subscribeQueue,
   type QueuedReceipt,
 } from "@/lib/receipt-queue";
-import { paintReceipt } from "@/lib/receipt-reader";
 
 const EMPTY: QueuedReceipt[] = [];
 
@@ -56,30 +55,11 @@ export function useReceiptQueueSync() {
   return queue.length;
 }
 
-// shortcut: photos live in memory for the session (no file storage in the demo); saved receipts without one get a painted thumbnail.
+// shortcut: thumbnails only for photos taken this session; show the stored file once receipts expose its URL.
 const thumbs = new Map<string, string>();
 export function rememberThumb(id: string, photo: Blob) {
   thumbs.set(id, URL.createObjectURL(photo));
 }
 export function useReceiptThumb(r: Receipt | undefined) {
-  const [painted, setPainted] = useState<string>();
-  const known = r ? thumbs.get(r.id) : undefined;
-  useEffect(() => {
-    if (!r || known) return;
-    let url: string | undefined;
-    void paintReceipt({
-      vendor: r.vendor,
-      tin: r.tin,
-      ebm: r.ebmNumber,
-      date: r.date,
-      total: r.amount,
-      vat: r.vat,
-    }).then((b) => {
-      if (!b) return;
-      url = URL.createObjectURL(b);
-      thumbs.set(r.id, url);
-      setPainted(url);
-    });
-  }, [r, known]);
-  return known ?? painted;
+  return r ? thumbs.get(r.id) : undefined;
 }

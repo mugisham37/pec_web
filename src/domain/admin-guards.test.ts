@@ -44,7 +44,7 @@ test("invite validation", () => {
   const base = { name: "Divine Uwera", email: "divine.uwera@pec.rw", role: "department-staff" as const, department: "real-estate" as const };
   assert.deepEqual(inviteErrors(base, users), {});
   assert.equal(inviteErrors({ ...base, email: "diane.kamanzi@pec.rw" }, users).email, "This email already belongs to Diane Kamanzi");
-  assert.equal(inviteErrors({ ...base, email: "x@gmail.com" }, users).email, "Use a company email (@pec.rw)");
+  assert.equal(inviteErrors({ ...base, email: "not-an-email" }, users).email, "Enter a valid email address");
   assert.equal(inviteErrors({ ...base, name: "Divine" }, users).name, "Enter a full name");
   assert.equal(inviteErrors({ ...base, department: undefined }, users).department, "Choose a department for this role");
   assert.equal(inviteErrors({ ...base, role: "auditor" }, users).accessEndsAt, "Auditor access needs an end date");

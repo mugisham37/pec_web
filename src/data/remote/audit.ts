@@ -1,7 +1,7 @@
-/** Server implementation of `demo/audit.ts`: same exports, same signatures. See docs/integration-B0.md. */
+/** Server implementation of `data/contracts/audit.ts`. See docs/integration-B0.md. */
 import { auditScope } from "../../domain/audit.ts";
 import { ROLE_LABELS, type AuditEvent, type User } from "../../domain/people.ts";
-import type * as demo from "../demo/audit.ts";
+import type * as contract from "../contracts/audit.ts";
 import { http, type Page } from "../http/client.ts";
 import { auditGroup, type AuditFilter } from "../selectors/audit.ts";
 import { allowed, clean } from "./pages.ts";
@@ -29,7 +29,7 @@ const params = (f: Partial<AuditFilter>) => ({
 });
 const list = async (p: object) => (await http.get<ListWire>("/audit-events", { params: p })).data;
 
-export const listAuditPage: typeof demo.listAuditPage = async ({ cursor, limit, sort, ...filter }) => {
+export const listAuditPage: typeof contract.listAuditPage = async ({ cursor, limit, sort, ...filter }) => {
   const d = await list({ ...params(filter), cursor, limit, sort });
   const items = d.items.map((e) => toRow(e, d.users));
   return {
@@ -48,21 +48,21 @@ export const listAuditPage: typeof demo.listAuditPage = async ({ cursor, limit, 
 };
 
 /** shortcut: newest 100 entries of one record; page it when a record collects more. */
-export const getEntityActivity: typeof demo.getEntityActivity = async (entityId) => {
+export const getEntityActivity: typeof contract.getEntityActivity = async (entityId) => {
   const d = await allowed(list({ entityId, limit: 100 }), undefined as ListWire | undefined);
   return (d?.items ?? []).filter((e) => e.action !== "view").map((e) => toRow(e, d?.users));
 };
 
-export const listAuditEvents: typeof demo.listAuditEvents = async () => {
+export const listAuditEvents: typeof contract.listAuditEvents = async () => {
   const d = await list({ limit: 100 });
   return { events: d.items.map((e) => toRow(e, d.users)), scope: d.scope, fullIp: d.fullIp, canExport: d.canExport, retentionYears: d.retentionYears, me: "" };
 };
 
-export const getAuditEvent: typeof demo.getAuditEvent = async (id) => toRow((await http.get<Wire>(`/audit-events/${encodeURIComponent(id)}`)).data);
+export const getAuditEvent: typeof contract.getAuditEvent = async (id) => toRow((await http.get<Wire>(`/audit-events/${encodeURIComponent(id)}`)).data);
 
-export const verifyAuditChain: typeof demo.verifyAuditChain = async () => (await http.post("/audit-events/verify")).data;
+export const verifyAuditChain: typeof contract.verifyAuditChain = async () => (await http.post("/audit-events/verify")).data;
 
-export const exportAuditCsv: typeof demo.exportAuditCsv = async (what, label) => {
+export const exportAuditCsv: typeof contract.exportAuditCsv = async (what, label) => {
   const body = Array.isArray(what) ? { ids: what, label } : { filter: params(what), label };
   const { data } = await http.post<{ count: number; csv: string }>("/audit-events/exports", body);
   return { emailed: false as const, ...data };

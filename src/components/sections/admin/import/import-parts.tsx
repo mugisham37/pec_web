@@ -37,7 +37,6 @@ export const IMPORT_DEST: Record<ImportType, { href: string; label: string }> =
       label: "Open reconciliation",
     },
   };
-export const SAMPLE_FILE = "/samples/tenants_kacyiru_2026.csv";
 export const templateHref = (t: ImportType) => `/templates/${t}.csv`;
 
 /** "243 added · 5 skipped". */

@@ -1,7 +1,7 @@
-/** Pure compliance rules shared by the demo and server implementations. No demo store. */
+/** Pure compliance rules. No I/O. */
 import type { Contract } from "../../domain/index.ts";
 import { today } from "../clock.ts";
-import type { FileReturnInput, RenewalInput, ContractInput } from "../demo/compliance.ts";
+import type { FileReturnInput, RenewalInput, ContractInput } from "../contracts/compliance.ts";
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 

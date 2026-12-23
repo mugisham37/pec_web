@@ -1,6 +1,5 @@
 /**
  * Offline queue for captured receipts (IndexedDB, no library). Falls back to memory when IndexedDB is missing (tests).
- * shortcut: the demo API is in-memory, so flushing just replays saves into it.
  */
 import type { ReceiptFields } from "../data/api/receipts.ts";
 

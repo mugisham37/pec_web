@@ -1,8 +1,8 @@
-import * as demo from "../demo/auth.ts";
+import type * as contract from "../contracts/auth.ts";
 import * as remote from "../remote/auth.ts";
-import { pick } from "./source.ts";
 
-export type * from "../demo/auth.ts";
+export type * from "../contracts/auth.ts";
+const api: typeof contract = remote;
 export const {
   signOut,
   pendingSignIn,
@@ -13,4 +13,4 @@ export const {
   resetPassword,
   checkInvite,
   acceptInvite,
-} = pick<typeof demo>(demo, remote);
+} = api;

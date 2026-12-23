@@ -29,7 +29,6 @@ import { Button } from "@/components/ui/button";
 import { MonoRef } from "@/components/ui/money";
 import { ecommerceApi, useQuery } from "@/data/api";
 import { everyPage, useCursorList } from "@/hooks/use-cursor-list";
-import { IS_API } from "@/data/api/source";
 import { reorderQty } from "@/data/selectors/ecommerce";
 import { formatCompactRWF, formatDate, formatRWF } from "@/lib/format";
 import {
@@ -107,13 +106,13 @@ export function InventoryPage() {
         col.accessor((r) => r.onHand, {
           id: "onHand",
           header: "On hand",
-          enableSorting: !IS_API,
+          enableSorting: false,
           meta: { numeric: true },
         }),
         col.accessor((r) => r.reserved, {
           id: "reserved",
           header: "Reserved",
-          enableSorting: !IS_API,
+          enableSorting: false,
           meta: { numeric: true, hideBelow: "lg" },
         }),
         col.accessor((r) => r.available, {
@@ -172,7 +171,7 @@ export function InventoryPage() {
         col.accessor((r) => r.incoming, {
           id: "incoming",
           header: "Incoming",
-          enableSorting: !IS_API,
+          enableSorting: false,
           cell: (c) =>
             c.getValue() ? (
               <span className="text-[13px]">
@@ -199,7 +198,7 @@ export function InventoryPage() {
               col.accessor((r) => r.value, {
                 id: "value",
                 header: "Value (at cost)",
-                enableSorting: !IS_API,
+                enableSorting: false,
                 cell: (c) => (
                   <span className="tabular-nums">
                     {formatRWF(c.getValue())}

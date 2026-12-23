@@ -1,7 +1,6 @@
 "use client";
 
 import { getAccessInfo } from "@/data/remote/access";
-import { IS_API } from "@/data/api/source";
 import { formatDistanceStrict } from "date-fns";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -11,7 +10,7 @@ import { NoAccess } from "@/components/blocks/states";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import { Textarea } from "@/components/ui/textarea";
-import { accessApi, useDb, useQuery } from "@/data/api";
+import { accessApi, useQuery } from "@/data/api";
 import { now } from "@/data/clock";
 import { ROLE_LABELS } from "@/domain/people";
 import { MODULE_LABELS, type Module } from "@/domain/permissions";
@@ -36,21 +35,13 @@ export function AccessDenied({
   size?: "page" | "panel";
 }) {
   const { user } = useSession();
-  const db = useDb();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const name = label ?? MODULE_LABELS[module];
-  const server = useQuery(() => (IS_API ? getAccessInfo(module) : Promise.resolve(undefined)), [module]);
-  const owner = IS_API ? server.data?.owner : accessApi.accessOwner(module);
-  const admin = IS_API ? undefined : db.users.find(
-    (u) => u.role === "system-admin" && u.status === "active",
-  );
-  const last = IS_API
-    ? server.data?.requestedAt
-    : user
-      ? accessApi.lastAccessRequest(user.slug, module)
-      : undefined;
+  const server = useQuery(() => getAccessInfo(module), [module]);
+  const owner = server.data?.owner;
+  const last = server.data?.requestedAt;
   const fresh = last && now().getTime() - Date.parse(last) < 3_600_000;
   const greeting = `Hi ${owner?.name.split(" ")[0] ?? "there"}, I need to see ${name} for `;
   const [message, setMessage] = useState("");
@@ -77,7 +68,6 @@ export function AccessDenied({
         description={description}
         role={user ? (user.title ?? ROLE_LABELS[user.role]) : undefined}
         owner={owner ? `${owner.name}` : undefined}
-        adminName={admin?.name}
         onRequest={
           owner && user?.id !== owner.id
             ? () => (setMessage((m) => m || greeting), setOpen(true))

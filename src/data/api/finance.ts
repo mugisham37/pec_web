@@ -1,8 +1,8 @@
-import * as demo from "../demo/finance.ts";
+import type * as contract from "../contracts/finance.ts";
 import * as remote from "../remote/finance.ts";
-import { pick } from "./source.ts";
 
-export type * from "../demo/finance.ts";
+export type * from "../contracts/finance.ts";
+const api: typeof contract = remote;
 export const {
   splitErrors,
   invoiceIssueErrors,
@@ -60,4 +60,4 @@ export const {
   getAccounts,
   getFinanceRefs,
   getBillingParties,
-} = pick<typeof demo>(demo, remote);
+} = api;

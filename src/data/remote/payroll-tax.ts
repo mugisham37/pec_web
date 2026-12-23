@@ -1,8 +1,8 @@
-/** Server implementation of `demo/payroll-tax.ts`: same exports, same signatures. See docs/integration-B0.md. */
+/** Server implementation of `data/contracts/payroll-tax.ts`. See docs/integration-B0.md. */
 import type { Approval, TaxReturn, Transaction } from "../../domain/index.ts";
 import { ROLE_LABELS, type User } from "../../domain/people.ts";
 import type { TaxRateVersion } from "../../domain/payroll.ts";
-import type * as demo from "../demo/payroll-tax.ts";
+import type * as contract from "../contracts/payroll-tax.ts";
 import { http, newKey, toMoney } from "../http/client.ts";
 import { groupPayeRows, type PayeRow, type WhtLine } from "../selectors/payroll-tax.ts";
 import { getPayAccounts } from "./compliance.ts";
@@ -20,10 +20,10 @@ type ReturnWire = Omit<TaxReturn, "filedAmount"> & { filedAmount: string | null 
 const toReturn = (r: ReturnWire) => clean<TaxReturn>(toMoney(r, "filedAmount"));
 type Doc = DocWire & { entityId: string };
 const toTaxDoc = (d: Doc) => toDocument({ ...d, link: { entityType: "tax-return", entityId: d.entityId } }, "tax");
-type Company = Awaited<ReturnType<typeof demo.getPayeReturn>>["company"];
+type Company = Awaited<ReturnType<typeof contract.getPayeReturn>>["company"];
 
-type View = Awaited<ReturnType<typeof demo.getPayeReturn>>;
-export const getPayeReturn: typeof demo.getPayeReturn = async (period) => {
+type View = Awaited<ReturnType<typeof contract.getPayeReturn>>;
+export const getPayeReturn: typeof contract.getPayeReturn = async (period) => {
   const d = await get<
     Omit<View, "paye" | "rssb" | "approval" | "payments" | "documents" | "previous" | "rates" | "versions" | "company" | "books"> & {
       rates: TaxRateVersion;
@@ -76,27 +76,27 @@ export const getPayeReturn: typeof demo.getPayeReturn = async (period) => {
 
 const payAccount = async (id: string) => (await getPayAccounts()).find((a) => a.id === id)?.name ?? "the account";
 
-export const postPayroll: typeof demo.postPayroll = async (period, accountId) =>
+export const postPayroll: typeof contract.postPayroll = async (period, accountId) =>
   toMoney(await post<{ gross: string; net: string }>(`/payroll/${enc(period)}/post`, { accountId: accountId ?? (await getPayAccounts())[0]?.id }), "gross", "net");
 
-export const sendPayeForApproval: typeof demo.sendPayeForApproval = async (period, note) => {
+export const sendPayeForApproval: typeof contract.sendPayeForApproval = async (period, note) => {
   const { route } = await post<{ route: User["role"][] }>(`/taxes/paye/${enc(period)}/approval`, { note: note?.trim() || undefined });
   return { approver: ROLE_LABELS[route[0]!], route };
 };
 
-export const markPayeFiled: typeof demo.markPayeFiled = async (period, { ackFile, ...input }) =>
+export const markPayeFiled: typeof contract.markPayeFiled = async (period, { ackFile, ...input }) =>
   post(`/taxes/paye/${enc(period)}/file`, { ...input, ackUploadKey: await uploadStaged(ackFile) });
 
-export const payPayeReturn: typeof demo.payPayeReturn = async (period, accountId) => {
+export const payPayeReturn: typeof contract.payPayeReturn = async (period, accountId) => {
   const { amount } = await post<{ amount: string }>(`/taxes/paye/${enc(period)}/pay`, { accountId });
   return { amount: Number(amount), account: await payAccount(accountId) };
 };
 
-export const updateEmployeeRssb: typeof demo.updateEmployeeRssb = async (userId, rssbNumber) => {
+export const updateEmployeeRssb: typeof contract.updateEmployeeRssb = async (userId, rssbNumber) => {
   await http.put(`/payroll/employees/${enc(userId)}/rssb`, { rssbNumber });
 };
 
-export const getWhtReturn: typeof demo.getWhtReturn = async (period) => {
+export const getWhtReturn: typeof contract.getWhtReturn = async (period) => {
   type Line = Omit<WhtLine, "gross" | "withheld" | "tin" | "invoiceRef" | "certificateId"> & {
     gross: string;
     withheld: string;
@@ -126,4 +126,4 @@ export const getWhtReturn: typeof demo.getWhtReturn = async (period) => {
   };
 };
 
-export const issueWhtCertificate: typeof demo.issueWhtCertificate = async (billId) => post(`/bills/${enc(billId)}/wht-certificate`);
+export const issueWhtCertificate: typeof contract.issueWhtCertificate = async (billId) => post(`/bills/${enc(billId)}/wht-certificate`);

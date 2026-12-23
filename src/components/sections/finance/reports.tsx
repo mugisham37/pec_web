@@ -1,6 +1,5 @@
 "use client";
 
-import { downloadDocument } from "@/components/sections/shared/files";
 
 import {
   CalendarClockIcon,
@@ -17,7 +16,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useCan } from "@/components/auth/session";
-import { IS_API } from "@/data/api/source";
 import { KpiCard, Panel } from "@/components/blocks/cards";
 import { PageHeader } from "@/components/blocks/entity-header";
 import {
@@ -385,16 +383,6 @@ export function ReportsGallery() {
                       {formatDate(e.at, "short")}
                     </span>
                   </span>
-                  {IS_API ? null : (
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      aria-label={`Download ${e.name}`}
-                      onClick={() => downloadDocument({ name: e.name, uploadedAt: e.at })}
-                    >
-                      <DownloadIcon />
-                    </Button>
-                  )}
                 </li>
               ))}
             </ul>

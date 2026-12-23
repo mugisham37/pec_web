@@ -1,7 +1,6 @@
 "use client";
 
 import { BackupCodeList, useTwoStepSetup } from "./two-step";
-import { IS_API } from "@/data/api/source";
 import { useOrgDb } from "@/data/api/org-db";
 import {
   CopyIcon,
@@ -46,8 +45,6 @@ import {
   type MyDetails,
 } from "@/data/api/profile";
 import {
-  DEMO_OTP,
-  DEMO_PASSWORD,
   getOnboarding,
   passwordChecks,
   setOnboarding,
@@ -446,7 +443,6 @@ function ChangePasswordModal({
         <FormField
           label="Current password"
           htmlFor="pw-current"
-          helper={IS_API ? undefined : `Demo password: ${DEMO_PASSWORD}`}
         >
           <PasswordField
             id="pw-current"
@@ -506,7 +502,6 @@ function OtpField({
     <FormField
       label="6-digit code from your app"
       htmlFor="otp"
-      helper={IS_API ? undefined : `Demo code: ${DEMO_OTP}`}
     >
       <Input
         id="otp"
@@ -579,11 +574,11 @@ function BackupCodesModal({ onClose }: { onClose: () => void }) {
               Cancel
             </Button>
             <Button
-              onClick={() => (IS_API ? setRegen(true) : void reveal())}
+              onClick={() => setRegen(true)}
               loading={busy}
               disabled={otp.length !== 6}
             >
-              {IS_API ? "Make new codes" : "Show codes"}
+              Make new codes
             </Button>
           </>
         )
@@ -629,7 +624,7 @@ function BackupCodesModal({ onClose }: { onClose: () => void }) {
           <OtpField
             value={otp}
             onChange={setOtp}
-            onEnter={() => otp.length === 6 && (IS_API ? setRegen(true) : void reveal())}
+            onEnter={() => otp.length === 6 && setRegen(true)}
           />
           {error ? (
             <p role="alert" className="text-sm text-danger">
@@ -705,7 +700,7 @@ function TwoStepModal({ onClose }: { onClose: () => void }) {
         <p className="rounded-card border border-line bg-subtle p-3 text-sm text-ink-3">
           Setup key{" "}
           <code className="font-mono font-semibold text-ink">
-            {IS_API ? (setup.data?.secret ?? "…") : "PEC4 DEMO 2468 10QX"}
+            {setup.data?.secret ?? "…"}
           </code>
         </p>
         <OtpField

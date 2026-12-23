@@ -1,4 +1,4 @@
-/** Pure ecommerce rules shared by the demo and server implementations. No demo store. */
+/** Pure ecommerce rules. No I/O. */
 import type { User } from "../../domain/index.ts";
 
 /** Cost, margin and profit are for managers and finance, not shop staff. */

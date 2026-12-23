@@ -1,8 +1,8 @@
-import * as demo from "../demo/compliance.ts";
+import type * as contract from "../contracts/compliance.ts";
 import * as remote from "../remote/compliance.ts";
-import { pick } from "./source.ts";
 
-export type * from "../demo/compliance.ts";
+export type * from "../contracts/compliance.ts";
+const api: Omit<typeof contract, "contractApproved"> = remote;
 export const {
   getPayAccounts,
   listContractsPage,
@@ -30,4 +30,4 @@ export const {
   duplicateContract,
   uploadContractDocument,
   listDocuments,
-} = pick<Omit<typeof demo, "contractApproved">>(demo, remote);
+} = api;

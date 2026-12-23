@@ -52,7 +52,6 @@ import { Callout } from "@/components/ui/feedback";
 import { FormField } from "@/components/ui/form-field";
 import { FileTypeIcon, PersonAvatar } from "@/components/ui/identity";
 import { Input } from "@/components/ui/input";
-import { ProgressBar } from "@/components/ui/progress-bar";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   Tooltip,
@@ -67,23 +66,17 @@ import type { User } from "@/domain/people";
 import type { UploadInput } from "@/data/api/records";
 import {
   deleteBlock,
-  docDepartment,
   docTags,
   FOLDER_LABEL,
   FOLDERS,
-  isExpiring,
   isRecent,
-  missingDocuments,
   retainUntil,
   SMART,
   SMART_LABEL,
   type DocFolder,
   type MissingDoc,
-  type SmartFolder,
+  type SmartFolder
 } from "@/data/selectors/records";
-import { taxReturnHref } from "@/data/selectors/compliance";
-import type { DB } from "@/data/schema";
-import type { Document } from "@/domain/index";
 import { check } from "@/domain/permissions";
 import { errorText, notify, toastUndo } from "@/lib/feedback";
 import { formatDate, formatFileSize } from "@/lib/format";
@@ -102,8 +95,6 @@ const SPEC = {
     default: "list" as "list" | "grid",
   },
 };
-/** shortcut: fixed demo quota, read the real one from storage when pec_server exists. */
-const QUOTA_BYTES = 5 * 1024 ** 3;
 const DEPT_LABEL: Record<string, string> = {
   "real-estate": "Real Estate team",
   events: "Events team",
@@ -656,13 +647,8 @@ export function DocumentsPage() {
           <div className="-mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-4">
             <span>
               {all.length.toLocaleString("en-US")} files ·{" "}
-              {formatFileSize(used)} of 5 GB used
+              {formatFileSize(used)} used
             </span>
-            <ProgressBar
-              value={used / QUOTA_BYTES}
-              label="Storage used"
-              className="w-40"
-            />
           </div>
         }
         actions={

@@ -1,28 +1,21 @@
 "use client";
 
 import { keepPreviousData, useMutation as useTanstackMutation, useQuery as useTanstackQuery } from "@tanstack/react-query";
-import { useCallback, useId, useState, useSyncExternalStore, type DependencyList } from "react";
-import { getDb, getServerDb, subscribe, type DB } from "../db.ts";
+import { useCallback, useId, useState, type DependencyList } from "react";
 
 export type QueryState<T> = { data: T | undefined; error: Error | undefined; loading: boolean; retry: () => void };
-
-/** The live store snapshot; re-renders on every write. */
-export function useDb(): DB {
-  return useSyncExternalStore(subscribe, getDb, getServerDb);
-}
 
 let version = 0;
 const nextVersion = () => ++version;
 
 /**
- * Runs an async api call and re-runs it when deps change or the store changes (server writes
- * invalidate through the query client). Keeps the last data while refetching.
+ * Runs an async api call and re-runs it when deps change (writes invalidate through the query
+ * client). Keeps the last data while refetching.
  */
 export function useQuery<T>(fn: () => Promise<T>, deps: DependencyList): QueryState<T> {
-  const db = useDb();
   const id = useId();
   // Deps are compared by reference, like an effect; they need not be serialisable.
-  const next = [...deps, db];
+  const next = [...deps];
   const [key, setKey] = useState(() => ({ deps: next, v: nextVersion() }));
   if (next.length !== key.deps.length || next.some((d, i) => !Object.is(d, key.deps[i]))) setKey({ deps: next, v: nextVersion() });
   const v = key.v;

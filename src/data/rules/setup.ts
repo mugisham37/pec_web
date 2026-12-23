@@ -1,6 +1,6 @@
-/** Pure setup rules shared by the demo and server implementations. No demo store. */
+/** Pure setup rules. No I/O. */
 import type { Account, ApprovalRule } from "../../domain/index.ts";
-import type { TaxSetupInput, AccountInput, ApprovalPreset } from "../demo/setup.ts";
+import type { TaxSetupInput, AccountInput, ApprovalPreset } from "../contracts/setup.ts";
 
 export function taxSetupErrors(
   v: TaxSetupInput,

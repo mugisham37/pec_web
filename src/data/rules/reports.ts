@@ -1,5 +1,5 @@
-/** Pure reports rules shared by the demo and server implementations. No demo store. */
-import type { Schedule } from "../demo/reports.ts";
+/** Pure reports rules. No I/O. */
+import type { Schedule } from "../contracts/reports.ts";
 
 /** Pure: what's wrong with a schedule form. */
 export function scheduleErrors(s: Pick<Schedule, "recipients" | "time">): Record<string, string> {

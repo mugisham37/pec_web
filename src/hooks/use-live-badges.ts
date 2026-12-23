@@ -2,7 +2,6 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { IS_API } from "@/data/api/source";
 import { http, type Page } from "@/data/http/client";
 import type { Notification } from "@/domain/people";
 
@@ -10,12 +9,12 @@ type Row = Pick<Notification, "id" | "title" | "href" | "createdAt" | "readAt">;
 
 /**
  * Bell and approval badge from pec_server: SSE `/events/stream` says when to refetch, polling covers
- * a dropped or buffered stream. Null in demo mode (the store is already live).
+ * a dropped or buffered stream.
  */
 export function useLiveBadges(userId: string | undefined) {
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
-  const enabled = IS_API && Boolean(userId);
+  const enabled = Boolean(userId);
 
   useEffect(() => {
     if (!enabled) return;
@@ -43,5 +42,5 @@ export function useLiveBadges(userId: string | undefined) {
     },
   }).data;
 
-  return IS_API ? (data ?? { items: [] as Row[], unread: 0, waiting: 0 }) : null;
+  return data ?? { items: [] as Row[], unread: 0, waiting: 0 };
 }

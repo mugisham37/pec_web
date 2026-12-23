@@ -1,8 +1,8 @@
-import * as demo from "../demo/records.ts";
+import type * as contract from "../contracts/records.ts";
 import * as remote from "../remote/records.ts";
-import { pick } from "./source.ts";
 
-export type * from "../demo/records.ts";
+export type * from "../contracts/records.ts";
+const api: typeof contract = remote;
 export const {
   getDocumentsView,
   listDocumentsPage,
@@ -16,4 +16,4 @@ export const {
   shareLink,
   snoozeNotifications,
   setNotificationsDone,
-} = pick<typeof demo>(demo, remote);
+} = api;

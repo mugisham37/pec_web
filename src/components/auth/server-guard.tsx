@@ -1,7 +1,6 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { IS_API } from "@/data/api/source";
 import type { Module, RoleGrants } from "@/domain/permissions";
 
 async function Guard({ module }: { module?: Module }) {
@@ -21,13 +20,13 @@ async function Guard({ module }: { module?: Module }) {
 }
 
 /**
- * Api mode: server-side redirect to sign-in (no session cookie) or /403 (module denied).
- * A sibling of the page, so the static shell still prerenders. Demo mode renders nothing.
+ * Server-side redirect to sign-in (no session cookie) or /403 (module denied).
+ * A sibling of the page, so the static shell still prerenders.
  */
 export function ServerGuard({ module }: { module?: Module }) {
-  return IS_API ? (
+  return (
     <Suspense>
       <Guard module={module} />
     </Suspense>
-  ) : null;
+  );
 }

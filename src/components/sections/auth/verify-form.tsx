@@ -1,13 +1,12 @@
 "use client";
 
-import { IS_API } from "@/data/api/source";
 import { InfoIcon, SmartphoneIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Banner, Callout } from "@/components/ui/feedback";
+import { Banner  } from "@/components/ui/feedback";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import {
@@ -23,7 +22,6 @@ import {
 } from "@/components/ui/tooltip";
 import { authApi } from "@/data/api";
 import { pendingSignIn } from "@/data/api/auth";
-import { DEMO_BACKUP_CODES, DEMO_OTP } from "@/data/auth";
 import { useOnline } from "@/hooks/use-online";
 import { errorText, notify } from "@/lib/feedback";
 import {
@@ -35,7 +33,7 @@ import {
   SecurityNote,
 } from "./auth-parts";
 
-const BACKUP_SHAPE = IS_API ? "XXXXX-XXXXX" : "XXXX-XXXX";
+const BACKUP_SHAPE = "XXXXX-XXXXX";
 const SLOT =
   "size-12 rounded-[10px] border border-line bg-surface text-lg font-semibold shadow-xs first:rounded-[10px] last:rounded-[10px] max-[380px]:size-10 data-[active=true]:border-brand data-[active=true]:ring-brand-ring";
 
@@ -273,13 +271,6 @@ export function VerifyForm() {
           Lost your device?{" "}
           <ContactAdmin>Contact your administrator</ContactAdmin>.
         </p>
-        {!IS_API && process.env.NODE_ENV !== "production" ? (
-          <Callout tone="info">
-            Demo code <code className="font-mono">{DEMO_OTP}</code> · backup
-            codes{" "}
-            <code className="font-mono">{DEMO_BACKUP_CODES.join(", ")}</code>.
-          </Callout>
-        ) : null}
       </div>
     </>
   );

@@ -1,10 +1,10 @@
-import * as demo from "../demo/access.ts";
+import type * as contract from "../contracts/access.ts";
 import * as remote from "../remote/access.ts";
-import { pick } from "./source.ts";
 
-export type * from "../demo/access.ts";
+export type * from "../contracts/access.ts";
+const api: typeof contract = remote;
 export const {
   accessOwner,
   lastAccessRequest,
   requestAccess,
-} = pick<typeof demo>(demo, remote);
+} = api;

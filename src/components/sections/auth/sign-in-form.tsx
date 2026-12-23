@@ -1,15 +1,13 @@
 "use client";
 
 import { loadMe } from "@/data/remote/me";
-import { IS_API } from "@/data/api/source";
 import { ArrowRightIcon, MailIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Banner, Callout } from "@/components/ui/feedback";
+import { Banner  } from "@/components/ui/feedback";
 import { FormField } from "@/components/ui/form-field";
 import {
   InputGroup,
@@ -17,11 +15,9 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import { PasswordField } from "@/components/ui/password-field";
-import { authApi, useDb } from "@/data/api";
+import { authApi } from "@/data/api";
 import type { SignInResult } from "@/data/api/auth";
-import { DEMO_PASSWORD, getAttempts, lockedUntil, safeNext } from "@/data/auth";
-import { startPageFor } from "@/data/start-page";
-import { getSessionUserId } from "@/data/session";
+import { safeNext } from "@/data/auth";
 import { useOnline } from "@/hooks/use-online";
 import { errorText } from "@/lib/feedback";
 import {
@@ -58,13 +54,11 @@ type Outcome =
 export function SignInForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const db = useDb();
   const online = useOnline();
   const next = safeNext(params.get("next"));
   const reason = params.get("reason");
   const [email, setEmail] = useState(() => params.get("email") ?? "");
   const [password, setPassword] = useState("");
-  const [keep, setKeep] = useState(false);
   const [touched, setTouched] = useState({ email: false, password: false });
   const [caps, setCaps] = useState(false);
   const [pending, setPending] = useState(false);
@@ -73,29 +67,20 @@ export function SignInForm() {
     outcome?.status === "locked" ? outcome.until : undefined,
   );
 
-  // Prefill the last email and show an active lock (also after 5 wrong 2-step codes: ?reason=locked).
+  // Prefill the last email.
   useEffect(() => {
     const last = params.get("email") ?? localStorage.getItem(LAST_EMAIL) ?? "";
-    const until = last && !IS_API ? lockedUntil(getAttempts(last), Date.now()) : undefined;
-    /* eslint-disable react-hooks/set-state-in-effect -- one-time read of browser storage after hydration */
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of browser storage after hydration
     if (last) setEmail(last);
-    if (until) setOutcome({ status: "locked", until });
-    /* eslint-enable react-hooks/set-state-in-effect */
   }, [params]);
 
   // Signed-in users never see the form.
   useEffect(() => {
-    if (IS_API) {
-      loadMe().then(
-        (u) => u && router.replace(next ?? "/"),
-        () => {},
-      );
-      return;
-    }
-    const id = getSessionUserId();
-    const u = id ? db.users.find((x) => x.id === id) : undefined;
-    if (u) router.replace(next ?? startPageFor(db, u));
-  }, [db, next, router]);
+    loadMe().then(
+      (u) => u && router.replace(next ?? "/"),
+      () => {},
+    );
+  }, [next, router]);
 
   const errors = {
     email: fieldError(emailSchema, email),
@@ -109,7 +94,7 @@ export function SignInForm() {
     if (errors.email || errors.password || !online || locked) return;
     setPending(true);
     try {
-      const r = await authApi.signIn(email, password, keep, next);
+      const r = await authApi.signIn(email, password, false, next);
       localStorage.setItem(LAST_EMAIL, email.trim());
       if (r.status === "ok") return router.replace(r.to);
       if (r.status === "verify") return router.push("/sign-in/verify");
@@ -190,17 +175,6 @@ export function SignInForm() {
             onKeyDown={onKey}
           />
         </FormField>
-        {/* The server's sessions have one fixed length. */}
-        {IS_API ? null : (
-          <label className="flex items-center gap-2.5 text-sm text-ink-2">
-            <Checkbox
-              checked={keep}
-              onCheckedChange={(v) => setKeep(v === true)}
-              disabled={pending}
-            />
-            Keep me signed in for 7 days
-          </label>
-        )}
         <div aria-live="polite">
           {outcome?.status === "invalid" ? (
             <Banner tone="danger">
@@ -254,12 +228,6 @@ export function SignInForm() {
         <div className="border-t border-divider pt-5 text-sm text-ink-3">
           Don&apos;t have access? <ContactAdmin />
         </div>
-        {!IS_API && process.env.NODE_ENV !== "production" ? (
-          <Callout tone="info">
-            Demo: any seeded email (for example aline.mukamana@pec.rw) with
-            password <code className="font-mono">{DEMO_PASSWORD}</code>.
-          </Callout>
-        ) : null}
       </div>
     </>
   );

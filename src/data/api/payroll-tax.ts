@@ -1,8 +1,8 @@
-import * as demo from "../demo/payroll-tax.ts";
+import type * as contract from "../contracts/payroll-tax.ts";
 import * as remote from "../remote/payroll-tax.ts";
-import { pick } from "./source.ts";
 
-export type * from "../demo/payroll-tax.ts";
+export type * from "../contracts/payroll-tax.ts";
+const api: typeof contract = remote;
 export const {
   payeFileErrors,
   canPayDirect,
@@ -14,4 +14,4 @@ export const {
   updateEmployeeRssb,
   getWhtReturn,
   issueWhtCertificate,
-} = pick<typeof demo>(demo, remote);
+} = api;

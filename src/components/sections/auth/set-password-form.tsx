@@ -1,6 +1,5 @@
 "use client";
 
-import { IS_API } from "@/data/api/source";
 import { LockKeyholeIcon, UserPlusIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -57,7 +56,6 @@ export function SetPasswordForm({
   const [phone, setPhone] = useState<string>();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [signOutOthers, setSignOutOthers] = useState(true);
   const [terms, setTerms] = useState(false);
   const [touched, setTouched] = useState(false);
   const [pending, setPending] = useState(false);
@@ -96,10 +94,10 @@ export function SetPasswordForm({
         await authApi.resetPassword(token, password);
         notify.success(
           "Password updated. Sign in with your new password.",
-          IS_API || signOutOthers ? "Other devices were signed out." : undefined,
+          "Other devices were signed out.",
         );
         // The server only returns a masked address.
-        router.replace(IS_API ? "/sign-in" : `/sign-in?email=${encodeURIComponent(email)}`);
+        router.replace("/sign-in");
       } else {
         const r = await authApi.acceptInvite(token, {
           name: fullName,
@@ -259,18 +257,7 @@ export function SetPasswordForm({
             aria-invalid={touched && !!errors.confirm}
           />
         </FormField>
-        {mode === "reset" ? (
-          // The server always signs out every device on reset.
-          IS_API ? null : (
-          <label className="flex items-center gap-2.5 text-sm text-ink-2">
-            <Checkbox
-              checked={signOutOthers}
-              onCheckedChange={(v) => setSignOutOthers(v === true)}
-            />
-            Sign out of all other devices
-          </label>
-          )
-        ) : (
+        {mode === "reset" ? null : (
           <FormField
             label={<span className="sr-only">Terms</span>}
             error={touched ? errors.terms : undefined}

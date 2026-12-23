@@ -50,7 +50,6 @@ import { MoneyField } from "@/components/ui/money-field";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { KeyValueRow } from "@/components/ui/rows";
 import { financeApi, useQuery } from "@/data/api";
-import { IS_API } from "@/data/api/source";
 import { useCursorList } from "@/hooks/use-cursor-list";
 import type { SplitPart } from "@/data/api/finance";
 import { periodEnd, periodStart, today, periodOf } from "@/data/clock";
@@ -426,7 +425,6 @@ export function TransactionsPage() {
         onRowClick={(t) => guardPanel(() => setQ({ tx: t.ref }))}
         activeRowId={rows[openIdx]?.id}
         rowTone={(t) => (t.status === "pending" ? "warning" : undefined)}
-        pageSize={IS_API ? undefined : 40}
         cursor={list.table.cursor}
         caption="Transactions"
         mobileCard={(t) => (

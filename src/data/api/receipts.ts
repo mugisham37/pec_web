@@ -1,8 +1,8 @@
-import * as demo from "../demo/receipts.ts";
+import type * as contract from "../contracts/receipts.ts";
 import * as remote from "../remote/receipts.ts";
-import { pick } from "./source.ts";
 
-export type * from "../demo/receipts.ts";
+export type * from "../contracts/receipts.ts";
+const api: typeof contract = remote;
 export const {
   getReceipts,
   readReceipt,
@@ -11,4 +11,4 @@ export const {
   declareCashReturn,
   sendReceiptsToFinance,
   sendReceiptReminder,
-} = pick<typeof demo>(demo, remote);
+} = api;

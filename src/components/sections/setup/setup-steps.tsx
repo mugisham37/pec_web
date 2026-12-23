@@ -3,7 +3,6 @@
 /** S59 steps 1, 2, 4, 5: company, departments, taxes, approvals. Every write goes through the same APIs as /settings. */
 
 import { applyApprovalPreset } from "@/data/remote/setup";
-import { IS_API } from "@/data/api/source";
 import { useOrgDb } from "@/data/api/org-db";
 import { Building2Icon, CrownIcon, UsersIcon, ClockIcon } from "lucide-react";
 import Link from "next/link";
@@ -32,7 +31,6 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { settingsApi, setupApi } from "@/data/api";
-import { publishApprovalRules } from "@/data/api/operations";
 import {
   taxSetupErrors,
   approvalPresetRules,
@@ -482,13 +480,7 @@ export function ApprovalsStep() {
         }));
   const save = async () => {
     if (preset === "later") return;
-    if (IS_API) return applyApprovalPreset(preset);
-    await publishApprovalRules(
-      "requisition",
-      approvalPresetRules(preset),
-      `Set up during first-run setup (${preset === "simple" ? "CEO over 1,000,000" : "manager then CEO"})`,
-      ["Replaced spending-request rules from setup"],
-    );
+    return applyApprovalPreset(preset);
   };
   return (
     <SetupFrame

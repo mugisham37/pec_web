@@ -4,7 +4,6 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ErrorState, NotFoundState } from "@/components/blocks/states";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useDb } from "@/data/api";
 import { useOnline } from "@/hooks/use-online";
 import { errorId as makeErrorId } from "@/lib/mobile";
 import { notify } from "@/lib/feedback";
@@ -95,17 +94,13 @@ export function RouteErrorPage({
   );
 }
 
-/** In-shell error: names the system admin as support. */
+/** In-shell error. */
 export function ShellErrorPage(p: {
   error: unknown;
   retry?: () => void;
   reset?: () => void;
 }) {
-  const db = useDb();
-  const admin = db.users.find(
-    (u) => u.role === "system-admin" && u.status === "active",
-  );
-  return <RouteErrorPage {...p} supportName={admin?.name} />;
+  return <RouteErrorPage {...p} />;
 }
 
 /** Route loading: page header + 6 rows. Fades in after 300 ms so fast loads never flash. */

@@ -1,4 +1,4 @@
-/** Errors and wire conversions shared by the demo and server data layers. No imports, so node:test can load it. */
+/** Errors and wire conversions of the server data layer. No imports, so node:test can load it. */
 export class ApiError extends Error {
   readonly code: "network" | "forbidden" | "not-found" | "invalid" | "conflict";
   constructor(message: string, code: ApiError["code"] = "network") {

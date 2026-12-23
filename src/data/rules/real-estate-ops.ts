@@ -1,5 +1,5 @@
-/** Pure real-estate-ops rules shared by the demo and server implementations. No demo store. */
-import type { IssueInput, ListingInput } from "../demo/real-estate-ops.ts";
+/** Pure real-estate-ops rules. No I/O. */
+import type { IssueInput, ListingInput } from "../contracts/real-estate-ops.ts";
 
 /** Who may change commission rates: finance manager and CEO. */
 export const canEditCommissionRules = (u: { role: string }) =>

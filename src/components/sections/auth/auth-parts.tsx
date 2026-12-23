@@ -1,12 +1,10 @@
 "use client";
 
-import { IS_API } from "@/data/api/source";
 import { OfflineNote } from "@/components/blocks/states";
 import {
   ArrowLeftIcon,
   CheckIcon,
   CircleIcon,
-  CopyIcon,
   ShieldCheckIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -14,21 +12,14 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { Logo } from "@/components/ui/identity";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useDb } from "@/data/api";
 import type { PasswordRule } from "@/data/auth";
 import { useOnline } from "@/hooks/use-online";
-import { notify } from "@/lib/feedback";
 import { cn } from "@/lib/utils";
 
 const LOCALES = [
@@ -138,55 +129,9 @@ export function SecurityNote({ children }: { children: ReactNode }) {
   );
 }
 
-/** "Contact your administrator": popover with the admin's name, email and a copy button. */
-export function ContactAdmin({
-  children = "Contact your administrator",
-}: {
-  children?: ReactNode;
-}) {
-  const db = useDb();
-  const admin = db.users.find(
-    (u) => u.role === "system-admin" && u.status === "active",
-  );
-  const [copied, setCopied] = useState(false);
-  // Before sign-in the server doesn't say who the admin is.
-  if (IS_API) return <span className="font-medium">{children}</span>;
-  if (!admin) return null;
-  return (
-    <Popover>
-      <PopoverTrigger className="font-medium text-brand-ink underline-offset-4 hover:underline">
-        {children}
-      </PopoverTrigger>
-      <PopoverContent className="w-72 text-sm">
-        <div className="font-medium text-ink">{admin.name}</div>
-        <div className="text-xs text-ink-4">{admin.title}</div>
-        <div className="mt-3 flex items-center gap-2 rounded-control border border-line bg-subtle px-3 py-2">
-          <a
-            href={`mailto:${admin.email}?subject=PEC%20access`}
-            className="min-w-0 flex-1 truncate text-brand-ink hover:underline"
-          >
-            {admin.email}
-          </a>
-          <button
-            type="button"
-            aria-label="Copy email"
-            className="rounded p-1 text-ink-4 hover:bg-black/5 hover:text-ink"
-            onClick={async () => {
-              await navigator.clipboard?.writeText(admin.email);
-              setCopied(true);
-              notify.success("Email copied");
-            }}
-          >
-            {copied ? (
-              <CheckIcon className="size-4 text-success" />
-            ) : (
-              <CopyIcon className="size-4" />
-            )}
-          </button>
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
+/** "Contact your administrator". Before sign-in the server doesn't say who the admin is, so it's plain text. */
+export function ContactAdmin({ children = "Contact your administrator" }: { children?: ReactNode }) {
+  return <span className="font-medium">{children}</span>;
 }
 
 /** Offline banner shared by every auth form; forms disable submit while it shows. */

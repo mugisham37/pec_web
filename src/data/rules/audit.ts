@@ -1,4 +1,4 @@
-/** Pure audit rules shared by the demo and server implementations. No demo store. */
+/** Pure audit rules. No I/O. */
 
 /** Above this many rows the export is emailed instead of downloaded. */
 export const AUDIT_EXPORT_MAX = 5_000;

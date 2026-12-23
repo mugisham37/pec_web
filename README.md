@@ -1,6 +1,7 @@
 # pec_web
 
 Next.js 16 (App Router, TypeScript strict, Tailwind v4) front end for PEC. Back end lives in `../pec_server`.
+The app needs the server running (`API_ORIGIN`, default `http://localhost:4000`); see `docs/data-source.md`.
 
 ```bash
 cp .env.example .env.local

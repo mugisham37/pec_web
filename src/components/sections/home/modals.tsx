@@ -1,7 +1,6 @@
 "use client";
 
 import { BackupCodeList, useTwoStepSetup } from "@/components/sections/profile/two-step";
-import { IS_API } from "@/data/api/source";
 import { format } from "date-fns";
 import { useState } from "react";
 import QRCode from "react-qr-code";
@@ -19,7 +18,6 @@ import {
 } from "@/components/ui/input-otp";
 import { Banner } from "@/components/ui/feedback";
 import { eventsApi, peopleApi, useMutation, useQuery } from "@/data/api";
-import { DEMO_OTP } from "@/data/auth";
 import { at, kigaliDate, today } from "@/data/clock";
 import { errorText, notify, toastUndo } from "@/lib/feedback";
 
@@ -190,7 +188,6 @@ export function TwoStepSetupModal({
   onOpenChange: (o: boolean) => void;
   onDone?: () => void;
 }) {
-  const { user } = useSession();
   const [code, setCode] = useState("");
   const [error, setError] = useState<string>();
   const enable = useMutation(peopleApi.enableTwoStep);
@@ -253,7 +250,7 @@ export function TwoStepSetupModal({
       <div className="grid gap-5 sm:grid-cols-[160px_1fr] sm:items-center">
         <div className="mx-auto rounded-[12px] border border-line bg-white p-3">
           <QRCode
-            value={setup.data?.uri ?? `otpauth://totp/PEC:${user?.email ?? "you"}?secret=PECDEMOSECRET&issuer=PEC`}
+            value={setup.data?.uri ?? ""}
             size={132}
           />
         </div>
@@ -262,11 +259,6 @@ export function TwoStepSetupModal({
             label="Code from your app"
             htmlFor="setup-code"
             error={error}
-            helper={
-              !IS_API && process.env.NODE_ENV !== "production"
-                ? `Demo code: ${DEMO_OTP}`
-                : undefined
-            }
           >
             <InputOTP
               id="setup-code"
@@ -289,7 +281,7 @@ export function TwoStepSetupModal({
             </InputOTP>
           </FormField>
           <Banner tone="info">
-            Can&apos;t scan? Enter the key {IS_API ? (setup.data?.secret ?? "…") : "PECD EMOS ECRE T"} in your app.
+            Can&apos;t scan? Enter the key {setup.data?.secret ?? "…"} in your app.
           </Banner>
         </div>
       </div>

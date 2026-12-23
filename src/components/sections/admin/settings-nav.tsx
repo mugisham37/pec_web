@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { serverDb } from "@/data/api/org-db";
 import { loadOrg } from "@/data/remote/settings";
 import { OrgGate } from "@/data/api/org-db";
-import { IS_API } from "@/data/api/source";
 import {
   Building2Icon,
   HashIcon,
@@ -22,7 +21,6 @@ import type { ReactNode } from "react";
 import { useSession } from "@/components/auth/session";
 import type { SettingsNavGroup } from "@/components/blocks/settings";
 import { SettingsLayout } from "@/components/shell/layouts";
-import { useDb } from "@/data/api";
 import type { DB } from "@/data/schema";
 import { ratesAt } from "@/domain/payroll";
 import { can, type Action, type Module } from "@/domain/permissions";
@@ -158,10 +156,9 @@ export function useSettingsPages() {
 
 /** Same pages as SettingsNav groups with live sub-lines ("18 people", "VAT 18%…"). */
 export function useSettingsGroups(): SettingsNavGroup[] {
-  const demo = useDb();
   // Api mode: the same org slice the settings screens load feeds the sub-lines; hidden until it arrives.
-  const server = useQuery({ queryKey: ["org-hints"], queryFn: loadOrg, enabled: IS_API });
-  const db = IS_API ? (server.data ? serverDb(server.data) : undefined) : demo;
+  const server = useQuery({ queryKey: ["org-hints"], queryFn: loadOrg });
+  const db = server.data ? serverDb(server.data) : undefined;
   const pages = useSettingsPages();
   return GROUPS.map((title) => ({
     title,

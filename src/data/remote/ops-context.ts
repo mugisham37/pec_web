@@ -1,4 +1,4 @@
-/** `GET /approvals/context` mapped to the demo store's shape, so the pure selectors run on server data. */
+/** `GET /approvals/context` mapped to the store shape, so the pure selectors run on server data. */
 import type { Approval, ApprovalRule, ApprovalSubject, Receipt, Requisition, RoleSlug } from "../../domain/index.ts";
 import { http } from "../http/client.ts";
 import type { DB } from "../schema.ts";

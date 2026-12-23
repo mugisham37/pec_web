@@ -1,8 +1,8 @@
-import * as demo from "../demo/events.ts";
+import type * as contract from "../contracts/events.ts";
 import * as remote from "../remote/events.ts";
-import { pick } from "./source.ts";
 
-export type * from "../demo/events.ts";
+export type * from "../contracts/events.ts";
+const api: Omit<typeof contract, "applyEventsApproval"> = remote;
 export const {
   periodRange,
   BUDGET_LABEL,
@@ -54,4 +54,4 @@ export const {
   listAssignees,
   getReceiptReminder,
   pricesFor,
-} = pick<Omit<typeof demo, "applyEventsApproval">>(demo, remote);
+} = api;

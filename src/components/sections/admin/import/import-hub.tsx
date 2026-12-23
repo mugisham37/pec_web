@@ -30,7 +30,6 @@ import {
   IMPORT_ICONS,
   JobStatusBadge,
   jobResult,
-  SAMPLE_FILE,
   templateHref,
 } from "./import-parts";
 
@@ -149,28 +148,6 @@ export function ImportHub() {
               );
             })}
           </ul>
-          {types.includes("tenants") ? (
-            <Callout tone="info">
-              <span>
-                Trying it out?{" "}
-                <Link
-                  href="/settings/import/tenants?sample=1"
-                  className="font-medium text-brand-ink underline underline-offset-2"
-                >
-                  Import the sample tenants file
-                </Link>{" "}
-                (248 rows, a few with mistakes to fix) or{" "}
-                <a
-                  href={SAMPLE_FILE}
-                  download
-                  className="underline underline-offset-2"
-                >
-                  download it
-                </a>
-                .
-              </span>
-            </Callout>
-          ) : null}
         </section>
       )}
       <section aria-labelledby="import-history" className="flex flex-col gap-3">

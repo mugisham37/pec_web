@@ -1,4 +1,4 @@
-/** Async data API. Every call simulates a network round trip; swap bodies for fetch() when pec_server is ready. */
+/** Async data API over pec_server (`data/remote/*`). */
 export * as realEstateApi from "./real-estate.ts";
 export * as eventsApi from "./events.ts";
 export * as ecommerceApi from "./ecommerce.ts";
@@ -7,8 +7,8 @@ export * as operationsApi from "./operations.ts";
 export * as complianceApi from "./compliance.ts";
 export * as peopleApi from "./people.ts";
 export * as authApi from "./auth.ts";
-export { ApiError, FAIL_FLAG } from "./client.ts";
-export { useDb, useMutation, useQuery } from "./use-query.ts";
+export { ApiError } from "../http/errors.ts";
+export { useMutation, useQuery } from "./use-query.ts";
 export * as homeApi from "./home.ts";
 export * as draftsApi from "./drafts.ts";
 export * as reportsApi from "./reports.ts";

@@ -3,7 +3,36 @@ import assert from "node:assert/strict";
 import {
   commission, grossFromNet, inclusiveTotals, invoiceTotals, lateFee, netFromGross, payoutFor,
   rentSchedule, resolveApprovalRoute, roundHalfUp, vatOnNet, withholding, withinLimit,
+  APPROVAL_LIMITS, REFUND_THRESHOLD, STOCK_WRITE_OFF_THRESHOLD,
 } from "./rules.ts";
+import type { ApprovalRule, ApprovalSubject, RoleSlug } from "./index.ts";
+
+// The default ladder written out as rules.
+const rule = (subject: ApprovalSubject, id: string, order: number, name: string, conditions: ApprovalRule["conditions"], steps: RoleSlug[], extra: Partial<ApprovalRule> = {}): ApprovalRule => ({
+  id, subject, order, name, enabled: true, fallback: false, conditions, steps, reminderHours: 24, escalateHours: 48, escalateTo: "ceo", requireRejectComment: true, quotesAbove: null, ...extra,
+});
+const fallback = (subject: ApprovalSubject, id: string, name = "Everything else (fallback)") => rule(subject, id, 99, name, [], ["department-manager"], { fallback: true });
+
+function defaultApprovalRules(): ApprovalRule[] {
+  const lim = APPROVAL_LIMITS["finance-manager"]!;
+  return [
+    rule("requisition", "rule-req-small", 0, "Small spend, any department", [{ field: "amount", op: "lte", value: 100_000 }], ["department-manager"], { quotesAbove: 1_000_000 }),
+    rule("requisition", "rule-req-ceo", 1, "Large spend – needs CEO", [{ field: "amount", op: "gt", value: lim }], ["department-manager", "finance-manager", "ceo"], { quotesAbove: 1_000_000 }),
+    { ...fallback("requisition", "rule-req-fallback"), quotesAbove: 1_000_000 },
+    rule("payout", "rule-payout-large", 0, "Large payouts – needs CEO", [{ field: "amount", op: "gt", value: lim }], ["department-manager", "finance-manager", "ceo"]),
+    fallback("payout", "rule-payout-fallback"),
+    fallback("purchase-order", "rule-po-fallback"),
+    rule("refund", "rule-refund-large", 0, `Refunds above ${REFUND_THRESHOLD.toLocaleString("en-US")}`, [{ field: "amount", op: "gt", value: REFUND_THRESHOLD }], ["department-manager"]),
+    fallback("refund", "rule-refund-fallback"),
+    rule("stock-write-off", "rule-wo-large", 0, `Write-offs above ${STOCK_WRITE_OFF_THRESHOLD.toLocaleString("en-US")}`, [{ field: "amount", op: "gt", value: STOCK_WRITE_OFF_THRESHOLD }], ["department-manager"]),
+    fallback("stock-write-off", "rule-wo-fallback"),
+    fallback("price-change", "rule-price-fallback"),
+    fallback("bill", "rule-bill-fallback"),
+    fallback("contract", "rule-contract-fallback"),
+    // Q3: PAYE & RSSB payments prepared by an accountant; the ladder adds the CEO above the finance limit.
+    rule("tax-return", "rule-tax-fallback", 99, "Tax payments (fallback)", [], ["finance-manager"], { fallback: true }),
+  ];
+}
 
 test("roundHalfUp is half-up and symmetric", () => {
   assert.equal(roundHalfUp(2.5), 3);
@@ -99,7 +128,6 @@ test("order totals and VAT", async () => {
 });
 
 test("rules pick the steps; the ladder still covers the amount", async () => {
-  const { defaultApprovalRules } = await import("../data/seed/operations.ts");
   const { matchRule, quotesRequired } = await import("./rules.ts");
   const rules = defaultApprovalRules();
   const req = (amount: number, extra: Partial<Parameters<typeof resolveApprovalRoute>[0]> = {}) => ({ subject: "requisition" as const, amount, department: "events" as const, ...extra });

@@ -1,8 +1,8 @@
-/** Server implementation of `demo/compliance.ts`: same exports, same signatures. See docs/integration-B0.md. */
+/** Server implementation of `data/contracts/compliance.ts`. See docs/integration-B0.md. */
 import type { Contract, TaxObligation, TaxReturn } from "../../domain/index.ts";
 import type { User } from "../../domain/people.ts";
 import { departments } from "../../lib/tones.ts";
-import type * as demo from "../demo/compliance.ts";
+import type * as contract from "../contracts/compliance.ts";
 import { http, newKey, toMoney, type Page } from "../http/client.ts";
 import { CONTRACT_TAB, contractKpis, TAX_LABEL, taxPeriodLabel, type ContractPayment, type VatDoc, type VatLine } from "../selectors/compliance.ts";
 import { all, allowed, clean } from "./pages.ts";
@@ -22,7 +22,7 @@ const num = (v: string | number | null | undefined) => (v === null || v === unde
 
 type ReturnWire = Omit<TaxReturn, "filedAmount"> & { filedAmount: string | null };
 const toReturn = (r: ReturnWire) => clean<TaxReturn>(toMoney(r, "filedAmount"));
-type RowWire = { taxReturn: ReturnWire; state: demo.TaxRowState; amount: string | null; expected: string | null; estimate: boolean };
+type RowWire = { taxReturn: ReturnWire; state: contract.TaxRowState; amount: string | null; expected: string | null; estimate: boolean };
 const toRow = (r: RowWire) => {
   const taxReturn = toReturn(r.taxReturn);
   return {
@@ -36,7 +36,7 @@ const toRow = (r: RowWire) => {
   };
 };
 
-export const listTaxReturns: typeof demo.listTaxReturns = async () => {
+export const listTaxReturns: typeof contract.listTaxReturns = async () => {
   const rows: RowWire[] = [];
   let cursor: string | undefined;
   do {
@@ -50,7 +50,7 @@ export const listTaxReturns: typeof demo.listTaxReturns = async () => {
 type Totals = { output: string; input: string; payable: string };
 const totalsOf = (t: Totals) => ({ output: Number(t.output), input: Number(t.input), payable: Number(t.payable) });
 
-export const getTaxesHub: typeof demo.getTaxesHub = async () => {
+export const getTaxesHub: typeof contract.getTaxesHub = async () => {
   const d = await get<{
     rows: RowWire[];
     documents: (DocWire & { entityId: string })[];
@@ -62,12 +62,12 @@ export const getTaxesHub: typeof demo.getTaxesHub = async () => {
     rows: d.rows.map(toRow),
     documents: d.documents.map((x) => ({ ...toDocument({ ...x, link: { entityType: "tax-return", entityId: x.entityId } }, "tax"), uploaderName: x.uploaderName ?? undefined })),
     obligations: d.obligations.map((o) => ({ ...o, id: o.type })),
-    company: clean<Awaited<ReturnType<typeof demo.getTaxesHub>>["company"]>({ tin: "", ...d.company }),
+    company: clean<Awaited<ReturnType<typeof contract.getTaxesHub>>["company"]>({ tin: "", ...d.company }),
     vat: { ...totalsOf(d.vat), period: d.vat.period, outputBase: 0, inputBase: 0, excludedVat: 0 },
   };
 };
 
-export const getPayAccounts: typeof demo.getPayAccounts = async () => {
+export const getPayAccounts: typeof contract.getPayAccounts = async () => {
   const rows = await allowed(get<{ id: string; name: string; kind: string; balance: string | number }[]>("/accounts"), []);
   return rows.filter((a) => a.kind !== "cash").map((a) => ({ id: a.id, name: a.name, balance: Number(a.balance) }));
 };
@@ -88,7 +88,7 @@ function vatLines(entries: EntryWire[]): VatLine[] {
   return [...lines.values()];
 }
 
-export const getVatReturn: typeof demo.getVatReturn = async (period) => {
+export const getVatReturn: typeof contract.getVatReturn = async (period) => {
   const d = await get<
     RowWire & {
       sheet: { output: EntryWire[]; input: EntryWire[]; totals: Totals; excluded: { id: string; vendor: string; amount: string; vat: string }[] };
@@ -125,15 +125,15 @@ export const getVatReturn: typeof demo.getVatReturn = async (period) => {
     invoices: d.invoices,
     ackDocument: d.documents[0] && toDocument(d.documents[0], "tax"),
     history: [],
-    company: clean<Awaited<ReturnType<typeof demo.getVatReturn>>["company"]>({ tin: "", ...d.company }),
+    company: clean<Awaited<ReturnType<typeof contract.getVatReturn>>["company"]>({ tin: "", ...d.company }),
   };
 };
 
-export const markVatReady: typeof demo.markVatReady = async (id) => {
+export const markVatReady: typeof contract.markVatReady = async (id) => {
   await post(`/tax-returns/${enc(id)}/ready`);
 };
 
-export const markTaxFiled: typeof demo.markTaxFiled = async ({ id, ackFile, amount, note, accountId, ...input }) =>
+export const markTaxFiled: typeof contract.markTaxFiled = async ({ id, ackFile, amount, note, accountId, ...input }) =>
   toReturn(
     await post<ReturnWire>(
       `/tax-returns/${enc(id)}/file`,
@@ -142,11 +142,11 @@ export const markTaxFiled: typeof demo.markTaxFiled = async ({ id, ackFile, amou
     ),
   );
 
-export const payTaxReturn: typeof demo.payTaxReturn = async (id, accountId, receiptFile) => {
+export const payTaxReturn: typeof contract.payTaxReturn = async (id, accountId, receiptFile) => {
   await post(`/tax-returns/${enc(id)}/pay`, { accountId, receiptUploadKey: await uploadStaged(receiptFile) }, true);
 };
 
-export const askSuppliersForEbm: typeof demo.askSuppliersForEbm = async (vendors, message) =>
+export const askSuppliersForEbm: typeof contract.askSuppliersForEbm = async (vendors, message) =>
   (await post<{ count: number }>("/taxes/ebm-requests", { vendors, message }, true)).count;
 
 /* ───────────── Contracts ───────────── */
@@ -154,7 +154,7 @@ export const askSuppliersForEbm: typeof demo.askSuppliersForEbm = async (vendors
 type ContractWire = Omit<Contract, "value"> & { value: string };
 const toContract = (c: ContractWire) => clean<Contract>(toMoney(c, "value"));
 type Person = { id: string; name: string };
-type ItemWire = { contract: ContractWire; state: demo.ContractRowState; monthly: string | null; ownerName: string };
+type ItemWire = { contract: ContractWire; state: contract.ContractRowState; monthly: string | null; ownerName: string };
 type ListWire = Page<ItemWire> & { kpis: unknown; users: Person[] };
 const toItem = (r: ItemWire) => {
   const contract = toContract(r.contract);
@@ -174,7 +174,7 @@ async function contractPages(archived: boolean) {
   return { items, users };
 }
 
-export const listContracts: typeof demo.listContracts = async () => {
+export const listContracts: typeof contract.listContracts = async () => {
   const [live, archived] = await Promise.all([contractPages(false), contractPages(true)]);
   const liveRows = live.items.map(toItem);
   return {
@@ -185,16 +185,16 @@ export const listContracts: typeof demo.listContracts = async () => {
   };
 };
 
-export const listContractsPage: typeof demo.listContractsPage = async ({ tab, ...p }) => {
+export const listContractsPage: typeof contract.listContractsPage = async ({ tab, ...p }) => {
   const d = await get<ListWire>("/contracts", { ...p, tab: tab && tab in TABS ? tab : undefined });
   return { items: d.items.map(toItem), nextCursor: d.nextCursor };
 };
 const TABS = Object.fromEntries(Object.values(CONTRACT_TAB).map((t) => [t, true]));
 
-export const getContract: typeof demo.getContract = async (ref) => {
+export const getContract: typeof contract.getContract = async (ref) => {
   const d = await get<{
     contract: ContractWire;
-    state: demo.ContractRowState;
+    state: contract.ContractRowState;
     monthly: string | null;
     owner: Person;
     users: Person[];
@@ -229,37 +229,37 @@ export const getContract: typeof demo.getContract = async (ref) => {
 };
 
 const contractPath = (id: string, rest = "") => `/contracts/${enc(id)}${rest}`;
-export const archiveContract: typeof demo.archiveContract = async (id) => {
+export const archiveContract: typeof contract.archiveContract = async (id) => {
   await post(contractPath(id, "/archive"), { archived: true });
 };
-export const restoreContract: typeof demo.restoreContract = async (id) => {
+export const restoreContract: typeof contract.restoreContract = async (id) => {
   await post(contractPath(id, "/archive"), { archived: false });
 };
-export const changeContractOwner: typeof demo.changeContractOwner = async (id, ownerId) => {
+export const changeContractOwner: typeof contract.changeContractOwner = async (id, ownerId) => {
   await http.put(contractPath(id, "/owner"), { ownerId }, ifMatch(id));
   const { users } = await get<ListWire>("/contracts", { limit: 1 });
   return users.find((u) => u.id === ownerId)?.name ?? "the new owner";
 };
-export const letContractEnd: typeof demo.letContractEnd = async (id, reason) => {
+export const letContractEnd: typeof contract.letContractEnd = async (id, reason) => {
   await post(contractPath(id, "/let-end"), { reason: reason.trim() });
 };
-export const undoLetEnd: typeof demo.undoLetEnd = async (id) => {
+export const undoLetEnd: typeof contract.undoLetEnd = async (id) => {
   await http.delete(contractPath(id, "/let-end"));
 };
-export const startRenewal: typeof demo.startRenewal = async (id, input) =>
+export const startRenewal: typeof contract.startRenewal = async (id, input) =>
   toContract(await post<ContractWire>(contractPath(id, "/renewals"), { ...input, monthly: String(input.monthly) }, true));
-export const createContract: typeof demo.createContract = async (i) =>
+export const createContract: typeof contract.createContract = async (i) =>
   toContract(await post<ContractWire>("/contracts", { ...i, value: String(i.value), end: i.end || undefined, scope: i.scope?.trim() || undefined }, true));
-export const markContractSigned: typeof demo.markContractSigned = async (id) => {
+export const markContractSigned: typeof contract.markContractSigned = async (id) => {
   await post(contractPath(id, "/signed"));
 };
-export const resendForSignature: typeof demo.resendForSignature = async (id) =>
+export const resendForSignature: typeof contract.resendForSignature = async (id) =>
   (await post<{ party: string }>(contractPath(id, "/signature-requests"), undefined, true)).party;
-export const duplicateContract: typeof demo.duplicateContract = async (id) => toContract(await post<ContractWire>(contractPath(id, "/duplicate"), undefined, true));
-export const uploadContractDocument: typeof demo.uploadContractDocument = async (id, fileName) =>
+export const duplicateContract: typeof contract.duplicateContract = async (id) => toContract(await post<ContractWire>(contractPath(id, "/duplicate"), undefined, true));
+export const uploadContractDocument: typeof contract.uploadContractDocument = async (id, fileName) =>
   (await post<{ version: number }>(contractPath(id, "/documents"), { uploadKey: await uploadStaged(fileName), name: fileName }, true)).version;
 
-export const listDocuments: typeof demo.listDocuments = async (folder) => {
+export const listDocuments: typeof contract.listDocuments = async (folder) => {
   return (await all<DocWire>("/documents", { folder })).map((d) => toDocument(d));
 };
 

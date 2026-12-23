@@ -30,7 +30,7 @@ import { operationsApi, realEstateApi, useMutation } from "@/data/api";
 import { Checkbox } from "@/components/ui/checkbox";
 import { accountBalance } from "@/data/selectors/finance";
 import { can } from "@/domain/permissions";
-import type { DB } from "@/data/db";
+import type { DB } from "@/data/schema";
 import type { User } from "@/domain/people";
 import { nextStep, onBehalfFor, openApprovals } from "@/data/selectors/operations";
 import type { Approval } from "@/domain/operations";

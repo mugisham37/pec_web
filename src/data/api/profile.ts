@@ -1,8 +1,8 @@
-import * as demo from "../demo/profile.ts";
+import type * as contract from "../contracts/profile.ts";
 import * as remote from "../remote/profile.ts";
-import { pick } from "./source.ts";
 
-export type * from "../demo/profile.ts";
+export type * from "../contracts/profile.ts";
+const api: typeof contract = remote;
 export const {
   preferencesOf,
   detailsErrors,
@@ -23,4 +23,4 @@ export const {
   saveDisplay,
   saveOutOfOffice,
   saveNotificationPrefs,
-} = pick<typeof demo>(demo, remote);
+} = api;

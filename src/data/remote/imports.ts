@@ -1,7 +1,7 @@
-/** Server implementation of `demo/imports.ts`: same exports, same signatures. See docs/integration-B0.md. */
+/** Server implementation of `data/contracts/imports.ts`. See docs/integration-B0.md. */
 import type { EntityLink, ImportJob, ImportType } from "../../domain/index.ts";
 import type { ImportContext } from "../../domain/import-rules.ts";
-import type * as demo from "../demo/imports.ts";
+import type * as contract from "../contracts/imports.ts";
 import { ApiError, http, newKey, type Page } from "../http/client.ts";
 import { all, clean } from "./pages.ts";
 
@@ -36,13 +36,13 @@ const path = (id: string, rest = "") => `/imports/${encodeURIComponent(id)}${res
 const read = async (id: string) => (await http.get<Wire & { records: (EntityLink & { label: string; href?: string })[] }>(path(id))).data;
 const once = () => ({ idempotencyKey: newKey() });
 
-export const listImportJobs: typeof demo.listImportJobs = async () => (await all<Wire>("/imports")).map(toJob);
-export const listImportJobsPage: typeof demo.listImportJobsPage = async (p) => {
+export const listImportJobs: typeof contract.listImportJobs = async () => (await all<Wire>("/imports")).map(toJob);
+export const listImportJobsPage: typeof contract.listImportJobsPage = async (p) => {
   const { data } = await http.get<Page<Wire>>("/imports", { params: p });
   return { items: data.items.map(toJob), nextCursor: data.nextCursor };
 };
-export const getImportJob: typeof demo.getImportJob = async (id) => toJob(await read(id));
-export const getImportDetail: typeof demo.getImportDetail = async (id) => {
+export const getImportJob: typeof contract.getImportJob = async (id) => toJob(await read(id));
+export const getImportDetail: typeof contract.getImportDetail = async (id) => {
   const d = await read(id);
   const job = toJob(d);
   return {
@@ -50,10 +50,10 @@ export const getImportDetail: typeof demo.getImportDetail = async (id) => {
     records: job.created.map((link) => ({ link, rec: d.records.find((r) => r.type === link.type && r.id === link.id) })),
   };
 };
-export const getImportContext: typeof demo.getImportContext = async (type) => (await http.get<ImportContext>("/imports/context", { params: { type } })).data;
+export const getImportContext: typeof contract.getImportContext = async (type) => (await http.get<ImportContext>("/imports/context", { params: { type } })).data;
 
 /** Upload rows, queue the job and wait for the worker (about a minute at most). */
-export const runImport: typeof demo.runImport = async ({ type, fileName, rows, fileRows }) => {
+export const runImport: typeof contract.runImport = async ({ type, fileName, rows, fileRows }) => {
   // Rows already carry field keys, so every key maps to itself.
   const mapping = Object.fromEntries([...new Set(rows.flatMap(Object.keys))].map((k) => [k, k]));
   const { data: created } = await http.post<Wire>("/imports", { type, fileName, rows, mapping }, once());
@@ -71,19 +71,19 @@ export const runImport: typeof demo.runImport = async ({ type, fileName, rows, f
   throw new ApiError("The import is still running. Check Import history in a minute.", "network");
 };
 
-export const recordImportJob: typeof demo.recordImportJob = async () => {
+export const recordImportJob: typeof contract.recordImportJob = async () => {
   throw new ApiError("The server creates records itself; use runImport.", "invalid");
 };
 
 const accountNames = async () => new Map((await http.get<{ id: string; name: string }[]>("/accounts")).data.map((a) => [a.id, a.name]));
-export const importOpeningBalances: typeof demo.importOpeningBalances = async (rows, fileName) => {
+export const importOpeningBalances: typeof contract.importOpeningBalances = async (rows, fileName) => {
   const [names, ctx] = await Promise.all([accountNames(), getImportContext("opening-balances")]);
   return runImport({ type: "opening-balances", fileName, rows: rows.map((r) => ({ account: names.get(r.accountId) ?? r.accountId, balance: String(r.balance), asOf: ctx.booksStart ?? ctx.today })) });
 };
-export const importTransactions: typeof demo.importTransactions = async (rows, fileName) => {
+export const importTransactions: typeof contract.importTransactions = async (rows, fileName) => {
   const names = await accountNames();
   return runImport({ type: "transactions", fileName, rows: rows.map((r) => ({ date: r.date, description: r.description, amount: String(r.amount), account: names.get(r.accountId) ?? r.accountId })) });
 };
 
-export const undoImport: typeof demo.undoImport = async (id) => ({ kept: (await http.post<Wire>(path(id, "/undo"), undefined, once())).data.kept ?? [] });
-export const undoPreview: typeof demo.undoPreview = async (id) => (await http.get<{ kept: number; removable: number }>(path(id, "/undo-preview"))).data;
+export const undoImport: typeof contract.undoImport = async (id) => ({ kept: (await http.post<Wire>(path(id, "/undo"), undefined, once())).data.kept ?? [] });
+export const undoPreview: typeof contract.undoPreview = async (id) => (await http.get<{ kept: number; removable: number }>(path(id, "/undo-preview"))).data;

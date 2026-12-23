@@ -1,8 +1,8 @@
-import * as demo from "../demo/audit.ts";
+import type * as contract from "../contracts/audit.ts";
 import * as remote from "../remote/audit.ts";
-import { pick } from "./source.ts";
 
-export type * from "../demo/audit.ts";
+export type * from "../contracts/audit.ts";
+const api: typeof contract = remote;
 export const {
   listAuditPage,
   getEntityActivity,
@@ -11,4 +11,4 @@ export const {
   getAuditEvent,
   verifyAuditChain,
   exportAuditCsv,
-} = pick<typeof demo>(demo, remote);
+} = api;

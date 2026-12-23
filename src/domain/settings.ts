@@ -146,7 +146,7 @@ export const UserPreferences = z.object({
       message: z.string().optional(),
     })
     .optional(),
-  /** S58 security bits the demo keeps per user (pec_server stores real hashes). */
+  /** S58 security bits the record keeps per user (pec_server stores real hashes). */
   security: z
     .object({
       passwordChangedAt: IsoDateTime.optional(),
