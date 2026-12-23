@@ -1,6 +1,7 @@
 /** Types of `data/api/real-estate-ops`: the shape `data/remote/real-estate-ops` implements. Types only, no runtime code. */
 import type { Deal, DealStage, MaintenanceTicket, PaymentMethod, Payout } from "../../domain/index.ts";
 import type { DB } from "../schema.ts";
+import type { Page, PageParams } from "../http/client.ts";
 import { type DealMoveInput } from "../selectors/real-estate-ops.ts";
 import { canEditCommissionRules, issueErrors, listingErrors } from "../rules/real-estate-ops.ts";
 export { canEditCommissionRules, issueErrors, listingErrors };
@@ -781,7 +782,7 @@ declare const ticketView: (db: DB, t: MaintenanceTicket) => {
     } | undefined;
 };
 export type TicketView = ReturnType<typeof ticketView>;
-export declare const listTickets: () => Promise<{
+type AllTickets = {
     tickets: {
         ticket: {
             id: string;
@@ -969,7 +970,7 @@ export declare const listTickets: () => Promise<{
         id: string;
         name: string;
     }[];
-}>;
+};
 export declare const getTicket: (ref: string) => Promise<{
     tenant: {
         id: string;
@@ -1429,7 +1430,7 @@ declare const dealView: (db: DB, d: Deal) => {
     } | undefined;
 };
 export type DealView = ReturnType<typeof dealView>;
-export declare const listSales: () => Promise<{
+type AllSales = {
     deals: {
         deal: {
             id: string;
@@ -1556,7 +1557,7 @@ export declare const listSales: () => Promise<{
         }[];
         avgDaysToClose: number | undefined;
     };
-}>;
+};
 export declare const getDeal: (ref: string) => Promise<{
     receipts: {
         id: string;
@@ -1968,3 +1969,13 @@ export declare const pageLandlordSummaries: (p: {
     nextCursor: string | null;
     total: number;
 }>;
+
+export type TicketFilters = { q?: string; property?: string; priority?: string; category?: string; status?: string; assigneeId?: string; resolvedSince?: string };
+/** `total`, `kpis` and `people` come with the first page only. */
+export declare const pageTickets: (p: TicketFilters & PageParams) => Promise<
+  Page<AllTickets["tickets"][number]> & { kpis?: AllTickets["kpis"] & { unassigned: number; properties: number }; people?: AllTickets["people"] }
+>;
+export type SaleFilters = { q?: string; kind?: string; ownerId?: string; board?: "true" };
+export declare const pageSales: (p: SaleFilters & PageParams) => Promise<
+  Page<AllSales["deals"][number]> & { kpis?: AllSales["kpis"]; stages?: { stage: DealStage; count: number; value: number }[] }
+>;

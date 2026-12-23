@@ -257,7 +257,7 @@ export function CompanyDetail() {
 }
 
 /** Which provider does what (server: providers/provider.types.ts). */
-const OFFERS = ["momo:mobile-money", "airtel:mobile-money", "flutterwave:card", "rra:fiscal", "rra:tin"];
+const OFFERS = ["momo:mobile-money", "airtel:mobile-money", "flutterwave:card", "rra:fiscal", "rra:tin", "pindo:sms", "africastalking:sms", "whatsapp:whatsapp", "smtp:email", "resend:email"];
 
 /** S153: settings are per company. */
 export function Providers() {
@@ -320,7 +320,7 @@ function CompanyProviders({ companyId }: { companyId: string }) {
             { name: "offer", label: "Provider", type: "select", required: true, options: OFFERS },
             { name: "mode", label: "Mode", type: "select", required: true, options: ["sim", "sandbox", "live"] },
             { name: "off", label: "Switch this provider off", type: "checkbox" },
-            { name: "credentials", label: "Credentials, one per line as name=value", type: "textarea", hint: "Write-only. Leave empty to keep what is saved; otherwise enter all of them." },
+            { name: "credentials", label: "Credentials, one per line as name=value", type: "textarea", hint: "Write-only. Leave empty to keep what is saved; otherwise enter all of them. SMS: token (Pindo) or username and apiKey; optional sender. WhatsApp: token, phoneNumberId. SMTP: host, port, user, password, from. Resend: apiKey, from." },
           ]}
           submit="Save"
           onSubmit={async (v) => {

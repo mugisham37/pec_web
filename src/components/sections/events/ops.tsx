@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import * as api from "@/data/http/event-ops";
 import { formatDate, formatRWF } from "@/lib/format";
 
-type Source = "ticketTypes" | "users" | "zones" | "agents" | "backers" | "vendors";
+type Source = "ticketTypes" | "users" | "zones" | "agents" | "backers" | "vendors" | "templates";
 type Field = FieldSpec & {
   /** Where the value goes: the record itself (title, amount, dates) or `data`. */
   top?: boolean;
@@ -53,8 +53,8 @@ const KINDS: Record<string, Spec> = {
   policy: {
     title: "Ticket rules",
     add: "Set the rules",
-    fields: [{ ...name, defaultValue: "Ticket rules" }, num("bookingFee", "Booking fee per ticket (RWF)"), num("perBuyer", "Most tickets per buyer (0 = no limit)"), yesNo("transfers", "Buyers may transfer tickets", "yes"), yesNo("refunds", "Buyers may ask for refunds", "yes"), yesNo("reentry", "Re-entry after leaving", "no")],
-    show: ["bookingFee", "perBuyer", "transfers", "refunds", "reentry"],
+    fields: [{ ...name, defaultValue: "Ticket rules" }, num("bookingFee", "Booking fee per ticket online (RWF)"), num("tillFee", "Fee at the box office and agents (empty = same)"), num("perBuyer", "Most tickets per buyer (0 = no limit)"), yesNo("transfers", "Buyers may transfer tickets", "yes"), yesNo("refunds", "Buyers may ask for refunds", "yes"), yesNo("reentry", "Re-entry after leaving", "no")],
+    show: ["bookingFee", "tillFee", "perBuyer", "transfers", "refunds", "reentry"],
   },
   tier: { title: "Price steps and group prices", add: "Add price step", fields: [name, pick("ticketTypeId", "Ticket type", "ticketTypes"), num("price", "Price (RWF)", { required: true }), t("from", "From date", { type: "date" }), num("afterSold", "After this many are sold"), num("minQty", "Group price from this many tickets")], show: ["price", "from", "afterSold", "minQty"] },
   "type-meta": { title: "Bundles, tables and day passes", add: "Add", fields: [name, pick("ticketTypeId", "Ticket type", "ticketTypes"), num("admits", "People admitted per ticket", { defaultValue: "1" }), t("days", "Valid days (2027-03-14, 2027-03-15)", { list: true })], show: ["admits", "days"] },
@@ -62,12 +62,13 @@ const KINDS: Record<string, Spec> = {
   request: { title: "Upgrade and refund requests", show: ["type", "reason"] },
   agent: { title: "Agents and resellers", add: "Add agent", global: true, party: true, fields: [name, phone, num("commissionPercent", "Commission %", { required: true })], show: ["commissionPercent", "float"] },
   allocation: { title: "Allocations", add: "Allocate tickets", fields: [name, pick("agentId", "Agent", "agents"), pick("ticketTypeId", "Ticket type", "ticketTypes"), num("qty", "Tickets", { required: true })], show: ["qty", "sold"] },
+  booking: { title: "Corporate and block bookings", add: "New booking", party: true, fields: [{ ...name, label: "Company or group" }, pick("ticketTypeId", "Ticket type", "ticketTypes"), num("qty", "Tickets", { required: true }), fee("Agreed total, VAT included (empty = list price)", false), t("email", "Email", { type: "email" }), phone], show: ["qty", "email", "invoiceRef", "orderRef"] },
   allowance: { title: "Complimentary allowances", add: "Set allowance", fields: [name, pick("userId", "Staff member", "users"), num("qty", "Guests they may invite", { required: true })], show: ["qty"] },
   guest: { title: "Guest list", add: "Request a guest", fields: [name, opts("category", "Category", ["vip", "artist", "media", "sponsor", "staff"]), phone, t("email", "Email", { type: "email" }), num("plusOnes", "Plus-ones")], show: ["category", "phone", "plusOnes"] },
   zone: { title: "Zones and capacity", add: "Add zone", fields: [name, num("capacity", "Capacity", { required: true }), t("gates", "Gates (comma separated)", { list: true })], show: ["capacity", "gates"] },
   pass: { title: "Accreditation passes", add: "New pass", fields: [name, opts("role", "Role", ["staff", "crew", "artist", "media", "vendor", "security"]), pick("zones", "Zone", "zones", { list: true, required: false }), phone], show: ["role"] },
-  artist: { title: "Artists", add: "Draft an offer", party: true, fields: [name, t("role", "Billing", { placeholder: "Headliner" }), phone, fee("Fee (RWF, before 15% withholding)"), num("deposit", "Deposit (RWF)"), when("startsAt", "Set starts"), when("endsAt", "Set ends"), t("rider", "Rider", { type: "textarea" }), t("travel", "Travel and accommodation", { type: "textarea" })], show: ["role", "deposit", "rider", "signedName"] },
-  partner: { title: "Promoters and partners", add: "Add deal", party: true, fields: [name, phone, opts("basis", "Share of", ["revenue", "profit"]), num("sharePercent", "Their share %", { required: true }), num("flat", "Flat fee (RWF)")], show: ["basis", "sharePercent", "flat", "signedName"] },
+  artist: { title: "Artists", add: "Draft an offer", party: true, fields: [name, t("role", "Billing", { placeholder: "Headliner" }), phone, fee("Fee (RWF, before 15% withholding)"), num("deposit", "Deposit (RWF)"), pick("templateId", "Contract template (signed with a code)", "templates", { required: false }), when("startsAt", "Set starts"), when("endsAt", "Set ends"), t("rider", "Rider", { type: "textarea" }), t("travel", "Travel and accommodation", { type: "textarea" })], show: ["role", "deposit", "rider", "signedName"] },
+  partner: { title: "Promoters and partners", add: "Add deal", party: true, fields: [name, phone, opts("basis", "Share of", ["revenue", "profit"]), num("sharePercent", "Their share %", { required: true }), num("flat", "Flat fee (RWF)"), pick("templateId", "Contract template (signed with a code)", "templates", { required: false })], show: ["basis", "sharePercent", "flat", "signedName"] },
   sponsor: { title: "Sponsors", add: "Add sponsor", party: true, fields: [name, t("package", "Package", { required: true }), fee("Value (RWF)"), t("customerEmail", "Invoice email", { type: "email" })], show: ["package", "invoiceRef"] },
   vendor: { title: "Vendors and exhibitors", add: "Add vendor", party: true, fields: [name, t("package", "Package", { defaultValue: "Stall" }), fee("Fee (RWF)"), t("power", "Power needs"), t("space", "Space needs"), t("customerEmail", "Invoice email", { type: "email" })], show: ["package", "power", "space", "invoiceRef"] },
   deliverable: { title: "Deliverables", add: "Add deliverable", fields: [name, pick("parentId", "For", "backers"), when("endsAt", "Due")], show: ["note"] },
@@ -87,6 +88,7 @@ export const VIEWS: Record<string, { title: string; kinds: string[] }> = {
   dashboard: { title: "Event dashboard", kinds: ["series"] },
   sales: { title: "Ticket sales setup", kinds: ["policy", "tier", "type-meta", "access-code", "request", "notify"] },
   agent: { title: "Agents", kinds: ["agent", "allocation"] },
+  booking: { title: "Corporate bookings", kinds: ["booking"] },
   artist: { title: "Artists", kinds: ["artist"] },
   partner: { title: "Partners, sponsors and vendors", kinds: ["partner", "sponsor", "vendor", "deliverable", "booth"] },
   guest: { title: "Guests and accreditation", kinds: ["guest", "allowance", "pass", "zone"] },
@@ -101,6 +103,7 @@ const PAY_FIELDS: FieldSpec[] = [METHOD, { name: "phone", label: "Phone to pay",
 const ACTION_FIELDS: Record<string, FieldSpec[]> = {
   pay: PAY_FIELDS,
   "pay-deposit": PAY_FIELDS,
+  issue: [{ name: "csv", label: "Named list (CSV file: name, phone, email)", type: "file", accept: ".csv,text/csv" }],
   "top-up": [{ name: "amount", label: "Amount (RWF)", type: "number", required: true }, { ...METHOD, label: "Received by", defaultValue: "cash" }],
   sell: [{ name: "buyerName", label: "Buyer name", required: true }, { name: "phone", label: "Buyer phone", type: "tel", required: true }, { name: "qty", label: "Tickets", type: "number", required: true, defaultValue: "1" }],
 };
@@ -125,6 +128,7 @@ function useOptions(fields: Field[], event: string | undefined) {
     queryFn: async () => {
       const load: Record<Source, () => Promise<{ value: string; label: string }[]>> = {
         ticketTypes: async () => (event ? (await api.ticketTypes(event)).map((x) => ({ value: x.id, label: x.name })) : []),
+        templates: api.templates,
         users: async () => (await api.users()).map((u) => ({ value: u.id, label: u.name })),
         zones: async () => (await api.records("zone", event)).map((r) => ({ value: r.id, label: r.title })),
         agents: async () => (await api.records("agent")).map((r) => ({ value: r.id, label: r.title })),
@@ -147,19 +151,21 @@ async function badgePhoto(file: File) {
 
 /** A ticket a customer asks about at the desk or on the phone. */
 function TicketDesk() {
+  const others = useQuery({ queryKey: ["event-ops", "sellable-types"], queryFn: api.sellableTypes });
   return (
     <section aria-label="Change a ticket" className="max-w-md space-y-3 rounded-card border border-line bg-surface p-4">
       <h2 className="text-lg font-semibold">Change a ticket</h2>
       <AutoForm
         fields={[
           { name: "code", label: "Ticket code", required: true },
-          { name: "action", label: "Do", type: "select", required: true, options: [{ value: "transfer", label: "Transfer to another phone" }, { value: "name-change", label: "Change the name" }, { value: "refund", label: "Refund" }] },
+          { name: "action", label: "Do", type: "select", required: true, options: [{ value: "transfer", label: "Transfer to another phone" }, { value: "name-change", label: "Change the name" }, { value: "exchange", label: "Exchange for another event" }, { value: "refund", label: "Refund" }] },
+          { name: "exchangeTo", label: "Exchange for", type: "select", options: others.data ?? [] },
           { name: "name", label: "New name" },
           { name: "phone", label: "New phone", type: "tel" },
           { name: "reason", label: "Reason" },
         ]}
         submit="Apply"
-        onSubmit={({ code, action, name, phone: to, reason }) => api.ticketAction(code!.trim(), action!, { name: name || undefined, phone: to || undefined, reason: reason || undefined })}
+        onSubmit={({ code, action, name, phone: to, reason, exchangeTo }) => api.ticketAction(code!.trim(), action!, { name: name || undefined, phone: to || undefined, reason: reason || undefined, exchangeTo: exchangeTo || undefined })}
       />
     </section>
   );
@@ -175,6 +181,7 @@ function Row({ r, spec, onDone }: { r: api.OpsRecord; spec: Spec; onDone: () => 
   const actionFields: Record<string, FieldSpec[]> = { ...ACTION_FIELDS, "add-event": [{ name: "name", label: "Event", type: "select", required: true, options: (events.data ?? []).map((e) => ({ value: e.slug, label: e.name })) }] };
   async function run(action: string, values: Record<string, string> = {}, key?: string) {
     const body: Record<string, unknown> = Object.fromEntries(Object.entries(values).filter(([, v]) => v));
+    if ((body.csv as unknown) instanceof File) body.csv = await (body.csv as unknown as File).text();
     if (body.qty) body.qty = Number(body.qty);
     if (r.kind === "request") await api.decide(r.id, action as "approve" | "reject");
     else {

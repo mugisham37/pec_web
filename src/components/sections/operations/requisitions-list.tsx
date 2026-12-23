@@ -506,6 +506,8 @@ export function RequisitionsList() {
       }
     >
       <DataTable
+        views="requisitions"
+        exportName="Requisitions"
         {...data.table}
         columns={columns}
         getRowId={(r) => r.requisition.id}

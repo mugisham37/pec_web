@@ -37,3 +37,32 @@ export async function uploadPhoto(area: string, file: File) {
   if (!res.ok) throw new Error("The photo didn't upload. Try again.");
   return signed.uploadKey;
 }
+
+/* Sign-in extras and saved payment methods. */
+export type Security = {
+  hasPassword: boolean;
+  passkeys: { id: string; createdAt: string; lastUsedAt: string | null }[];
+  devices: { id: string; userAgent: string; lastSignInAt: string; current: boolean }[];
+};
+export const security = () => read<Security>(accountHttp, "/auth/security");
+export const setPassword = async (password: string | null) => void (await accountHttp.put("/auth/password", { password }));
+export const forgetDevice = (id: string) => send(accountHttp, `/auth/devices/${encodeURIComponent(id)}/forget`);
+export const removePasskey = async (id: string) => void (await accountHttp.delete(`/auth/passkeys/${encodeURIComponent(id)}`));
+export const passwordSignIn = (phone: string, password: string) => send(accountHttp, "/auth/password-sign-in", { phone, password, company: COMPANY });
+
+export async function addPasskey() {
+  const options = await send<PublicKeyCredentialCreationOptionsJSON>(accountHttp, "/auth/passkeys/options");
+  const credential = await navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options) });
+  await send(accountHttp, "/auth/passkeys", { response: (credential as PublicKeyCredential).toJSON() });
+}
+export async function passkeySignIn() {
+  const options = await send<PublicKeyCredentialRequestOptionsJSON>(accountHttp, "/auth/passkey/options");
+  const credential = await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options) });
+  await send(accountHttp, "/auth/passkey/sign-in", { response: (credential as PublicKeyCredential).toJSON() });
+}
+
+export type PaymentMethod = { id: string; kind: "momo" | "airtel" | "bank" | "card"; label: string; last4: string; bank: string | null; isDefault: boolean };
+export const methodName = (m: PaymentMethod) => `${m.bank ?? { momo: "MTN MoMo", airtel: "Airtel Money", bank: "Bank", card: "Card" }[m.kind]} ··${m.last4}${m.label ? ` (${m.label})` : ""}`;
+export const paymentMethods = async () => (await read<{ items: PaymentMethod[] }>(accountHttp, "/payment-methods")).items;
+export const addPaymentMethod = (body: { kind: string; number: string; bank?: string; label?: string }) => send(accountHttp, "/payment-methods", body);
+export const removePaymentMethod = async (id: string) => void (await accountHttp.delete(`/payment-methods/${encodeURIComponent(id)}`));

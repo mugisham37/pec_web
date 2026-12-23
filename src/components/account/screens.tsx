@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Container, EmptyState } from "@/components/site/primitives";
 import * as api from "@/data/account";
 import { formatDate, formatRWF } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { AREAS, GENERAL, type Action, type Column, type Section } from "./sections";
 
@@ -22,11 +23,13 @@ const myAreas = (roles: string[]) => AREAS.filter((a) => a.roles.some((r) => rol
 export function AccountNav() {
   const path = usePathname();
   const me = useMe();
+  const t = useT();
   const links = [
     ["/account", "Home"],
     ...myAreas(me.data?.roles ?? []).map((a) => [`/account/${a.slug}`, a.title]),
     ...GENERAL.map((s) => [`/account/${s.slug}`, s.title]),
     ["/account/profile", "Profile"],
+    ["/account/security", "Payment and security"],
   ];
   return (
     <nav aria-label="Account" className="flex gap-1 overflow-x-auto pb-2 md:flex-col md:overflow-visible">
@@ -34,7 +37,7 @@ export function AccountNav() {
         const active = href === "/account" ? path === href : path === href || path.startsWith(`${href}/`);
         return (
           <Link key={href} href={href!} aria-current={active ? "page" : undefined} className={cn("rounded-control px-3 py-2 text-sm font-medium whitespace-nowrap text-ink-3 hover:bg-sunken", active && "bg-brand-tint text-brand-ink")}>
-            {label}
+            {t(label!)}
           </Link>
         );
       })}
@@ -46,13 +49,14 @@ export function AccountNav() {
 export function AccountHome() {
   const me = useMe();
   const urgent = useQuery({ queryKey: ["account", "urgent"], queryFn: api.urgent });
+  const t = useT();
   return (
     <Loadable q={me}>
       {(m) => {
         const areas = myAreas(m.roles);
         return (
           <div className="space-y-6">
-            <h1 className="text-headline">Hello, {m.name}</h1>
+            <h1 className="text-headline">{t("Hello,")} {m.name}</h1>
             {urgent.data?.items.map((u) => (
               <Link key={u.href + u.title} href={u.href} className="block rounded-card border border-warning/30 bg-warning-soft p-4">
                 <strong>{u.title}</strong>
@@ -63,17 +67,17 @@ export function AccountHome() {
               <div className="grid gap-4 sm:grid-cols-2">
                 {areas.map((a) => (
                   <div key={a.slug} className="rounded-panel border border-line bg-surface p-5">
-                    <h2 className="text-title mb-2">{a.title}</h2>
+                    <h2 className="text-title mb-2">{t(a.title)}</h2>
                     {a.sections.map((s) => (
                       <Link key={s.slug} href={`/account/${a.slug}/${s.slug}`} className="block py-1 text-sm text-ink-2 hover:text-brand-ink">
-                        {s.title}
+                        {t(s.title)}
                       </Link>
                     ))}
                   </div>
                 ))}
               </div>
             ) : (
-              <EmptyState title="Nothing here yet" description="Your tickets, orders and rent appear once you use PEC with this number." />
+              <EmptyState title={t("Nothing here yet")} description={t("Your tickets, orders and rent appear once you use PEC with this number.")} />
             )}
             <Button
               variant="ghost"
@@ -82,7 +86,7 @@ export function AccountHome() {
                 location.assign("/");
               }}
             >
-              Sign out
+              {t("Sign out")}
             </Button>
           </div>
         );
@@ -94,10 +98,11 @@ export function AccountHome() {
 export function Profile() {
   const me = useMe();
   const client = useQueryClient();
+  const t = useT();
   const profile = useQuery({ queryKey: ["account", "profile"], queryFn: api.profile });
   return (
     <div className="max-w-md space-y-5">
-      <h1 className="text-headline">Profile</h1>
+      <h1 className="text-headline">{t("Profile")}</h1>
       <Loadable q={me}>
         {(m) => (
           <Loadable q={profile}>
@@ -125,7 +130,7 @@ export function Profile() {
                   />
                   <p className="text-sm">
                     <Link href="/account/privacy" className="text-brand-ink underline">
-                      Get a copy of your data or ask us to erase it
+                      {t("Get a copy of your data or ask us to erase it")}
                     </Link>
                   </p>
                 </>
@@ -162,14 +167,15 @@ function Value({ row, col }: { row: api.Row; col: Column }) {
 function List({ path, route, section }: { path: string; route: string; section: Section }) {
   const product = useSearchParams().get("product");
   const [adding, setAdding] = useState(!!product);
+  const t = useT();
   const client = useQueryClient();
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-headline">{section.title}</h1>
+        <h1 className="text-headline">{t(section.title)}</h1>
         {section.create ? (
           <Button onClick={() => setAdding(!adding)} aria-expanded={adding}>
-            {adding ? "Cancel" : section.create.label}
+            {t(adding ? "Cancel" : section.create.label)}
           </Button>
         ) : null}
       </div>
@@ -192,7 +198,7 @@ function List({ path, route, section }: { path: string; route: string; section: 
           />
         </div>
       ) : null}
-      <Paged queryKey={["account", path]} load={(cursor) => api.list(path, cursor)} empty={{ title: section.empty }}>
+      <Paged queryKey={["account", path]} load={(cursor) => api.list(path, cursor)} empty={{ title: t(section.empty) }}>
         {(rows) => (
           <ul className="divide-y divide-divider rounded-card border border-line bg-surface">
             {rows.map((row) => (
@@ -204,7 +210,7 @@ function List({ path, route, section }: { path: string; route: string; section: 
                   <span className="flex flex-wrap items-center gap-3 text-sm text-ink-4">
                     {section.columns.slice(1).filter((c) => c.kind && c.kind !== "link").map((c) => (
                       <span key={c.key}>
-                        <span className="sr-only">{c.label}: </span>
+                        <span className="sr-only">{t(c.label)}: </span>
                         <Value row={row} col={c} />
                       </span>
                     ))}
@@ -220,6 +226,7 @@ function List({ path, route, section }: { path: string; route: string; section: 
 }
 
 function Detail({ path, route, id, section }: { path: string; route: string; id: string; section: Section }) {
+  const t = useT();
   const q = useQuery({
     queryKey: ["account", path, id],
     // A payment waiting on the phone settles by itself.
@@ -232,12 +239,18 @@ function Detail({ path, route, id, section }: { path: string; route: string; id:
     },
   });
   const [open, setOpen] = useState<Action>();
+  // Paying an intent can reuse a saved number.
+  const saved = useQuery({ queryKey: ["account", "payment-methods"], queryFn: api.paymentMethods, enabled: path === "payments" && open?.verb === "pay" });
+  const savedField: FieldSpec[] =
+    path === "payments" && open?.verb === "pay" && saved.data?.some((m) => m.kind === "momo" || m.kind === "airtel")
+      ? [{ name: "methodId", label: "Saved number", type: "select", options: [{ value: "", label: "Type a number" }, ...saved.data.filter((m) => m.kind === "momo" || m.kind === "airtel").map((m) => ({ value: m.id, label: api.methodName(m) }))] }]
+      : [];
   const client = useQueryClient();
   const router = useRouter();
   return (
     <div className="max-w-xl space-y-5">
       <Link href={`/account/${route}`} className="text-sm text-brand-ink">
-        ← {section.title}
+        ← {t(section.title)}
       </Link>
       <Loadable q={q}>
         {(row) => (
@@ -245,7 +258,7 @@ function Detail({ path, route, id, section }: { path: string; route: string; id:
             <dl className="divide-y divide-divider rounded-card border border-line bg-surface">
               {section.columns.map((c) => (
                 <div key={c.key} className="flex justify-between gap-4 p-3 text-sm">
-                  <dt className="text-ink-4">{c.label}</dt>
+                  <dt className="text-ink-4">{t(c.label)}</dt>
                   <dd className="text-right font-medium">
                     <Value row={row} col={c} />
                   </dd>
@@ -270,18 +283,18 @@ function Detail({ path, route, id, section }: { path: string; route: string; id:
                 ?.filter((a) => !Array.isArray(row.actions) || row.actions.includes(a.verb))
                 .map((a) => (
                   <Button key={a.verb} variant={open?.verb === a.verb ? "default" : "outline"} onClick={() => setOpen(open?.verb === a.verb ? undefined : a)}>
-                    {a.label}
+                    {t(a.label)}
                   </Button>
                 ))}
             </div>
             {open ? (
               <AutoForm
-                key={open.verb}
+                key={`${open.verb}-${savedField.length}`}
                 // A record may supply the choices of a select field: `options[fieldName]`.
-                fields={(open.fields ?? []).map((f) => ({ ...f, options: (row.options as Record<string, FieldSpec["options"]> | undefined)?.[f.name] ?? f.options }))}
-                submit={`Confirm: ${open.label}`}
+                fields={[...savedField, ...(open.fields ?? []).map((f) => ({ ...f, options: (row.options as Record<string, FieldSpec["options"]> | undefined)?.[f.name] ?? f.options }))]}
+                submit={`${t("Confirm")}: ${t(open.label)}`}
                 onSubmit={async (v, key) => {
-                  const r = await api.act(`${path}/${encodeURIComponent(id)}/${open.verb}`, { ...v, ...open.extra }, key);
+                  const r = await api.act(`${path}/${encodeURIComponent(id)}/${open.verb}`, { ...v, methodId: v.methodId || undefined, ...open.extra }, key);
                   // Other areas answer a payment with the new intent; cards send the payer to the provider.
                   if (r && r.redirectUrl?.startsWith("https://")) return location.assign(r.redirectUrl);
                   if (r && r.paymentId) return router.push(`/account/payments/${r.paymentId}`);
@@ -302,6 +315,7 @@ function Detail({ path, route, id, section }: { path: string; route: string; id:
 export function AccountPath() {
   const { path } = useParams<{ path: string[] }>();
   const [first, second, third, extra] = path;
+  const t = useT();
   const general = GENERAL.find((s) => s.slug === first);
   if (general) {
     if (third) notFound();
@@ -313,10 +327,10 @@ export function AccountPath() {
   if (!second)
     return (
       <div className="space-y-4">
-        <h1 className="text-headline">{area.title}</h1>
+        <h1 className="text-headline">{t(area.title)}</h1>
         {area.sections.map((s) => (
           <Link key={s.slug} href={`/account/${area.slug}/${s.slug}`} className="block rounded-card border border-line bg-surface p-4 font-medium hover:shadow-raised">
-            {s.title}
+            {t(s.title)}
           </Link>
         ))}
       </div>

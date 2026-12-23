@@ -64,7 +64,7 @@ export const GENERAL: Section[] = [
     title: "Payments",
     columns: [col("label", "For"), col("amount", "Amount (RWF)", "money"), status, col("method", "Method"), col("createdAt", "Date", "date")],
     empty: "No payments yet.",
-    actions: [{ label: "Pay now", verb: "pay", fields: [{ name: "method", label: "Pay with", type: "select", required: true, defaultValue: "momo", options: [{ value: "momo", label: "MTN MoMo" }, { value: "airtel", label: "Airtel Money" }, { value: "card", label: "Card" }] }, { name: "phone", label: "Phone to charge", type: "tel", required: true }] }],
+    actions: [{ label: "Pay now", verb: "pay", fields: [{ name: "method", label: "Pay with", type: "select", required: true, defaultValue: "momo", options: [{ value: "momo", label: "MTN MoMo" }, { value: "airtel", label: "Airtel Money" }, { value: "card", label: "Card" }] }, { name: "phone", label: "Phone to charge", type: "tel", hint: "Not needed with a saved number." }] }],
   },
   {
     slug: "documents",
@@ -132,11 +132,22 @@ export const AREAS: Area[] = [
           { label: "Transfer", verb: "transfer", fields: [{ name: "phone", label: "Their phone", type: "tel", required: true }, { name: "name", label: "Their name", required: true }] },
           { label: "Change the name", verb: "name-change", fields: [{ name: "name", label: "New name", required: true }] },
           { label: "Upgrade", verb: "upgrade", fields: [{ name: "ticketTypeId", label: "Upgrade to", type: "select", required: true }] },
+          { label: "Exchange for another event", verb: "exchange", fields: [{ name: "exchangeTo", label: "Exchange for", type: "select", required: true }, { name: "reason", label: "Reason", type: "textarea" }] },
           { label: "Ask for a refund", verb: "refund", fields: [REASON] },
         ],
       },
       { slug: "transfers", title: "Transfers and refunds", columns: [col("eventName", "Event"), col("kind", "Request"), status, date], empty: "No requests." },
       { slug: "waitlist", title: "Waitlist and alerts", columns: [col("eventName", "Event"), status, date], empty: "You are not on any waitlist.", actions: [{ label: "Remove me", verb: "cancel" }] },
+    ],
+  },
+  {
+    slug: "agent",
+    title: "Ticket agent",
+    roles: ["agent"],
+    sections: [
+      { slug: "allocations", title: "Sell tickets", columns: [col("eventName", "Event"), col("type", "Ticket"), col("startsAt", "When", "date"), col("price", "Price (RWF)", "money"), col("left", "Left to sell"), col("sold", "Sold"), status], empty: "No tickets allocated to you.", actions: [{ label: "Sell", verb: "sell", fields: [{ name: "buyerName", label: "Buyer name", required: true }, { name: "phone", label: "Buyer phone", type: "tel", required: true }, { name: "qty", label: "Tickets", type: "number", required: true, defaultValue: "1" }] }] },
+      { slug: "sales", title: "My sales", noDetail: true, columns: [col("ref", "Reference"), col("eventName", "Event"), col("buyer", "Buyer"), col("qty", "Tickets"), amount, date, status], empty: "No sales yet." },
+      { slug: "float", title: "Float and commission", noDetail: true, columns: [col("name", "Account"), col("float", "Float left (RWF)", "money"), col("sold", "Sold (RWF)", "money"), col("commission", "Your commission (RWF)", "money"), col("commissionPercent", "Commission %"), status], empty: "No agent account yet." },
     ],
   },
   {
@@ -179,10 +190,11 @@ export const AREAS: Area[] = [
       {
         slug: "contracts",
         title: "Events and contracts",
-        columns: [col("eventName", "Event"), col("role", "Your role"), col("fee", "Fee (RWF)", "money"), status],
+        columns: [col("eventName", "Event"), col("role", "Your role"), col("fee", "Fee (RWF)", "money"), status, file],
         empty: "No contracts yet.",
         actions: [
-          { label: "Sign", verb: "sign", fields: [{ name: "name", label: "Type your full name to sign", required: true }, { name: "agree", label: "I have read the offer and agree to it.", type: "checkbox", required: true }] },
+          { label: "Send me a signing code", verb: "send-code" },
+          { label: "Sign", verb: "sign", fields: [{ name: "name", label: "Type your full name to sign", required: true }, { name: "code", label: "Code from SMS or email (if a document is attached)" }, { name: "agree", label: "I have read the offer and agree to it.", type: "checkbox", required: true }] },
           { label: "Decline", verb: "decline" },
         ],
       },

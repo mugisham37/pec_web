@@ -3,7 +3,8 @@ import type { FieldSpec } from "../../blocks/auto-form";
 
 export type Field = FieldSpec & { from?: string };
 export type Act = { verb: string; label: string; when?: string[]; fields?: Field[]; /** Another API path for this row. */ path?: (row: Record<string, unknown>) => string | undefined };
-export type Column = [key: string, label: string, kind?: "money" | "date"];
+export type Column = [key: string, label: string, kind?: "money" | "date" | "weekday" | "agent"];
+export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 export type Register = { title: string; lead: string; columns: Column[]; create?: Field[]; actions?: Act[] };
 
 const text = (name: string, label: string, required = true): Field => ({ name, label, required });
@@ -39,6 +40,20 @@ export const REGISTERS: Record<string, Register> = {
     columns: [["at", "When", "date"], ["name", "Visitor"], ["phone", "Phone"], ["outcome", "Outcome"]],
     create: [pick("unitId", "Unit", "units"), pick("assigneeId", "Agent", "agents"), { ...date("at", "Date and time"), type: "text", placeholder: "2027-01-15T10:00" }, text("name", "Visitor"), phone],
     actions: [act("done", "Done", ["booked"], [text("outcome", "Outcome")]), act("no-show", "No show", ["booked"]), act("cancel", "Cancel", ["booked"])],
+  },
+  availability: {
+    title: "Viewing hours",
+    lead: "When each agent takes viewings: weekly hours, plus exceptions for a date. Without hours an agent offers 10:00, 14:00 and 16:00, Monday to Saturday.",
+    columns: [["assigneeId", "Agent", "agent"], ["weekday", "Weekday", "weekday"], ["date", "Exception on", "date"], ["from", "From"], ["to", "To"], ["off", "Day off"]],
+    create: [
+      pick("assigneeId", "Agent", "agents"),
+      { name: "weekday", label: "Every week on", type: "select", options: WEEKDAYS.map((label, i) => ({ value: String(i), label })) },
+      date("date", "Or only on this date", false),
+      { name: "from", label: "From", defaultValue: "09:00", required: true },
+      { name: "to", label: "To", defaultValue: "17:00", required: true },
+      tick("off", "Not available (day off)"),
+    ],
+    actions: [act("remove", "Remove", ["active"])],
   },
   applications: {
     title: "Applications",
@@ -199,7 +214,7 @@ export const REGISTERS: Record<string, Register> = {
     lead: "Offers on sales. Accepting one opens the due diligence list.",
     columns: [["dealRef", "Sale"], ["buyerName", "Buyer"], ["phone", "Phone"], ["amount", "Offer", "money"]],
     create: [pick("dealRef", "Sale", "deals"), text("buyerName", "Buyer"), phone, num("amount", "Offer (RWF)")],
-    actions: [act("accept", "Accept", ["made"]), act("reject", "Reject", ["made"])],
+    actions: [act("accept", "Accept", ["made"], [text("agreementDocument", "Signed sale agreement (name or reference)")]), act("reject", "Reject", ["made"])],
   },
   checklist: {
     title: "Due diligence",
@@ -211,7 +226,7 @@ export const REGISTERS: Record<string, Register> = {
   "co-agents": {
     title: "Co-agents",
     lead: "Commission split on shared sales.",
-    columns: [["dealRef", "Sale"], ["name", "Agent"], ["sharePct", "Share %"]],
+    columns: [["dealRef", "Sale"], ["name", "Agent"], ["sharePct", "Share %"], ["amount", "Owed", "money"], ["billRef", "Bill"]],
     create: [pick("dealRef", "Sale", "deals"), text("name", "Agent"), num("sharePct", "Share of commission %")],
   },
   instalments: {

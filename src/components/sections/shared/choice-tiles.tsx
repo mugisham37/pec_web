@@ -42,6 +42,7 @@ export function ChoiceTileGroup<T extends string>({
       <div
         ref={ref}
         role="radiogroup"
+        tabIndex={-1}
         aria-label={label}
         aria-invalid={Boolean(error)}
         onKeyDown={onKey}

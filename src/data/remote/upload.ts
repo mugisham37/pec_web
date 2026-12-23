@@ -4,6 +4,7 @@
  */
 import { ApiError } from "../http/errors.ts";
 import { http } from "../http/client.ts";
+import { outbox, type Queued } from "../../lib/outbox.ts";
 
 const picked = new Map<string, File>();
 /** Screens pass a file name to commands; this keeps the file until the command uploads it. */
@@ -17,8 +18,8 @@ export async function uploadStaged(name: string) {
   return uploadFile(file);
 }
 
-export async function uploadFile(file: File, presignPath = "/uploads"): Promise<string> {
-  const { data } = await http.post<{ uploadKey: string; url: string; headers: Record<string, string> }>(presignPath, {
+export async function uploadFile(file: File, presignPath = "/uploads", client = http): Promise<string> {
+  const { data } = await client.post<{ uploadKey: string; url: string; headers: Record<string, string> }>(presignPath, {
     mime: file.type,
     sizeBytes: file.size,
   });
@@ -31,4 +32,22 @@ export async function uploadFile(file: File, presignPath = "/uploads"): Promise<
   }).catch(() => undefined);
   if (!res?.ok) throw new ApiError("The file didn't upload. Check your connection and try again.");
   return data.uploadKey;
+}
+
+/** Sends one offline write, uploading its photo first. The upload is remembered, so a retry resends the same body. */
+export async function sendQueued(item: Queued) {
+  if (item.photo) {
+    const file = new File([item.photo], "photo", { type: item.photo.type });
+    item.body = { ...(item.body as object), photoKey: await uploadFile(file) };
+    delete item.photo;
+    await outbox.put(item);
+  }
+  const { files, ...body } = (item.body ?? {}) as { files?: File[] };
+  if (files?.length) {
+    const keys: string[] = [];
+    for (const file of files) keys.push(await uploadFile(file, "/real-estate/uploads"));
+    item.body = { ...body, [item.url.startsWith("/maintenance/") ? "uploadKeys" : "photos"]: keys };
+    await outbox.put(item);
+  }
+  await http.post(item.url, item.body, { idempotencyKey: item.id });
 }

@@ -1,4 +1,5 @@
 /** Real-estate public routes are not on the server yet (plan §6.1); shapes are this file's types. */
+import { uploadFile } from "../remote/upload.ts";
 import { money, publicHttp, read, send, type Page } from "./client.ts";
 
 export type Listing = {
@@ -36,5 +37,7 @@ export const unit = async (id: string) => money(await read<Unit>(publicHttp, `/u
 export const slots = (unitId: string) => read<Slot[]>(publicHttp, `/units/${encodeURIComponent(unitId)}/viewing-slots`);
 export const bookViewing = (unitId: string, body: Record<string, unknown>) => send(publicHttp, `/units/${encodeURIComponent(unitId)}/viewings`, body);
 export const apply = (unitId: string, body: Record<string, unknown>, key: string) => send<{ ref: string; paymentId?: string }>(publicHttp, `/units/${encodeURIComponent(unitId)}/applications`, body, key);
+/** Presigns and sends one applicant document; the key goes in the application. */
+export const uploadDocument = (unitId: string, file: File) => uploadFile(file, `/units/${encodeURIComponent(unitId)}/uploads`, publicHttp);
 export const application = (ref: string) => read<Application>(publicHttp, `/applications/${encodeURIComponent(ref)}`);
 export const listProperty = (body: Record<string, unknown>) => send(publicHttp, "/leads/landlord", body);

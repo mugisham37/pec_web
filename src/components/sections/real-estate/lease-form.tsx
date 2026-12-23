@@ -53,6 +53,18 @@ export type LeaseTerms = {
   lateFeeDays: number;
   renewalReminderDays: number;
   notes: string;
+  escalation: "none" | "percent" | "step";
+  escalationValue: number | null;
+  escalationNoticeDays: number;
+  currency: "RWF" | "USD";
+  rentForeign: number | null;
+  fxRate: number | null;
+  guarantorName: string;
+  guarantorPhone: string;
+  guarantorId: string;
+  extras: { name: string; monthly: number | null }[];
+  breakClause: string;
+  noticeDays: number;
 };
 
 export const defaultTerms = (
@@ -72,6 +84,18 @@ export const defaultTerms = (
   lateFeeDays: 10,
   renewalReminderDays: 60,
   notes: "",
+  escalation: "none",
+  escalationValue: null,
+  escalationNoticeDays: 60,
+  currency: "RWF",
+  rentForeign: null,
+  fxRate: null,
+  guarantorName: "",
+  guarantorPhone: "",
+  guarantorId: "",
+  extras: [],
+  breakClause: "",
+  noticeDays: 30,
 });
 
 export const leaseEnd = (t: Pick<LeaseTerms, "start" | "months">) =>
@@ -93,6 +117,15 @@ export const termsToInput = (
     : undefined,
   renewalReminderDays: t.renewalReminderDays,
   notes: t.notes,
+  terms: {
+    escalation: t.escalation !== "none" && t.escalationValue ? { type: t.escalation, value: t.escalationValue, noticeDays: t.escalationNoticeDays } : undefined,
+    currency: t.currency,
+    ...(t.currency === "USD" && { rentForeign: t.rentForeign ?? undefined, fxRate: t.fxRate ?? undefined }),
+    guarantor: t.guarantorName.trim() ? { name: t.guarantorName.trim(), phone: t.guarantorPhone.trim() || undefined, idNumber: t.guarantorId.trim() || undefined } : undefined,
+    extras: t.extras.flatMap((e) => (e.name.trim() && e.monthly ? [{ name: e.name.trim(), monthly: e.monthly }] : [])),
+    breakClause: t.breakClause.trim() || undefined,
+    noticeDays: t.noticeDays,
+  },
 });
 
 /** Client-side checks with the S12 wording; warnings never block. */
@@ -109,6 +142,9 @@ export function termsProblems(t: LeaseTerms, listedRent: number) {
   if (t.lateFeeOn && (t.lateFeePct < 1 || t.lateFeePct > 20))
     errors.lateFeePct = "Late fee must be between 1% and 20%.";
   if (t.notes.length > 300) errors.notes = "Keep notes under 300 characters.";
+  if (t.currency === "USD" && !(t.rentForeign && t.fxRate)) errors.rentForeign = "Enter the USD rent and today's rate.";
+  if (t.escalation !== "none" && !t.escalationValue) errors.escalationValue = "Enter how much the rent rises.";
+  if (t.extras.some((e) => Boolean(e.name.trim()) !== Boolean(e.monthly))) errors.extras = "Each extra needs a name and a monthly amount.";
   const warnings: Partial<Record<keyof LeaseTerms, string>> = {};
   const months = t.rent && t.deposit ? t.deposit / t.rent : 0;
   if (months > 3)
@@ -427,6 +463,8 @@ export function LeaseTermsForm({
         )}
       </fieldset>
 
+      <ExtraTerms value={value} set={set} errors={errors} />
+
       <FormField
         label="Notes for this lease"
         htmlFor={`${id}-notes`}
@@ -443,6 +481,108 @@ export function LeaseTermsForm({
         />
       </FormField>
     </div>
+  );
+}
+
+/** Escalation, USD pricing, guarantor, extras, break clause and notice period. */
+function ExtraTerms({ value, set, errors }: { value: LeaseTerms; set: (p: Partial<LeaseTerms>) => void; errors: Partial<Record<keyof LeaseTerms, string>> }) {
+  const id = useId();
+  const num = (v: string) => (v === "" ? null : Number(v));
+  /** A USD rent prices the RWF rent at the rate given. */
+  const usd = (patch: Pick<Partial<LeaseTerms>, "rentForeign" | "fxRate">) => {
+    const next = { ...value, ...patch };
+    set({ ...patch, ...(next.rentForeign && next.fxRate ? { rent: Math.round(next.rentForeign * next.fxRate) } : {}) });
+  };
+  const extra = (i: number, patch: Partial<LeaseTerms["extras"][number]>) => set({ extras: value.extras.map((e, k) => (k === i ? { ...e, ...patch } : e)) });
+  const problem = errors.rentForeign ?? errors.escalationValue ?? errors.extras;
+  return (
+    <details className="rounded-[12px] border border-line p-3" open={Boolean(problem) || undefined}>
+      <summary className="cursor-pointer text-sm font-medium">Escalation, currency, guarantor and extras</summary>
+      <div className="mt-4 flex flex-col gap-4">
+        {problem ? <p className="text-xs text-danger">{problem}</p> : null}
+        <div className="grid gap-4 sm:grid-cols-3">
+          <FormField label="Priced in" htmlFor={`${id}-cur`}>
+            <Select value={value.currency} onValueChange={(v) => set({ currency: v as LeaseTerms["currency"] })}>
+              <SelectTrigger id={`${id}-cur`} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="RWF">RWF</SelectItem>
+                <SelectItem value="USD">USD</SelectItem>
+              </SelectContent>
+            </Select>
+          </FormField>
+          {value.currency === "USD" ? (
+            <>
+              <FormField label="Rent in USD" htmlFor={`${id}-usd`}>
+                <Input id={`${id}-usd`} type="number" min={0} inputMode="decimal" value={value.rentForeign ?? ""} onChange={(e) => usd({ rentForeign: num(e.target.value) })} />
+              </FormField>
+              <FormField label="RWF per USD" htmlFor={`${id}-fx`} helper="Later months use the latest rate under USD rates.">
+                <Input id={`${id}-fx`} type="number" min={0} inputMode="decimal" value={value.fxRate ?? ""} onChange={(e) => usd({ fxRate: num(e.target.value) })} />
+              </FormField>
+            </>
+          ) : null}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <FormField label="Yearly escalation" htmlFor={`${id}-esc`}>
+            <Select value={value.escalation} onValueChange={(v) => set({ escalation: v as LeaseTerms["escalation"] })}>
+              <SelectTrigger id={`${id}-esc`} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">None</SelectItem>
+                <SelectItem value="percent">Percentage</SelectItem>
+                <SelectItem value="step">Fixed step (RWF)</SelectItem>
+              </SelectContent>
+            </Select>
+          </FormField>
+          {value.escalation !== "none" ? (
+            <>
+              <FormField label={value.escalation === "percent" ? "Rise (%)" : "Rise (RWF a month)"} htmlFor={`${id}-ev`}>
+                <Input id={`${id}-ev`} type="number" min={0} inputMode="decimal" value={value.escalationValue ?? ""} onChange={(e) => set({ escalationValue: num(e.target.value) })} />
+              </FormField>
+              <FormField label="Notice before it (days)" htmlFor={`${id}-en`} helper="At least 60 days is always given.">
+                <Input id={`${id}-en`} type="number" min={0} max={180} inputMode="numeric" value={value.escalationNoticeDays} onChange={(e) => set({ escalationNoticeDays: Math.round(Number(e.target.value)) })} />
+              </FormField>
+            </>
+          ) : null}
+        </div>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 text-sm font-medium">Extras billed monthly</legend>
+          {value.extras.map((e, i) => (
+            <div key={i} className="flex flex-wrap items-center gap-2">
+              <Input className="min-w-32 flex-1" aria-label={`Extra ${i + 1} name`} placeholder="Parking, storage" value={e.name} onChange={(ev) => extra(i, { name: ev.target.value })} />
+              <Input className="w-32" type="number" min={0} inputMode="numeric" aria-label={`Extra ${i + 1} monthly RWF`} placeholder="RWF" value={e.monthly ?? ""} onChange={(ev) => extra(i, { monthly: num(ev.target.value) })} />
+              <Button type="button" variant="ghost" size="sm" onClick={() => set({ extras: value.extras.filter((_, k) => k !== i) })}>
+                Remove
+              </Button>
+            </div>
+          ))}
+          {value.extras.length < 10 ? (
+            <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => set({ extras: [...value.extras, { name: "", monthly: null }] })}>
+              Add extra
+            </Button>
+          ) : null}
+        </fieldset>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <FormField label="Guarantor" htmlFor={`${id}-gn`}>
+            <Input id={`${id}-gn`} maxLength={120} value={value.guarantorName} onChange={(e) => set({ guarantorName: e.target.value })} />
+          </FormField>
+          <FormField label="Guarantor phone" htmlFor={`${id}-gp`}>
+            <Input id={`${id}-gp`} type="tel" maxLength={20} value={value.guarantorPhone} onChange={(e) => set({ guarantorPhone: e.target.value })} />
+          </FormField>
+          <FormField label="Guarantor ID" htmlFor={`${id}-gi`}>
+            <Input id={`${id}-gi`} maxLength={40} value={value.guarantorId} onChange={(e) => set({ guarantorId: e.target.value })} />
+          </FormField>
+        </div>
+        <FormField label="Notice period (days)" htmlFor={`${id}-np`}>
+          <Input id={`${id}-np`} type="number" min={0} max={365} inputMode="numeric" className="w-32" value={value.noticeDays} onChange={(e) => set({ noticeDays: Math.round(Number(e.target.value)) })} />
+        </FormField>
+        <FormField label="Break clause" htmlFor={`${id}-bc`}>
+          <Textarea id={`${id}-bc`} rows={2} maxLength={500} placeholder="e.g. either side may end after 12 months with 2 months' notice" value={value.breakClause} onChange={(e) => set({ breakClause: e.target.value })} />
+        </FormField>
+      </div>
+    </details>
   );
 }
 
@@ -463,7 +603,7 @@ export function LeaseSummaryAside({
   collectNow: boolean;
   compact?: boolean;
 }) {
-  const rent = (terms.rent ?? 0) + (terms.serviceCharge ?? 0);
+  const rent = (terms.rent ?? 0) + (terms.serviceCharge ?? 0) + terms.extras.reduce((n, e) => n + (e.monthly ?? 0), 0);
   const rows = terms.rent
     ? rentSchedule({
         start: terms.start,

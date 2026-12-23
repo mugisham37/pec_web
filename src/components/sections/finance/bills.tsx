@@ -322,6 +322,7 @@ export function BillsList() {
       }
     >
       <DataTable
+        views="bills"
         {...data.table}
         columns={columns}
         getRowId={(b) => b.id}

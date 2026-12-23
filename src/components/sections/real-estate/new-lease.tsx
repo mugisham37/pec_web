@@ -270,13 +270,11 @@ function Flow({
   const [tenantId, setTenantId] = useState<string | undefined>(
     initial?.tenantId,
   );
-  const [terms, setTerms] = useState<LeaseTerms>(
-    initial?.terms ??
-      defaultTerms(
-        firstOfNext,
-        unit?.unit.rent ?? 0,
-      ),
-  );
+  // Drafts saved before a field existed get its default.
+  const [terms, setTerms] = useState<LeaseTerms>(() => ({
+    ...defaultTerms(firstOfNext, unit?.unit.rent ?? 0),
+    ...initial?.terms,
+  }));
   const [moveIn, setMoveIn] = useState<MoveIn>(
     initial?.moveIn ?? {
       date: terms.start,
@@ -641,6 +639,12 @@ function Flow({
               ? `${terms.lateFeePct}% after ${terms.lateFeeDays} days`
               : "None",
           )}
+          {terms.currency === "USD" ? kv("Priced in USD", `${terms.rentForeign} at ${terms.fxRate} RWF`) : null}
+          {terms.escalation !== "none" ? kv("Escalation", `${terms.escalationValue}${terms.escalation === "percent" ? "%" : " RWF"} each year`) : null}
+          {terms.extras.length ? kv("Extras", terms.extras.map((e) => `${e.name} ${formatRWF(e.monthly ?? 0)}`).join(", ")) : null}
+          {terms.guarantorName ? kv("Guarantor", terms.guarantorName) : null}
+          {kv("Notice period", `${terms.noticeDays} days`)}
+          {terms.breakClause ? kv("Break clause", terms.breakClause) : null}
           {terms.notes ? kv("Notes", terms.notes) : null}
         </dl>
       </section>

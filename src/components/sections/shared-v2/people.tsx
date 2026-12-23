@@ -9,6 +9,7 @@ import { Paged } from "@/components/blocks/loadable";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { Response } from "@/data/http/api-types";
 import { http, type Page } from "@/data/http/client";
 import { Grid, Panel, Run, Show, day, post, when } from "./kit";
 
@@ -170,6 +171,7 @@ export function PartyRecord() {
                 <Grid head={["Name", "Phone", "Email"]} empty="No contact people." rows={p.contacts.map((c) => ({ key: c.id, cells: [c.name, c.phone ?? "–", c.email ?? "–"] }))} />
                 <Grid head={["Address", "Details"]} empty="No addresses." rows={p.addresses.map((a) => ({ key: a.id, cells: [a.label, [a.line, a.district].filter(Boolean).join(", ")] }))} />
               </Panel>
+              <PaymentMethods url={url} />
             </div>
           ) : tab === "Roles" ? (
             <Panel title="Roles">
@@ -297,5 +299,31 @@ export function DataRequests() {
         </Show>
       </Panel>
     </div>
+  );
+}
+
+function PaymentMethods({ url }: { url: string }) {
+  return (
+    <Panel title="Payment methods">
+      <Show<Response<"/api/v1/parties/{partyId}/payment-methods", "get">> url={`${url}/payment-methods`}>
+        {({ items }) => (
+          <Grid
+            head={["Type", "Ends in", ""]}
+            empty="Nothing saved. A requisition or payout can then be paid without typing a number."
+            rows={items.map((m) => ({ key: m.id, cells: [m.bank ?? m.kind, `··${m.last4}`, <Run key="r" label="Remove" run={() => http.delete(`${url}/payment-methods/${m.id}`)} />] }))}
+          />
+        )}
+      </Show>
+      <AutoForm
+        className="mt-4 max-w-xs"
+        fields={[
+          { name: "kind", label: "Type", type: "select", required: true, defaultValue: "momo", options: ["momo", "airtel", "bank"] },
+          { name: "number", label: "Phone or account number", required: true },
+          { name: "bank", label: "Bank name (bank accounts only)" },
+        ]}
+        submit="Save"
+        onSubmit={({ kind, number, bank }, key) => post(`${url}/payment-methods`, { kind, number, bank: bank || undefined }, key)}
+      />
+    </Panel>
   );
 }

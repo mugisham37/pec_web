@@ -37,6 +37,8 @@ function useServerUser() {
   const me = useServerQuery({
     queryKey: ["me"],
     queryFn: loadMe,
+    // Field apps open without signal: ask anyway, the service worker has the last answer.
+    networkMode: typeof location !== "undefined" && location.pathname.startsWith("/field") ? "always" : "online",
     // 401 means signed out; anything else with nothing cached goes to the error boundary.
     throwOnError: (e, q) => q.state.data === undefined && !(e instanceof ApiError && e.code === "forbidden"),
   });

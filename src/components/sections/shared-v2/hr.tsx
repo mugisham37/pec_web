@@ -94,10 +94,21 @@ function MyPayslips() {
   );
 }
 
-/** Saves the payslip as a file: the HTML is never run inside the console. */
+/** Downloads the payslip PDF once the worker has made it; a run that is not posted yet only has HTML. */
 export async function openSlip(url: string) {
-  const { html } = (await http.get<{ html: string }>(url)).data;
   const a = document.createElement("a");
+  for (let i = 0; i < 8; i++) {
+    const pdf = await http.get<{ status: "pending" | "ready"; url?: string }>(`${url}/pdf`).then((r) => r.data, () => null);
+    if (!pdf) break;
+    if (pdf.url) {
+      a.href = pdf.url;
+      a.download = "payslip.pdf";
+      return a.click();
+    }
+    await new Promise((done) => setTimeout(done, 1500));
+  }
+  // Saved as a file: the HTML is never run inside the console.
+  const { html } = (await http.get<{ html: string }>(url)).data;
   a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
   a.download = "payslip.html";
   a.click();

@@ -132,10 +132,31 @@ export const SCREENS: Record<string, Screen> = {
   },
   claims: {
     title: "Exchanges, warranty and repairs",
-    columns: [col("ref", "Claim"), col("orderRef", "Order"), col("kind", "Type"), col("note", "Problem"), status],
+    columns: [col("ref", "Claim"), col("orderRef", "Order"), col("kind", "Type"), col("note", "Problem"), status, col("resolution", "Outcome")],
     empty: "No claims.",
     create: { label: "Open claim", fields: [f("orderRef", "Order number"), f("kind", "Type", { type: "select", options: ["exchange", "warranty", "repair"] }), f("note", "Problem", { type: "textarea" }), opt("serial", "Serial number")] },
-    actions: [act("start", "Start"), act("resolve", "Resolve", RESOLUTION), act("reject", "Reject", RESOLUTION)],
+    actions: [
+      act("start", "Start"),
+      act("replace", "Send replacement", [
+        lines("Replacement items: SKU or barcode, quantity"), opt("returns", "Items coming back", { type: "textarea", hint: "SKU, quantity. Empty means the whole order." }),
+        opt("condition", "Returned goods", { type: "select", options: [{ value: "restock", label: "Back to stock" }, { value: "write-off", label: "Write off" }] }),
+        opt("method", "Difference paid or refunded by", { type: "select", options: ["momo", "airtel", "bank", "cash"] }),
+      ]),
+      act("resolve", "Resolve", RESOLUTION), act("reject", "Reject", RESOLUTION)],
+  },
+  settings: {
+    title: "Shop settings",
+    hint: "Stock counts worth more than the limit go to Finance or the CEO. Without a courier API the courier is simulated.",
+    columns: [col("countVarianceLimit", "Count variance limit", "money"), col("courier", "Courier"), col("courierUrl", "Courier address")],
+    empty: "",
+    actions: [{
+      ...act("edit", "Change", [
+        opt("countVarianceLimit", "Count variance the store manager can post (RWF)", { type: "number", hint: "At least 100,000" }),
+        opt("courierUrl", "Courier API address (https)"), opt("courierKey", "Courier API key", { type: "password", hint: "Empty keeps the current key" }),
+        opt("useSimulator", "Remove the courier API", { type: "checkbox" }),
+      ]),
+      always: true,
+    }],
   },
   channels: { title: "Sales channels", hint: "Give the address and signing secret to your WhatsApp provider; incoming orders arrive as drafts.", columns: [col("channel", "Channel"), col("address", "Address"), col("secret", "Signing secret")], empty: "" },
   transfers: {

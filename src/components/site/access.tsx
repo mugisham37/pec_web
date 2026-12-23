@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { useT } from "@/lib/i18n";
 import { AutoForm } from "@/components/blocks/auto-form";
 import { Loadable } from "@/components/blocks/loadable";
 import { Button } from "@/components/ui/button";
@@ -18,10 +19,13 @@ export function PhoneSignIn() {
   const router = useRouter();
   const next = safeNext(useSearchParams().get("next")) ?? "/account";
   const [phone, setPhone] = useState<string>();
+  const [withPassword, setWithPassword] = useState(false);
+  const [error, setError] = useState<string>();
+  const t = useT();
   return (
     <Container className="max-w-sm py-16">
-      <h1 className="text-headline mb-2">{phone ? "Enter the code" : "Sign in"}</h1>
-      <p className="mb-6 text-ink-3">{phone ? `We sent a code to ${phone}.` : "Use the phone number you gave PEC. No password."}</p>
+      <h1 className="text-headline mb-2">{t(phone ? "Enter the code" : "Sign in")}</h1>
+      <p className="mb-6 text-ink-3">{phone ? `${t("We sent a code to")} ${phone}.` : t("Use the phone number you gave PEC.")}</p>
       {phone ? (
         <>
           <AutoForm
@@ -34,9 +38,19 @@ export function PhoneSignIn() {
             }}
           />
           <Button variant="link" className="mt-3" onClick={() => setPhone(undefined)}>
-            Use another number
+            {t("Use another number")}
           </Button>
         </>
+      ) : withPassword ? (
+        <AutoForm
+          key="password"
+          fields={[{ name: "phone", label: "Phone", type: "tel", required: true }, { name: "password", label: "Password", type: "password", required: true }]}
+          submit="Sign in"
+          onSubmit={async (v) => {
+            await account.passwordSignIn(v.phone!, v.password!);
+            router.push(next);
+          }}
+        />
       ) : (
         <AutoForm
           key="phone"
@@ -48,6 +62,28 @@ export function PhoneSignIn() {
           }}
         />
       )}
+      {phone ? null : (
+        <div className="mt-3 flex flex-wrap gap-x-4">
+          <Button variant="link" onClick={() => setWithPassword(!withPassword)}>
+            {t(withPassword ? "Send me a code instead" : "Use a password")}
+          </Button>
+          <Button
+            variant="link"
+            onClick={async () => {
+              setError(undefined);
+              try {
+                await account.passkeySignIn();
+                router.push(next);
+              } catch (e) {
+                setError(e instanceof Error ? e.message : "That passkey did not work.");
+              }
+            }}
+          >
+            {t("Use a passkey")}
+          </Button>
+          {error ? <p role="alert" className="w-full text-sm text-danger">{error}</p> : null}
+        </div>
+      )}
     </Container>
   );
 }
@@ -56,6 +92,7 @@ export function PhoneSignIn() {
 export function PaymentStatus() {
   const { id: token } = useParams<{ id: string }>();
   const next = safeNext(useSearchParams().get("next")) ?? "/";
+  const t = useT();
   const q = useQuery({
     queryKey: ["public", "payment", token],
     queryFn: () => checkout.orderStatus(token),
@@ -69,20 +106,40 @@ export function PaymentStatus() {
             return (
               <div role="status" className="space-y-4 text-center">
                 <Spinner className="mx-auto size-10" />
-                <h1 className="text-headline">Approve on your phone</h1>
+                <h1 className="text-headline">{t("Approve on your phone")}</h1>
                 <p className="text-ink-3">
-                  Enter your mobile money PIN when asked. <PriceTag amount={o.amount} />
+                  {t("Enter your mobile money PIN when asked.")} <PriceTag amount={o.amount} />
                 </p>
                 {o.payment?.redirectUrl?.startsWith("https://") ? (
                   <Button asChild>
-                    <a href={o.payment.redirectUrl}>Continue to card payment</a>
+                    <a href={o.payment.redirectUrl}>{t("Continue to card payment")}</a>
                   </Button>
                 ) : null}
               </div>
             );
-          if (state(o) === "paid") return <EmptyState title="Payment received" description="A receipt is on its way." action={<Button asChild><Link href={next}>Continue</Link></Button>} />;
-          // There is no public retry: the order lapses and the goods go back on sale.
-          return <EmptyState title="Payment did not go through" description="You have not been charged. Please place the order again." action={<Button asChild><Link href="/">Start again</Link></Button>} />;
+          if (state(o) === "paid") return <EmptyState title={t("Payment received")} description={t("A receipt is on its way.")} action={<Button asChild><Link href={next}>{t("Continue")}</Link></Button>} />;
+          // While the goods are still held, the same order can be paid again.
+          if (o.status === "pending")
+            return (
+              <div className="space-y-4">
+                <h1 className="text-headline">{t("Payment did not go through")}</h1>
+                <p className="text-ink-3">
+                  {t("You have not been charged. Try again:")} <PriceTag amount={o.amount} />
+                </p>
+                <AutoForm
+                  fields={[
+                    { name: "method", label: "Pay with", type: "select", required: true, defaultValue: "momo", options: [{ value: "momo", label: "MTN MoMo" }, { value: "airtel", label: "Airtel Money" }, { value: "card", label: "Card" }] },
+                    { name: "phone", label: "Phone number", type: "tel", required: true },
+                  ]}
+                  submit="Pay again"
+                  onSubmit={async (v, key) => {
+                    await checkout.retryPayment(token, { method: v.method!, phone: v.phone! }, key);
+                    await q.refetch();
+                  }}
+                />
+              </div>
+            );
+          return <EmptyState title={t("This order has lapsed")} description={t("You have not been charged. Please place the order again.")} action={<Button asChild><Link href="/">{t("Start again")}</Link></Button>} />;
         }}
       </Loadable>
     </Container>

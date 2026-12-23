@@ -416,6 +416,8 @@ export function TransactionsPage() {
       }
     >
       <DataTable
+        views="transactions"
+        exportName="Transactions"
         data={rows}
         columns={columns}
         getRowId={(t) => t.id}

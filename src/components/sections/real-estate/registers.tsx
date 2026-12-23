@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { uploadFile } from "@/data/remote/upload";
 import { http, newKey, type Page } from "@/data/http/client";
 import { formatDate, formatRWF } from "@/lib/format";
-import { REGISTERS, type Act, type Column, type Field, type Register } from "./register-config";
+import { REGISTERS, WEEKDAYS, type Act, type Column, type Field, type Register } from "./register-config";
 
 type Row = Record<string, unknown> & { id: string; ref: string; status: string };
 type Options = Record<string, { value: string; label: string }[]>;
@@ -31,7 +31,7 @@ async function payload(values: Record<string, string>) {
 
 function Form({ fields, submit, send, done }: { fields: Field[]; submit: string; send: (body: unknown, key: string) => Promise<unknown>; done: () => void }) {
   const needsOptions = fields.some((f) => f.from);
-  const options = useQuery({ queryKey: ["register-options"], queryFn: async () => (await http.get<Options>("/real-estate/options")).data, enabled: needsOptions });
+  const options = useOptions(needsOptions);
   const client = useQueryClient();
   if (needsOptions && !options.data) return <p className="text-sm text-ink-4">{options.isError ? "The choices didn't load. Reload the page." : "Loading…"}</p>;
   return (
@@ -50,9 +50,47 @@ function Form({ fields, submit, send, done }: { fields: Field[]; submit: string;
   );
 }
 
+const useOptions = (enabled = true) =>
+  useQuery({ queryKey: ["register-options"], queryFn: async () => (await http.get<Options>("/real-estate/options")).data, enabled });
+
+function AgentName({ id }: { id: string }) {
+  return <>{useOptions().data?.agents?.find((a) => a.value === id)?.label ?? "–"}</>;
+}
+
+type Stored = { name: string; url: string };
+const hasFiles = (row: Row) => {
+  const r = row as { photos?: unknown[]; documents?: unknown[]; result?: { photos?: unknown[] }; completion?: { photos?: unknown[] } };
+  return [r.photos, r.documents, r.result?.photos, r.completion?.photos].some((f) => f?.length);
+};
+
+/** An applicant's documents and the photos taken on site, as short-lived download links. */
+function Files({ slug, id }: { slug: string; id: string }) {
+  const [open, setOpen] = useState(false);
+  const files = useQuery({ queryKey: ["register-files", slug, id], queryFn: async () => (await http.get<Stored[]>(`/rentals/${slug}/${id}/files`)).data, enabled: open, staleTime: 0 });
+  if (!open)
+    return (
+      <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
+        Show files
+      </Button>
+    );
+  return (
+    <ul className="flex flex-wrap gap-3 text-sm">
+      {files.data?.map((f) => (
+        <li key={f.url}>
+          <a className="underline" href={f.url} target="_blank" rel="noreferrer">
+            {f.name}
+          </a>
+        </li>
+      )) ?? <li className="text-ink-4">{files.isError ? "The files didn't load." : "Loading…"}</li>}
+    </ul>
+  );
+}
+
 function Cell({ row, column: [key, , kind] }: { row: Row; column: Column }) {
   const v = row[key];
   if (v === undefined || v === null || v === "") return <>–</>;
+  if (kind === "weekday") return <>{WEEKDAYS[Number(v)]}</>;
+  if (kind === "agent") return <AgentName id={String(v)} />;
   if (kind === "money") return <span className="tabular-nums">{formatRWF(Number(v))}</span>;
   if (kind === "date") return <>{formatDate(String(v), "long")}</>;
   return <>{String(v)}</>;
@@ -134,6 +172,7 @@ export function RegisterPage() {
                   </dl>
                   <Badge variant="neutral">{row.status}</Badge>
                 </div>
+                {hasFiles(row) ? <Files slug={slug} id={row.id} /> : null}
                 <Actions slug={slug} row={row} register={register} />
               </li>
             ))}

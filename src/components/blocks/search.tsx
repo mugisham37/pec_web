@@ -73,6 +73,7 @@ export function SearchResultRow({
     <div
       id={id}
       role="option"
+      tabIndex={-1}
       aria-selected={active ?? false}
       onClick={() => onSelect?.(hit)}
       onMouseMove={() => !active && onHover?.(hit)}

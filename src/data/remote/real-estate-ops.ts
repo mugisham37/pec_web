@@ -58,10 +58,7 @@ export const getCommissionRules: typeof contract.getCommissionRules = async () =
 export const setCommissionRate: typeof contract.setCommissionRate = async ({ landlordId, propertyId, bps }) =>
   (await http.put(`/commission-rules/${propertyId ? `properties/${propertyId}` : `landlords/${landlordId}`}`, { bps }, ifMatch(propertyId ?? landlordId))).data;
 
-export const listTickets: typeof contract.listTickets = async () => {
-  const { items, kpis, people } = await all<any, any>("/maintenance");
-  return { tickets: items, kpis, people };
-};
+export const pageTickets: typeof contract.pageTickets = (p) => get("/maintenance", p);
 export const getTicket: typeof contract.getTicket = (ref) => get(`/maintenance/${enc(ref)}`);
 export const reportIssue: typeof contract.reportIssue = (input) => post("/maintenance", filled({ ...input, estCost: str(input.estCost), status: undefined }));
 export const updateTicket: typeof contract.updateTicket = async (id, patch) => {
@@ -75,9 +72,9 @@ export const moveTicket: typeof contract.moveTicket = (id, status) => post(`/mai
 export const closeTicket: typeof contract.closeTicket = (id, input) => post(`/maintenance/${id}/close`, filled({ ...input, cost: str(input.cost) }));
 export const requestTicketApproval: typeof contract.requestTicketApproval = (id) => post(`/maintenance/${id}/requisition`);
 
-export const listSales: typeof contract.listSales = async () => {
-  const { items, kpis } = await all<any, any>("/deals");
-  return { deals: items, kpis };
+export const pageSales: typeof contract.pageSales = async (p) => {
+  const d = await get<any>("/deals", p);
+  return { ...d, stages: d.stages?.map((x: any) => ({ ...x, value: Number(x.value) })) };
 };
 export const getDeal: typeof contract.getDeal = (ref) => get(`/deals/${enc(ref)}`);
 export const moveDealStage: typeof contract.moveDealStage = (id, to, input = {}) =>

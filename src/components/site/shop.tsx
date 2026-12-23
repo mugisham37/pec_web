@@ -167,10 +167,10 @@ export function ProductPage() {
 
 const toLines = (items: api.CartItem[]) => items.map((i) => ({ type: "variant" as const, id: i.variantId, qty: i.quantity }));
 
-const usePrice = (extra: { pickup?: boolean; code?: string; zoneId?: string }) => {
+const usePrice = (extra: { pickup?: boolean; code?: string; zoneId?: string; redeem?: checkout.Redeem }, signedIn = false) => {
   const items = useCart();
   const cart = { lines: toLines(items), ...extra };
-  return { items, q: useQuery({ queryKey: ["public", "price", cart], queryFn: () => checkout.price(cart), enabled: items.length > 0, placeholderData: keepPreviousData }) };
+  return { items, q: useQuery({ queryKey: ["public", "price", cart, signedIn], queryFn: () => checkout.price(cart, signedIn), enabled: items.length > 0, placeholderData: keepPreviousData, retry: false }) };
 };
 
 const emptyCart = <EmptyState title="Your cart is empty" action={<Button asChild><Link href="/shop/products">Browse products</Link></Button>} />;
@@ -182,6 +182,12 @@ function Totals({ p }: { p: checkout.Price }) {
       {p.deliveryFee ? <div className="flex justify-between"><dt>Delivery</dt><dd><PriceTag amount={p.deliveryFee} /></dd></div> : null}
       {p.discount ? <div className="flex justify-between text-success"><dt>Discount</dt><dd>−<PriceTag amount={p.discount} /></dd></div> : null}
       <div className="flex justify-between text-lg"><dt>Total (VAT included)</dt><dd><PriceTag amount={p.total} /></dd></div>
+      {p.redeemed ? (
+        <>
+          <div className="flex justify-between text-success"><dt>Points and cards</dt><dd>−<PriceTag amount={p.redeemed} /></dd></div>
+          <div className="flex justify-between text-lg"><dt>To pay</dt><dd><PriceTag amount={p.due ?? 0} /></dd></div>
+        </>
+      ) : null}
     </dl>
   );
 }
@@ -218,7 +224,14 @@ export function ShopCheckout() {
   const zones = useQuery({ queryKey: ["public", "zones"], queryFn: api.zones });
   const [zoneId, setZoneId] = useState<string>();
   const zone = pickup ? undefined : zones.data?.find((z) => z.id === zoneId);
-  const { items, q } = usePrice({ pickup, code, zoneId: zone?.id });
+  const [codes, setCodes] = useState<string[]>([]);
+  const [usePoints, setUsePoints] = useState(false);
+  // A guest gets an error here, which simply means: no points to offer.
+  const balance = useQuery({ queryKey: ["public", "buyer-balance"], queryFn: checkout.balance, retry: false });
+  const signedIn = !!balance.data;
+  const points = usePoints ? (balance.data?.points ?? 0) : 0;
+  const redeem = codes.length || points ? { codes, points } : undefined;
+  const { items, q } = usePrice({ pickup, code, zoneId: zone?.id, redeem }, signedIn);
   if (!items.length) return <Container className="py-14">{emptyCart}</Container>;
   return (
     <Container className="max-w-lg space-y-5 py-10">
@@ -255,6 +268,38 @@ export function ShopCheckout() {
         <Button type="submit" variant="outline">Apply</Button>
       </form>
       {q.data?.error ? <Banner tone="danger">{q.data.error}</Banner> : null}
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const card = String(new FormData(e.currentTarget).get("card") ?? "").trim().toUpperCase();
+          if (card) setCodes((c) => [...new Set([...c, card])].slice(0, 5));
+          e.currentTarget.reset();
+        }}
+      >
+        <Input name="card" aria-label="Gift card or store credit code" placeholder="Gift card or store credit code" />
+        <Button type="submit" variant="outline">Use card</Button>
+      </form>
+      {codes.map((c) => (
+        <p key={c} className="flex items-center justify-between text-sm">
+          Card {c}
+          <Button variant="link" size="sm" onClick={() => setCodes((all) => all.filter((x) => x !== c))}>Remove</Button>
+        </p>
+      ))}
+      {q.error ? <Banner tone="danger">{q.error.message}</Banner> : null}
+      {balance.data && balance.data.points > 0 ? (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={usePoints} onChange={(e) => setUsePoints(e.target.checked)} />
+          Use my {balance.data.points} points ({formatRWF(balance.data.points, true)})
+        </label>
+      ) : null}
+      {balance.data?.cards
+        .filter((c) => !codes.includes(c.code))
+        .map((c) => (
+          <Button key={c.code} variant="outline" size="sm" onClick={() => setCodes((all) => [...all, c.code].slice(0, 5))}>
+            Use {c.kind === "gift" ? "gift card" : "store credit"} {formatRWF(Number(c.balance), true)}
+          </Button>
+        ))}
       <AutoForm
         key={`${pickup}-${zone?.id}`}
         fields={[
@@ -267,17 +312,18 @@ export function ShopCheckout() {
         submit="Place order"
         onSubmit={async ({ name, phone, email, method, area, address, slot }) => {
           if (!pickup && zones.data?.length && !zone) throw new Error("Choose a delivery zone.");
-          const cart = { lines: toLines(items), pickup, zoneId: zone?.id, code: q.data?.error ? undefined : code };
+          const cart = { lines: toLines(items), pickup, zoneId: zone?.id, code: q.data?.error ? undefined : code, redeem };
           const { token } = await checkout.hold(cart);
+          let placed: { amount: string };
           try {
-            await checkout.placeOrder({ ...cart, token, buyer: { name: name!, phone: phone!, email: email || undefined }, method: method!, area, address, slot });
+            placed = await checkout.placeOrder({ ...cart, token, buyer: { name: name!, phone: phone!, email: email || undefined }, method: method!, area, address, slot }, undefined, signedIn);
           } catch (err) {
             // Give the stock back now rather than in ten minutes.
             await checkout.release(token).catch(() => {});
             throw err;
           }
           clearCart();
-          location.assign(method === "cash" ? `/shop/order/${token}` : `/pay/${token}?next=/shop/order/${token}`);
+          location.assign(method === "cash" || Number(placed.amount) === 0 ? `/shop/order/${token}` : `/pay/${token}?next=/shop/order/${token}`);
         }}
       />
     </Container>
@@ -294,7 +340,7 @@ export function OrderConfirmation() {
         {(o) => (
           <EmptyState
             title={o.status === "cancelled" || o.status === "expired" ? `Order ${o.status}` : "Thank you."}
-            description={`Order ${o.orderRef}, ${formatRWF(o.amount, true)}. ${o.status === "paid" ? "Paid. We will text you when it moves." : o.status === "pending" ? "Payment is still to come." : ""}`}
+            description={`Order ${o.orderRef}, ${formatRWF(o.amount, true)}. ${o.status === "paid" ? "Paid. We will text you when it moves." : o.status === "cod" ? "Pay the rider when it arrives." : o.status === "pending" ? "Payment is still to come." : ""}`}
             action={<Button asChild><Link href="/account/customer/orders">My orders</Link></Button>}
           />
         )}

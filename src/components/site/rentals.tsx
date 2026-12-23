@@ -213,8 +213,15 @@ export function BookViewing() {
 const STEPS: { title: string; fields: FieldSpec[] }[] = [
   { title: "Your details", fields: [...PERSON, { name: "nationalId", label: "National ID or passport number", required: true }, { name: "moveIn", label: "Preferred move-in date", type: "date", required: true }] },
   { title: "Income", fields: [{ name: "employer", label: "Employer or business", required: true }, { name: "monthlyIncome", label: "Monthly income (RWF)", type: "number", required: true }, { name: "referenceName", label: "Reference name", required: true }, { name: "referencePhone", label: "Reference phone", type: "tel", required: true }] },
-  // shortcut: documents are listed here and collected by staff; add uploads when the public upload route exists.
-  { title: "Documents", fields: [{ name: "documentsNote", label: "Documents you can provide (ID, payslips, bank statement)", type: "textarea", required: true }] },
+  {
+    title: "Documents",
+    fields: [
+      ...["National ID or passport", "Payslip or proof of income", "Bank statement"].map(
+        (label, i): FieldSpec => ({ name: `doc${i}`, label, type: "file", accept: "application/pdf,image/jpeg,image/png", hint: "PDF or photo, up to 5 MB." }),
+      ),
+      { name: "documentsNote", label: "Anything else we should know", type: "textarea" },
+    ],
+  },
   { title: "Consent", fields: [{ name: "consent", label: "I agree that PEC checks these details and contacts my references.", type: "checkbox", required: true }] },
 ];
 
@@ -224,6 +231,7 @@ export function Apply() {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [values, setValues] = useState<Record<string, string>>({});
+  const [documents, setDocuments] = useState<{ uploadKey: string; name: string }[]>([]);
   const last = step === STEPS.length - 1;
   return (
     <Container className="max-w-lg py-10">
@@ -234,10 +242,22 @@ export function Apply() {
         fields={STEPS[step]!.fields.map((f) => ({ ...f, defaultValue: values[f.name] }))}
         submit={last ? "Submit application" : "Continue"}
         onSubmit={async (v, key) => {
-          const all = { ...values, ...v };
+          const all = { ...values };
+          const added: typeof documents = [];
+          for (const [name, value] of Object.entries(v)) {
+            const file = value as unknown;
+            if (!(file instanceof File)) all[name] = value;
+            else if (file.size) {
+              const label = STEPS[step]!.fields.find((f) => f.name === name)!.label;
+              added.push({ name: label, uploadKey: await api.uploadDocument(id, file) });
+            }
+          }
           setValues(all);
+          // A step redone with new files replaces its earlier ones.
+          const files = [...documents.filter((d) => !added.some((a) => a.name === d.name)), ...added];
+          setDocuments(files);
           if (!last) return setStep(step + 1);
-          const r = await api.apply(id, { ...all, consent: true }, key);
+          const r = await api.apply(id, { ...all, consent: true, documents: files }, key);
           // The deposit is paid from the status page once the server offers it.
           router.push(`/rentals/applications/${r.ref}`);
         }}

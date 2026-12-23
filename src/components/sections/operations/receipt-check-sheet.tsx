@@ -102,7 +102,7 @@ export function ReceiptCheckSheet({
             {/* eslint-disable-next-line @next/next/no-img-element -- object URL */}
             <img
               src={photoUrl}
-              alt="Receipt photo"
+              alt="Receipt"
               className="h-12 w-10 rounded-[8px] border border-line object-cover shadow-sm"
             />
             <button

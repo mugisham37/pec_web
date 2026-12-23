@@ -394,12 +394,15 @@ function Proof({ stop, done }: { stop: Stop; done: () => void }) {
         ]}
         submit="Confirm delivery"
         onSubmit={async ({ code, receivedBy, cash }, key) => {
-          const body = { code, receivedBy: receivedBy || undefined, cash: cash || undefined, signature, ...(await position()), photoKey: photo && navigator.onLine ? await uploadFile(photo) : undefined };
+          const url = `/retail/my-run/${stop.ref}/deliver`;
+          const body = { code, receivedBy: receivedBy || undefined, cash: cash || undefined, signature, ...(await position()) };
+          let photoKey: string | undefined;
           try {
-            await post(`/retail/my-run/${stop.ref}/deliver`, body, key);
+            photoKey = photo ? await uploadFile(photo) : undefined;
+            await post(url, { ...body, photoKey }, key);
           } catch (e) {
             if (!(e instanceof ApiError && e.code === "network")) throw e;
-            await outbox.put({ id: key, url: `/retail/my-run/${stop.ref}/deliver`, body });
+            await outbox.put({ id: key, url, body: { ...body, photoKey }, photo: photoKey ? undefined : photo });
             toast.success("Saved. It will be sent when you have a connection.");
           }
           done();
@@ -597,7 +600,7 @@ function Receive({ refNo, back }: { refNo: string; back: () => void }) {
 
 export function StockScreen() {
   const [open, setOpen] = useState<{ kind: "count" | "po"; ref: string }>();
-  const counts = useQuery({ queryKey: ["field", "counts"], queryFn: () => get<{ items: { ref: string; location: string; status: string }[] }>("/retail/counts") });
+  const counts = useQuery({ queryKey: ["field", "counts"], queryFn: () => get<{ items: { ref: string; location: string; status: string }[] }>("/retail/counts", { limit: 100 }) });
   const orders = useQuery({ queryKey: ["field", "pos"], queryFn: () => get<{ items: { po: { ref: string; status: string } }[] }>("/purchase-orders", { limit: 100 }) });
   const items = useQuery({ queryKey: ["field", "till-catalogue"], queryFn: catalogue, networkMode: "always" });
   const back = () => {

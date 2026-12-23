@@ -59,3 +59,10 @@ export type MapSeat = { id: string; label: string; row: string; section: string;
 export const venues = () => get<{ items?: Venue[] } | Venue[]>("/events/venues").then((r) => (Array.isArray(r) ? r : (r.items ?? [])));
 export const seatMap = async (venueId: string) => (await get<{ seats: MapSeat[] }>(`/locations/venues/${venueId}/seat-map`)).seats;
 export const saveSeatMap = async (venueId: string, body: object) => (await http.put(`/locations/venues/${venueId}/seat-map`, body)).data;
+
+export type Quote = { total: string; fees: string; discount: string; lines: { id: string; qty: number; unitPrice: string }[]; error?: string };
+/** The shared checkout's price for a counter basket (booking fee, price steps, promotions). */
+export const quote = (lines: { id: string; qty: number }[]) => post<Quote>("/checkout/price", { channel: "box-office", lines: lines.map((l) => ({ type: "ticket-type", ...l })) });
+export const sellableTypes = async () =>
+  (await get<{ events: { event: EventRef; ticketTypes: TypeRef[] }[] }>("/box-office/sellable")).events.flatMap((e) => e.ticketTypes.map((t) => ({ value: t.id, label: `${e.event.name} – ${t.name}` })));
+export const templates = async () => (await get<{ items: { id: string; name: string; active: boolean }[] }>("/document-templates", { limit: 100 })).items.filter((t) => t.active).map((t) => ({ value: t.id, label: t.name }));

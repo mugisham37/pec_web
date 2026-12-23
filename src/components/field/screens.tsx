@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { http, type Page } from "@/data/http/client";
 import { useOnline } from "@/hooks/use-online";
 import { formatDate } from "@/lib/format";
+import { sendQueued } from "@/data/remote/upload";
 import { flush, outbox } from "@/lib/outbox";
 
 /** Registers the service worker and sends what was queued while offline. */
@@ -20,10 +21,14 @@ export function FieldRuntime() {
   const client = useQueryClient();
   useEffect(() => {
     void navigator.serviceWorker?.register("/sw.js", { scope: "/field" });
+    void navigator.serviceWorker?.ready.then((r) => {
+      const loaded = performance.getEntriesByType("resource").map((e) => e.name);
+      r.active?.postMessage({ precache: [location.href, ...loaded.filter((u) => u.startsWith(location.origin) && !u.includes("/api/"))] });
+    });
   }, []);
   useEffect(() => {
     void (async () => {
-      if (online) await flush(outbox, (i) => http.post(i.url, i.body, { idempotencyKey: i.id }));
+      if (online) await flush(outbox, sendQueued);
       setWaiting((await outbox.all()).length);
       if (online) await client.invalidateQueries({ queryKey: ["field"] });
     })().catch(() => {});

@@ -6,6 +6,7 @@ import { Banner } from "@/components/ui/feedback";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { newKey } from "@/data/http/client";
+import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 export type FieldSpec = {
@@ -17,6 +18,8 @@ export type FieldSpec = {
   defaultValue?: string;
   placeholder?: string;
   hint?: string;
+  /** For `file` fields; images when absent. */
+  accept?: string;
 };
 
 /** Rwanda mobile numbers, with or without +250. */
@@ -44,6 +47,7 @@ export function AutoForm({
 }) {
   const [state, setState] = useState<{ busy?: boolean; error?: string; ok?: boolean }>({});
   const key = useRef<string>(null);
+  const t = useT();
 
   async function handle(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -69,43 +73,43 @@ export function AutoForm({
           return (
             <label key={f.name} className="flex items-start gap-2 text-sm text-ink-2">
               <input type="checkbox" name={f.name} value="yes" required={f.required} defaultChecked={f.defaultValue === "yes"} className="mt-0.5 size-4 accent-(--brand)" />
-              {f.label}
+              {t(f.label)}
             </label>
           );
         return (
           <div key={f.name} className="space-y-1.5">
             <label htmlFor={common.id} className="block text-sm font-medium text-ink-2">
-              {f.label}
-              {f.required ? null : <span className="font-normal text-ink-4"> (optional)</span>}
+              {t(f.label)}
+              {f.required ? null : <span className="font-normal text-ink-4"> {t("(optional)")}</span>}
             </label>
             {f.type === "textarea" ? (
               <Textarea {...common} rows={4} />
             ) : f.type === "select" ? (
               <select {...common} defaultValue={f.defaultValue ?? ""} className="h-9 w-full rounded-control border border-input bg-surface px-3 text-base shadow-xs md:text-sm">
                 <option value="" disabled={f.required}>
-                  Choose…
+                  {t("Choose…")}
                 </option>
                 {f.options?.map((o) => {
                   const { value, label } = typeof o === "string" ? { value: o, label: o } : o;
                   return (
                     <option key={value} value={value}>
-                      {label}
+                      {t(label)}
                     </option>
                   );
                 })}
               </select>
             ) : (
-              <Input {...common} accept={f.type === "file" ? "image/*" : undefined} type={f.type ?? "text"} pattern={f.type === "tel" ? PHONE_PATTERN : undefined} inputMode={f.type === "number" ? "numeric" : undefined} min={f.type === "number" ? 0 : undefined} />
+              <Input {...common} accept={f.type === "file" ? (f.accept ?? "image/*") : undefined} type={f.type ?? "text"} pattern={f.type === "tel" ? PHONE_PATTERN : undefined} inputMode={f.type === "number" ? "numeric" : undefined} min={f.type === "number" ? 0 : undefined} />
             )}
-            {f.hint ? <p className="text-xs text-ink-4">{f.hint}</p> : null}
+            {f.hint ? <p className="text-xs text-ink-4">{t(f.hint)}</p> : null}
           </div>
         );
       })}
       {children}
       {state.error ? <Banner tone="danger">{state.error}</Banner> : null}
-      {state.ok ? <Banner tone="success">Done.</Banner> : null}
+      {state.ok ? <Banner tone="success">{t("Done.")}</Banner> : null}
       <Button type="submit" size="lg" className="w-full sm:w-auto" loading={state.busy}>
-        {submit}
+        {t(submit)}
       </Button>
     </form>
   );

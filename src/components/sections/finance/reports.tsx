@@ -185,9 +185,14 @@ export function ReportsGallery() {
         title="Reports"
         description={`${visible.length} reports · data up to ${formatDate(today(), "medium")}`}
         actions={
-          <Button variant="outline" onClick={() => setQ({ schedule: "new" })}>
-            <CalendarClockIcon /> Schedule a report
-          </Button>
+          <>
+            <Button asChild variant="outline">
+              <Link href="/reports/trends">Trends and forecasts</Link>
+            </Button>
+            <Button variant="outline" onClick={() => setQ({ schedule: "new" })}>
+              <CalendarClockIcon /> Schedule a report
+            </Button>
+          </>
         }
       />
       {s?.favourites.length ? (

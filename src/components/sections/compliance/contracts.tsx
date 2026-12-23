@@ -538,6 +538,8 @@ export function ContractsRegister() {
               noun="contracts"
             />
             <DataTable
+              views="contracts"
+              exportName="Contracts"
               {...list.table}
               columns={columns}
               getRowId={(r) => r.contract.id}

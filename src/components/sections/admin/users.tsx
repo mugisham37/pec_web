@@ -487,6 +487,8 @@ export function UsersPage() {
         }
       >
         <DataTable
+          views="users"
+          exportName="Users"
           data={shown}
           columns={columns}
           getRowId={(u) => u.id}

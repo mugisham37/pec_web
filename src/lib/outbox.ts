@@ -1,5 +1,6 @@
 /** Offline writes for the field apps: kept in IndexedDB until the server has them. */
-export type Queued = { id: string; url: string; body: unknown; error?: string };
+/** `photo` is kept as a blob until the connection is back, then uploaded and referenced by the body. */
+export type Queued = { id: string; url: string; body: unknown; photo?: Blob; error?: string };
 export type Store = { all: () => Promise<Queued[]>; put: (item: Queued) => Promise<unknown>; remove: (id: string) => Promise<unknown> };
 
 /**

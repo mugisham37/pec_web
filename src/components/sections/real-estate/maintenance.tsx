@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useCan, useSession } from "@/components/auth/session";
 import { DetailGrid, KpiCard, KpiRow, Panel } from "@/components/blocks/cards";
 import {
@@ -69,6 +69,7 @@ import {
   type ApiError,
 } from "@/data/api";
 import type { TicketView } from "@/data/api/real-estate-ops";
+import { everyPage, useCursorList } from "@/hooks/use-cursor-list";
 import { addDays, daysBetween, today } from "@/data/clock";
 import { MAINTENANCE_LIMIT } from "@/data/selectors";
 import type { MaintenanceTicket } from "@/domain/real-estate";
@@ -253,7 +254,6 @@ export function MaintenanceBoard() {
   const router = useRouter();
   const { user } = useSession();
   const [q, setQ] = useQueryStates(SPEC);
-  const data = useQuery(() => realEstateApi.listTickets(), []);
   const canEdit = useCan("real-estate", "edit", { department: "real-estate" });
   const canCreate = useCan("real-estate", "create", {
     department: "real-estate",
@@ -261,60 +261,32 @@ export function MaintenanceBoard() {
   const [pending, setPending] = useState<Pending>();
   const weekAgo = addDays(today(), -7);
 
-  const all = useMemo(() => data.data?.tickets ?? [], [data.data]);
-  const filtered = all.filter((v) => {
-    const t = v.ticket;
-    const needle = q.q.trim().toLowerCase();
-    return (
-      (!q.property.length || q.property.includes(v.property.slug)) &&
-      (!q.priority.length || q.priority.includes(t.priority)) &&
-      (!q.category.length || q.category.includes(t.category ?? "other")) &&
-      (!q.mine || t.assigneeId === user?.id) &&
-      (!needle ||
-        [
-          t.title,
-          t.ref,
-          v.property.name,
-          v.unit?.label ?? "",
-          v.assignee?.name ?? "",
-          t.vendor ?? "",
-        ].some((x) => x.toLowerCase().includes(needle)))
-    );
-  });
-  const open = all.filter(
-    (v) => v.ticket.status !== "done" && v.ticket.status !== "cancelled",
-  );
+  const needle = q.q.trim();
+  const filters = {
+    q: needle || undefined,
+    property: q.property.join(",") || undefined,
+    priority: q.priority.join(",") || undefined,
+    category: q.category.join(",") || undefined,
+    assigneeId: q.mine ? user?.id : undefined,
+  };
+  const key = JSON.stringify(filters);
+  // shortcut: the board shows the 100 most urgent open tickets; the list pages through all of them.
+  const data = useQuery(() => realEstateApi.pageTickets({ ...filters, status: "open,assigned,in-progress", sort: "-priority", limit: 100 }), [key]);
+  const done = useQuery(() => realEstateApi.pageTickets({ ...filters, status: "done", resolvedSince: weekAgo, limit: 4 }), [key]);
+  const list = useCursorList(realEstateApi.pageTickets, filters, 25);
+  const properties = useQuery(() => realEstateApi.listProperties(), []);
   const k = data.data?.kpis;
-  const doneWeek = filtered
-    .filter(
-      (v) =>
-        v.ticket.status === "done" && (v.ticket.resolvedAt ?? "") >= weekAgo,
-    )
-    .sort((a, b) =>
-      (b.ticket.resolvedAt ?? "").localeCompare(a.ticket.resolvedAt ?? ""),
-    );
-  const boardItems = [
-    ...filtered
-      .filter(
-        (v) =>
-          v.ticket.status === "open" ||
-          v.ticket.status === "assigned" ||
-          v.ticket.status === "in-progress",
-      )
-      .sort(
-        (a, b) =>
-          PRIORITY[a.ticket.priority].rank - PRIORITY[b.ticket.priority].rank ||
-          (b.sla?.late ?? 0) - (a.sla?.late ?? 0),
-      ),
-    ...doneWeek.slice(0, 4),
-  ].map((v) => ({
+  const doneWeek = done.data?.items ?? [];
+  const doneTotal = done.data?.total ?? 0;
+  const resultCount = q.view === "board" ? (data.data?.total ?? 0) + doneTotal : list.total;
+  const boardItems = [...(data.data?.items ?? []), ...doneWeek].map((v) => ({
     id: v.ticket.id,
     name: v.ticket.title,
     column: v.ticket.status,
     v,
   }));
   const columns = COLUMNS.map((c) =>
-    c.id === "done" && doneWeek.length > 4
+    c.id === "done" && doneTotal > doneWeek.length
       ? {
           ...c,
           footer: (
@@ -323,7 +295,7 @@ export function MaintenanceBoard() {
               size="sm"
               onClick={() => setQ({ view: "list" })}
             >
-              + {doneWeek.length - 4} more
+              + {doneTotal - doneWeek.length} more
             </Button>
           ),
         }
@@ -333,7 +305,7 @@ export function MaintenanceBoard() {
   const restore = (before: MaintenanceTicket) =>
     realEstateApi.restoreTicket(before);
   const onMove = async (id: string, column: string) => {
-    const v = all.find((x) => x.ticket.id === id);
+    const v = boardItems.find((x) => x.id === id)?.v;
     if (!v || v.ticket.status === column) return;
     if (!canEdit) return notify.error("You can only view tickets.");
     if (column === "done") return setPending({ kind: "close", v });
@@ -369,6 +341,7 @@ export function MaintenanceBoard() {
     col.accessor((v) => v.ticket.title, {
       id: "title",
       header: "Issue",
+      enableSorting: false,
       cell: (c) => (
         <span className="block min-w-48">
           <span className="font-medium">{c.getValue()}</span>
@@ -379,7 +352,7 @@ export function MaintenanceBoard() {
         </span>
       ),
     }),
-    col.accessor((v) => PRIORITY[v.ticket.priority].rank, {
+    col.accessor((v) => v.ticket.priority, {
       id: "priority",
       header: "Priority",
       cell: (c) => <PriorityChip p={c.row.original.ticket.priority} />,
@@ -404,12 +377,13 @@ export function MaintenanceBoard() {
     col.accessor((v) => v.assignee?.name ?? "", {
       id: "assignee",
       header: "Assignee",
+      enableSorting: false,
       cell: (c) =>
         c.getValue() || <span className="text-ink-4">Unassigned</span>,
       meta: { hideBelow: "md" },
     }),
     col.accessor((v) => v.ticket.dueAt ?? "", {
-      id: "due",
+      id: "dueAt",
       header: "Due",
       cell: (c) => <DueChip v={c.row.original} />,
       meta: { hideBelow: "lg" },
@@ -417,6 +391,7 @@ export function MaintenanceBoard() {
     col.accessor((v) => v.ticket.cost ?? v.ticket.estCost ?? 0, {
       id: "cost",
       header: "Cost",
+      enableSorting: false,
       cell: (c) => (
         <span className="tabular-nums">
           {c.row.original.ticket.cost !== undefined
@@ -430,17 +405,15 @@ export function MaintenanceBoard() {
     }),
   ]);
 
-  const panelV = q.ticket
-    ? all.find((v) => v.ticket.ref === q.ticket)
-    : undefined;
+  const panelV = q.ticket ? [...boardItems.map((i) => i.v), ...(list.data?.items ?? [])].find((v) => v.ticket.ref === q.ticket) : undefined;
   return (
     <>
       <ListPage
         title="Maintenance"
-        count={data.data ? open.length : undefined}
+        count={k?.open}
         description={
           k
-            ? `${open.length} open across ${new Set(open.map((v) => v.property.id)).size} properties · ${k.urgent} urgent · ${k.late} past SLA`
+            ? `${k.open} open across ${k.properties} properties · ${k.urgent} urgent · ${k.late} past SLA`
             : "Repair tickets across properties"
         }
         actions={
@@ -449,7 +422,8 @@ export function MaintenanceBoard() {
               title="Maintenance tickets"
               module="real-estate"
               noun="tickets"
-              rows={filtered}
+              rows={() => everyPage(realEstateApi.pageTickets, filters)}
+              count={list.total}
               columns={[
                 { header: "Ref", value: (v) => v.ticket.ref },
                 { header: "Title", value: (v) => v.ticket.title },
@@ -476,7 +450,7 @@ export function MaintenanceBoard() {
                 icon={<WrenchIcon />}
                 value={k.open}
                 format={String}
-                sub={`${all.filter((v) => v.ticket.status === "open").length} not assigned yet`}
+                sub={`${k.unassigned} not assigned yet`}
               />
               <KpiCard
                 label="Urgent"
@@ -541,11 +515,7 @@ export function MaintenanceBoard() {
                 label: "Property",
                 value: q.property,
                 onChange: (property) => setQ({ property }),
-                options: [
-                  ...new Map(
-                    all.map((v) => [v.property.slug, v.property.name]),
-                  ).entries(),
-                ].map(([value, label]) => ({ value, label })),
+                options: (properties.data ?? []).map((p) => ({ value: p.property.slug, label: p.property.name })),
               },
               {
                 key: "priority",
@@ -585,7 +555,7 @@ export function MaintenanceBoard() {
                 My tickets
               </label>
             }
-            resultCount={data.data ? filtered.length : undefined}
+            resultCount={data.data ? resultCount : undefined}
             noun="tickets"
           />
         }
@@ -631,15 +601,11 @@ export function MaintenanceBoard() {
           />
         ) : (
           <DataTable
-            data={[...filtered].sort((a, b) =>
-              b.ticket.reportedAt.localeCompare(a.ticket.reportedAt),
-            )}
+            {...list.table}
             columns={listCols}
             getRowId={(v) => v.ticket.id}
-            loading={data.loading && !data.data}
             onRowClick={(v) => setQ({ ticket: v.ticket.ref })}
             rowTone={(v) => (v.sla?.late ? "danger" : undefined)}
-            pageSize={25}
             caption="Maintenance tickets"
             empty={
               <NoResultsState
@@ -666,18 +632,18 @@ export function MaintenanceBoard() {
           />
         )}
       </ListPage>
-      {panelV ? (
+      {q.ticket ? (
         <SidePanel
           open
           fullPageOnMobile
           onOpenChange={(o) => !o && setQ({ ticket: null })}
-          title={panelV.ticket.title}
-          description={`${panelV.ticket.ref} · ${panelV.property.name}${panelV.unit ? ` ${panelV.unit.label}` : ""}`}
+          title={panelV?.ticket.title ?? q.ticket}
+          description={panelV ? `${panelV.ticket.ref} · ${panelV.property.name}${panelV.unit ? ` ${panelV.unit.label}` : ""}` : undefined}
         >
           <TicketBody
-            refText={panelV.ticket.ref}
+            refText={q.ticket}
             onOpenPage={() =>
-              router.push(`/real-estate/maintenance/${panelV.ticket.ref}`)
+              router.push(`/real-estate/maintenance/${q.ticket}`)
             }
           />
         </SidePanel>
@@ -1075,7 +1041,7 @@ export function TicketBody({
 }) {
   const q = useQuery(() => realEstateApi.getTicket(refText), [refText]);
   const listQ = useQuery(
-    () => realEstateApi.listTickets().then((r) => r.people),
+    () => realEstateApi.pageTickets({ limit: 1 }).then((r) => r.people ?? []),
     [],
   );
   const canEdit = useCan("real-estate", "edit", { department: "real-estate" });

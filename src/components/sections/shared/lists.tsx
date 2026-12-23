@@ -721,6 +721,7 @@ export function WeekStrip({
     <div
       ref={ref}
       role="radiogroup"
+      tabIndex={-1}
       aria-label="Day"
       onKeyDown={onKey}
       className="grid grid-cols-7 gap-1.5"

@@ -875,7 +875,19 @@ export declare const createTenant: (input: TenantInput) => Promise<{
     idNumber?: string | undefined;
     tin?: string | undefined;
 }>;
+/** What the tenancy agreement says beyond rent and dates; drives escalation, re-rating, extras and notice checks. */
+export type LeaseExtraTerms = {
+    escalation?: { type: "percent" | "step"; value: number; noticeDays: number };
+    currency: "RWF" | "USD";
+    rentForeign?: number;
+    fxRate?: number;
+    guarantor?: { name: string; phone?: string; idNumber?: string };
+    extras?: { name: string; monthly: number }[];
+    breakClause?: string;
+    noticeDays: number;
+};
 export type LeaseInput = {
+    terms?: LeaseExtraTerms;
     unitId: string;
     tenantId: string;
     start: string;

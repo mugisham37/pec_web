@@ -47,6 +47,7 @@ import { MonoRef } from "@/components/ui/money";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { resendTicketSms } from "@/data/remote/events";
+import * as ops from "@/data/http/event-ops";
 import { eventsApi, useQuery } from "@/data/api";
 import { today } from "@/data/clock";
 import type { OrderDetail } from "@/data/api/events";
@@ -138,14 +139,29 @@ export function SellPage() {
 
   const method: PaymentMethod = online ? picked : "cash";
   const comp = Boolean(compReason);
+  const picks = (current?.ticketTypes ?? [])
+    .filter((t) => (basket[t.id] ?? 0) > 0)
+    .map((t) => ({ id: t.id, qty: basket[t.id]! }));
+  // The amount to take comes from the shared checkout: booking fee, price steps and promotions.
+  const quoted = useQuery(
+    () => (picks.length && !comp && online ? ops.quote(picks) : Promise.resolve(null)),
+    [JSON.stringify(picks), comp, online],
+  );
   const lines = (current?.ticketTypes ?? [])
     .filter((t) => (basket[t.id] ?? 0) > 0)
-    .map((t) => ({
-      t,
-      qty: basket[t.id]!,
-      total: comp ? 0 : t.price * basket[t.id]!,
-    }));
-  const total = lines.reduce((s, l) => s + l.total, 0);
+    .map((t) => {
+      const q = quoted.data?.lines.find((x) => x.id === t.id);
+      return {
+        t,
+        qty: basket[t.id]!,
+        total: comp ? 0 : Number(q?.unitPrice ?? t.price) * basket[t.id]!,
+      };
+    });
+  const fees = !comp ? Number(quoted.data?.fees ?? 0) : 0;
+  const discount = !comp ? Number(quoted.data?.discount ?? 0) : 0;
+  const total = lines.reduce((s, l) => s + l.total, 0) + fees - discount;
+  // Never take money against a stale or missing price while we can ask for it.
+  const priced = comp || !online || Boolean(quoted.data && !quoted.loading);
   const vat = total - Math.round(total / 1.18);
   const count = lines.reduce((s, l) => s + l.qty, 0);
   const dirty = count > 0 || Boolean(name || phone);
@@ -188,6 +204,7 @@ export function SellPage() {
   const seatsMissing = lines.some((l) => zoneOf(l.t.name).length && seatsFor(l.t.name).length !== l.qty);
   const ready =
     !seatsMissing &&
+    priced &&
     count > 0 &&
     !qtyWarn &&
     name.trim().length > 1 &&
@@ -326,6 +343,18 @@ export function SellPage() {
         ) : (
           <p className="text-sm text-ink-4">Pick a category to start.</p>
         )}
+        {fees ? (
+          <p className="mt-1.5 flex justify-between text-sm">
+            <span>Booking fee</span>
+            <span className="tabular-nums">{formatRWF(fees)}</span>
+          </p>
+        ) : null}
+        {discount ? (
+          <p className="mt-1.5 flex justify-between text-sm">
+            <span>Promotion</span>
+            <span className="tabular-nums">−{formatRWF(discount)}</span>
+          </p>
+        ) : null}
         <div className="mt-3 flex items-baseline justify-between border-t border-line pt-3">
           <span className="text-lg font-semibold">Total</span>
           <span className="text-2xl font-semibold tabular-nums">
@@ -370,7 +399,7 @@ export function SellPage() {
         <Callout tone="info">
           {count
             ? (qtyWarn ??
-              (name.trim().length < 2
+              (quoted.error ? errorText(quoted.error) : !priced ? "Working out the price…" : name.trim().length < 2
                 ? "Enter the buyer's name to take payment."
                 : "Enter the buyer's phone to send tickets by SMS."))
             : "Pick tickets, then take payment here."}

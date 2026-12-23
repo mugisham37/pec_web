@@ -23,6 +23,8 @@ import {
   ChevronsUpDownIcon,
 } from "lucide-react";
 import { Fragment, useState, type ReactNode } from "react";
+import { ListViews } from "@/components/blocks/list-views";
+import { csvFileName, downloadCsv, toCsv } from "@/lib/csv";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -62,6 +64,10 @@ const hideClass = {
 } as const;
 
 type DataTableProps<T extends RowData> = {
+  /** Name of the list: shows saved views (the page's filters must live in the address). */
+  views?: string;
+  /** Title of the list: adds checkboxes and "Download selected" for tables without their own bulk actions. */
+  exportName?: string;
   data: T[];
   columns: DataColumn<T>[];
   getRowId: (row: T) => string;
@@ -138,6 +144,8 @@ export function DataTable<T extends RowData>({
   pageCount: controlledPageCount,
   page: controlledPage,
   onPageChange,
+  views,
+  exportName,
   sorting: serverSorting,
   onSortingChange,
   cursor,
@@ -146,7 +154,11 @@ export function DataTable<T extends RowData>({
   const sorting = serverSorting ?? localSorting;
   const [localPage, setLocalPage] = useState(0);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
-  const selectable = Boolean(onSelectionChange);
+  const [picked, setPicked] = useState<RowSelectionState>({});
+  const chosen = selection ?? picked;
+  const onChoose = onSelectionChange ?? (exportName ? setPicked : undefined);
+  const selectable = Boolean(onChoose);
+  const exported = exportName && !onSelectionChange ? data.filter((row) => picked[getRowId(row)]) : [];
 
   const selectColumn: DataColumn<T> = {
     id: "__select",
@@ -180,7 +192,7 @@ export function DataTable<T extends RowData>({
     data,
     columns: selectable ? [selectColumn, ...columns] : columns,
     getRowId,
-    state: { sorting, rowSelection: selection ?? {} },
+    state: { sorting, rowSelection: chosen },
     manualSorting: Boolean(onSortingChange),
     onSortingChange: (updater: SortingState | ((old: SortingState) => SortingState)) => {
       const next = typeof updater === "function" ? updater(sorting) : updater;
@@ -191,9 +203,7 @@ export function DataTable<T extends RowData>({
       updater:
         RowSelectionState | ((old: RowSelectionState) => RowSelectionState),
     ) =>
-      onSelectionChange?.(
-        typeof updater === "function" ? updater(selection ?? {}) : updater,
-      ),
+      onChoose?.(typeof updater === "function" ? updater(chosen) : updater),
     enableRowSelection: selectable,
   });
 
@@ -225,6 +235,22 @@ export function DataTable<T extends RowData>({
         className,
       )}
     >
+      {views || exported.length ? (
+        <div className="flex flex-wrap items-center justify-end gap-2 border-b border-line px-4 py-2">
+          {exported.length ? (
+            <>
+              <span className="mr-auto text-sm text-ink-3" aria-live="polite">{exported.length} selected</span>
+              <Button variant="outline" size="sm" onClick={() => downloadCsv(csvFileName(exportName!), rowsCsv(exported))}>
+                Download selected
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setPicked({})}>
+                Clear
+              </Button>
+            </>
+          ) : null}
+          {views ? <ListViews list={views} /> : null}
+        </div>
+      ) : null}
       {mobileCard ? (
         <ul aria-label={caption} className="divide-y divide-divider md:hidden">
           {loading ? (
@@ -507,6 +533,21 @@ export function DataTable<T extends RowData>({
       {cursor && !loading ? <CursorPager {...cursor} className="border-t border-line px-4 py-2.5" /> : null}
     </div>
   );
+}
+
+/** The plain values of each row and of its nested records. */
+export function rowsCsv(rows: unknown[]): string {
+  const flat = rows.map((row) =>
+    Object.fromEntries(
+      Object.entries(row as Record<string, unknown>).flatMap(([key, value]) =>
+        value && typeof value === "object" && !Array.isArray(value)
+          ? Object.entries(value as Record<string, unknown>).map(([inner, v]) => [`${key}.${inner}`, v])
+          : [[key, value]],
+      ),
+    ),
+  );
+  const keys = [...new Set(flat.flatMap((r) => Object.keys(r)))].filter((k) => !/(^|\.)id$|Id$/.test(k) && flat.some((r) => ["string", "number", "boolean"].includes(typeof r[k])));
+  return toCsv(flat, keys.map((key) => ({ header: key, value: (r: Record<string, unknown>) => (typeof r[key] === "object" ? "" : (r[key] as string)) })));
 }
 
 /** Previous/next for a server cursor list; also under card grids. */

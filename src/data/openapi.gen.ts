@@ -3860,6 +3860,22 @@ export interface paths {
         patch: operations["MaintenanceController_update"];
         trace?: never;
     };
+    "/api/v1/maintenance/{ref}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["MaintenanceController_photos"];
+        put?: never;
+        post: operations["MaintenanceController_addPhotos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/maintenance/{ref}/undo": {
         parameters: {
             query?: never;
@@ -4116,6 +4132,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rentals/{kind}/{id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["RentalsController_files"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rentals/{kind}/{id}": {
         parameters: {
             query?: never;
@@ -4190,6 +4222,22 @@ export interface paths {
         get: operations["PublicRentalsController_unit"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/v1/units/{id}/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PublicRentalsController_upload"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5076,6 +5124,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/payroll/{period}/payslips/{lineId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TaxesController_payslipPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/payroll/{period}/payslips/send": {
         parameters: {
             query?: never;
@@ -5116,6 +5180,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["TaxesController_mySlip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payroll/mine/{period}/{lineId}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TaxesController_mySlipPdf"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6948,22 +7028,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/events/{slug}/orders": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["EventsController_sell"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/events/{slug}/income/{incomeId}/received": {
         parameters: {
             query?: never;
@@ -7540,6 +7604,150 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/account/v1/auth/password-sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AccountController_passwordSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/v1/auth/passkey/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AccountController_passkeyOptions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/v1/auth/passkey/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AccountController_passkeySignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/v1/auth/security": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AccountController_securityOf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/v1/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["AccountController_setPassword"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/v1/auth/devices/{id}/forget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AccountController_forget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/v1/auth/passkeys/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AccountController_registrationOptions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/v1/auth/passkeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AccountController_register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/v1/auth/passkeys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["AccountController_removePasskey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/account/v1/auth/sign-out": {
         parameters: {
             query?: never;
@@ -7924,6 +8132,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/forecasts/rent-roll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ForecastController_rentRoll"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecasts/break-even": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ForecastController_breakEven"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecasts/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ForecastController_reorder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/locations": {
         parameters: {
             query?: never;
@@ -8180,6 +8436,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/v1/checkout/orders/{token}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PublicController_retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/v1/checkout/orders": {
         parameters: {
             query?: never;
@@ -8274,6 +8546,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["SellingController_waitingRoom"];
+        trace?: never;
+    };
+    "/api/v1/events/{slug}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SellingController_sellAtTill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/checkout/price": {
@@ -8500,6 +8788,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/payouts/{ref}/pay-methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PayNowController_payoutMethods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requisitions/{ref}/pay-methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PayNowController_requisitionMethods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/payouts/{ref}/pay-now": {
         parameters: {
             query?: never;
@@ -8527,6 +8847,70 @@ export interface paths {
         put?: never;
         post: operations["PayNowController_requisition"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/parties/{partyId}/payment-methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PartyMethodsController_list"];
+        put?: never;
+        post: operations["PartyMethodsController_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/parties/{partyId}/payment-methods/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["PartyMethodsController_remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/v1/payment-methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AccountMethodsController_list"];
+        put?: never;
+        post: operations["AccountMethodsController_add"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/v1/payment-methods/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["AccountMethodsController_remove"];
         options?: never;
         head?: never;
         patch?: never;
@@ -9444,6 +9828,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/account/v1/agent/allocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OpsAccountController_allocations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/v1/agent/allocations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OpsAccountController_allocation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/v1/agent/allocations/{id}/sell": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["OpsAccountController_agentSell"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/v1/agent/sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OpsAccountController_agentSales"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/v1/agent/float": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["OpsAccountController_agentFloat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/retail/till": {
         parameters: {
             query?: never;
@@ -9806,6 +10270,54 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["RetailAccountController_act[1]"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/v1/checkout/balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AccountCheckoutController_balance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/v1/checkout/price": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AccountCheckoutController_price"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/account/v1/checkout/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AccountCheckoutController_order"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15999,6 +16511,7 @@ export interface operations {
                         breakClause?: string;
                         /** @default 30 */
                         noticeDays?: number;
+                        fxRate?: number;
                     };
                     /** Format: uuid */
                     unitId: string;
@@ -16523,11 +17036,13 @@ export interface operations {
                 cursor?: string;
                 limit?: number;
                 sort?: string;
-                status?: "open" | "assigned" | "in-progress" | "done" | "cancelled";
-                priority?: "low" | "medium" | "high" | "urgent";
+                status?: string;
+                priority?: string;
                 propertyId?: string;
+                property?: string;
                 assigneeId?: string;
-                category?: "plumbing" | "electrical" | "security" | "appliance" | "painting" | "doors" | "structural" | "cleaning" | "other";
+                category?: string;
+                resolvedSince?: string;
                 q?: string;
             };
             header?: never;
@@ -16622,6 +17137,50 @@ export interface operations {
                     description?: string;
                     /** Format: uuid */
                     assigneeId?: string | null;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MaintenanceController_photos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    MaintenanceController_addPhotos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    uploadKeys: string[];
                 };
             };
         };
@@ -16737,7 +17296,8 @@ export interface operations {
                 sort?: string;
                 stage?: "listed" | "offer" | "under-contract" | "completed" | "withdrawn";
                 ownerId?: string;
-                kind?: "plot" | "house" | "apartment" | "commercial";
+                kind?: string;
+                board?: string;
                 q?: string;
             };
             header?: never;
@@ -17058,6 +17618,26 @@ export interface operations {
             };
         };
     };
+    RentalsController_files: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     RentalsController_get: {
         parameters: {
             query?: never;
@@ -17169,6 +17749,32 @@ export interface operations {
             };
         };
     };
+    PublicRentalsController_upload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    mime: string;
+                    sizeBytes: number;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     PublicRentalsController_slots: {
         parameters: {
             query?: never;
@@ -17242,6 +17848,11 @@ export interface operations {
                     referencePhone: string;
                     documentsNote?: string;
                     consent: true | "yes";
+                    /** @default [] */
+                    documents?: {
+                        uploadKey: string;
+                        name: string;
+                    }[];
                 };
             };
         };
@@ -18560,6 +19171,26 @@ export interface operations {
             };
         };
     };
+    TaxesController_payslipPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                period: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     TaxesController_sendPayslips: {
         parameters: {
             query?: never;
@@ -18597,6 +19228,26 @@ export interface operations {
         };
     };
     TaxesController_mySlip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                period: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    TaxesController_mySlipPdf: {
         parameters: {
             query?: never;
             header?: never;
@@ -20491,6 +21142,9 @@ export interface operations {
     StockController_levels: {
         parameters: {
             query?: {
+                cursor?: string;
+                limit?: number;
+                sort?: string;
                 locationId?: string;
                 variantId?: string;
             };
@@ -20555,7 +21209,11 @@ export interface operations {
     };
     StockController_transfers: {
         parameters: {
-            query?: never;
+            query?: {
+                cursor?: string;
+                limit?: number;
+                sort?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -20672,7 +21330,11 @@ export interface operations {
     };
     StockController_counts: {
         parameters: {
-            query?: never;
+            query?: {
+                cursor?: string;
+                limit?: number;
+                sort?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -20840,6 +21502,9 @@ export interface operations {
     StockController_batches: {
         parameters: {
             query?: {
+                cursor?: string;
+                limit?: number;
+                sort?: string;
                 before?: string;
                 variantId?: string;
             };
@@ -20860,6 +21525,9 @@ export interface operations {
     StockController_serials: {
         parameters: {
             query?: {
+                cursor?: string;
+                limit?: number;
+                sort?: string;
                 variantId?: string;
                 serial?: string;
             };
@@ -21923,55 +22591,6 @@ export interface operations {
             };
         };
     };
-    EventsController_sell: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    lines: {
-                        /** Format: uuid */
-                        ticketTypeId: string;
-                        qty: number;
-                        seatIds?: string[];
-                    }[];
-                    buyerName: string;
-                    buyerPhone?: string;
-                    /** Format: email */
-                    buyerEmail?: string;
-                    /** @enum {string} */
-                    method: "momo" | "airtel" | "bank" | "card" | "cash";
-                    /**
-                     * @default box-office
-                     * @enum {string}
-                     */
-                    channel?: "box-office" | "corporate" | "momo-link";
-                    reference?: string;
-                    /** Format: uuid */
-                    accountId?: string;
-                    sms?: boolean;
-                    comp?: {
-                        reason: string;
-                    };
-                    note?: string;
-                };
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     EventsController_income: {
         parameters: {
             query?: never;
@@ -22911,6 +23530,8 @@ export interface operations {
                     phone?: string;
                     email?: string;
                     company?: string;
+                    /** @enum {string} */
+                    language?: "en" | "rw" | "fr";
                 };
             };
         };
@@ -22936,6 +23557,8 @@ export interface operations {
                     phone?: string;
                     email?: string;
                     company?: string;
+                    /** @enum {string} */
+                    language?: "en" | "rw" | "fr";
                     code?: string;
                     token?: string;
                     name?: string;
@@ -22944,6 +23567,208 @@ export interface operations {
         };
         responses: {
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountController_passwordSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    phone?: string;
+                    email?: string;
+                    company?: string;
+                    /** @enum {string} */
+                    language?: "en" | "rw" | "fr";
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountController_passkeyOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountController_passkeySignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    response: {
+                        id: string;
+                        rawId: string;
+                        /** @enum {string} */
+                        type: "public-key";
+                        response: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountController_securityOf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountController_setPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    password: string | null;
+                };
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountController_forget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountController_registrationOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountController_register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    response: {
+                        id: string;
+                        rawId: string;
+                        /** @enum {string} */
+                        type: "public-key";
+                        response: {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountController_removePasskey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -23743,6 +24568,91 @@ export interface operations {
             };
         };
     };
+    ForecastController_rentRoll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            period: string;
+                            expected: number;
+                            leases: number;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    ForecastController_breakEven: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            slug: string;
+                            name: string;
+                            startsAt: string;
+                            cost: number;
+                            revenue: number;
+                            sold: number;
+                            gap: number;
+                            ticketsNeeded: number | null;
+                            averagePrice: number;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    ForecastController_reorder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            sku: string;
+                            name: string;
+                            location: string;
+                            available: number;
+                            reorderPoint: number;
+                            soldLast30: number;
+                            reorderOn: string | null;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
     LocationsController_tree: {
         parameters: {
             query?: {
@@ -24137,6 +25047,12 @@ export interface operations {
                     /** Format: uuid */
                     partyId?: string;
                     phone?: string;
+                    redeem?: {
+                        /** @default [] */
+                        codes?: string[];
+                        /** @default 0 */
+                        points?: number;
+                    };
                 };
             };
         };
@@ -24181,6 +25097,12 @@ export interface operations {
                     /** Format: uuid */
                     partyId?: string;
                     phone?: string;
+                    redeem?: {
+                        /** @default [] */
+                        codes?: string[];
+                        /** @default 0 */
+                        points?: number;
+                    };
                     /** Format: uuid */
                     queueToken?: string;
                 };
@@ -24238,6 +25160,33 @@ export interface operations {
             };
         };
     };
+    PublicController_retry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    method: "momo" | "airtel" | "card";
+                    phone: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     PublicController_order: {
         parameters: {
             query?: never;
@@ -24270,6 +25219,12 @@ export interface operations {
                     /** Format: uuid */
                     partyId?: string;
                     phone?: string;
+                    redeem?: {
+                        /** @default [] */
+                        codes?: string[];
+                        /** @default 0 */
+                        points?: number;
+                    };
                     /** Format: uuid */
                     token: string;
                     buyer: {
@@ -24549,6 +25504,52 @@ export interface operations {
             };
         };
     };
+    SellingController_sellAtTill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    lines: {
+                        /** Format: uuid */
+                        ticketTypeId: string;
+                        qty: number;
+                        seatIds?: string[];
+                    }[];
+                    buyerName: string;
+                    buyerPhone?: string;
+                    /** Format: email */
+                    buyerEmail?: string;
+                    /** @enum {string} */
+                    method: "momo" | "airtel" | "bank" | "card" | "cash";
+                    code?: string;
+                    accessCode?: string;
+                    reference?: string;
+                    /** Format: uuid */
+                    accountId?: string;
+                    sms?: boolean;
+                    comp?: {
+                        reason: string;
+                    };
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     SellingController_price: {
         parameters: {
             query?: never;
@@ -24581,6 +25582,12 @@ export interface operations {
                     /** Format: uuid */
                     partyId?: string;
                     phone?: string;
+                    redeem?: {
+                        /** @default [] */
+                        codes?: string[];
+                        /** @default 0 */
+                        points?: number;
+                    };
                 };
             };
         };
@@ -24625,6 +25632,12 @@ export interface operations {
                     /** Format: uuid */
                     partyId?: string;
                     phone?: string;
+                    redeem?: {
+                        /** @default [] */
+                        codes?: string[];
+                        /** @default 0 */
+                        points?: number;
+                    };
                     /** Format: uuid */
                     queueToken?: string;
                 };
@@ -24671,6 +25684,12 @@ export interface operations {
                     /** Format: uuid */
                     partyId?: string;
                     phone?: string;
+                    redeem?: {
+                        /** @default [] */
+                        codes?: string[];
+                        /** @default 0 */
+                        points?: number;
+                    };
                     /** Format: uuid */
                     token: string;
                     buyer: {
@@ -24731,9 +25750,9 @@ export interface operations {
                     /** Format: uuid */
                     companyId: string;
                     /** @enum {string} */
-                    capability: "mobile-money" | "card" | "fiscal" | "tin";
+                    capability: "mobile-money" | "card" | "fiscal" | "tin" | "sms" | "email" | "whatsapp";
                     /** @enum {string} */
-                    provider: "momo" | "airtel" | "flutterwave" | "rra";
+                    provider: "momo" | "airtel" | "flutterwave" | "rra" | "africastalking" | "pindo" | "whatsapp" | "smtp" | "resend";
                     /** @enum {string} */
                     mode: "sim" | "sandbox" | "live";
                     /** @default true */
@@ -24766,9 +25785,9 @@ export interface operations {
                     /** Format: uuid */
                     companyId: string;
                     /** @enum {string} */
-                    capability: "mobile-money" | "card" | "fiscal" | "tin";
+                    capability: "mobile-money" | "card" | "fiscal" | "tin" | "sms" | "email" | "whatsapp";
                     /** @enum {string} */
-                    provider: "momo" | "airtel" | "flutterwave" | "rra";
+                    provider: "momo" | "airtel" | "flutterwave" | "rra" | "africastalking" | "pindo" | "whatsapp" | "smtp" | "resend";
                 };
             };
         };
@@ -24785,7 +25804,7 @@ export interface operations {
         parameters: {
             query: {
                 companyId: string;
-                provider?: "momo" | "airtel" | "flutterwave" | "rra";
+                provider?: "momo" | "airtel" | "flutterwave" | "rra" | "africastalking" | "pindo" | "whatsapp" | "smtp" | "resend";
                 limit?: number;
             };
             header?: never;
@@ -25025,6 +26044,76 @@ export interface operations {
             };
         };
     };
+    PayNowController_payoutMethods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            partyId: string;
+                            /** @enum {string} */
+                            kind: "momo" | "airtel" | "bank" | "card";
+                            label: string;
+                            last4: string;
+                            bank: string | null;
+                            isDefault: boolean;
+                            partyName: string;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    PayNowController_requisitionMethods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            partyId: string;
+                            /** @enum {string} */
+                            kind: "momo" | "airtel" | "bank" | "card";
+                            label: string;
+                            last4: string;
+                            bank: string | null;
+                            isDefault: boolean;
+                            partyName: string;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
     PayNowController_payout: {
         parameters: {
             query?: never;
@@ -25042,6 +26131,8 @@ export interface operations {
                     /** Format: uuid */
                     accountId?: string;
                     phone?: string;
+                    /** Format: uuid */
+                    methodId?: string;
                 };
             };
         };
@@ -25071,11 +26162,180 @@ export interface operations {
                     /** Format: uuid */
                     accountId?: string;
                     phone?: string;
+                    /** Format: uuid */
+                    methodId?: string;
                 };
             };
         };
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PartyMethodsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            partyId: string;
+                            /** @enum {string} */
+                            kind: "momo" | "airtel" | "bank" | "card";
+                            label: string;
+                            last4: string;
+                            bank: string | null;
+                            isDefault: boolean;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    PartyMethodsController_add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "momo" | "airtel" | "bank";
+                    number: string;
+                    /** @default  */
+                    label?: string;
+                    bank?: string;
+                    /** @default false */
+                    isDefault?: boolean;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PartyMethodsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                partyId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountMethodsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            partyId: string;
+                            /** @enum {string} */
+                            kind: "momo" | "airtel" | "bank" | "card";
+                            label: string;
+                            last4: string;
+                            bank: string | null;
+                            isDefault: boolean;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    AccountMethodsController_add: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "momo" | "airtel" | "bank";
+                    number: string;
+                    /** @default  */
+                    label?: string;
+                    bank?: string;
+                    /** @default false */
+                    isDefault?: boolean;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountMethodsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -25189,6 +26449,9 @@ export interface operations {
                     /** @enum {string} */
                     method: "momo" | "airtel" | "card";
                     phone?: string;
+                    /** Format: uuid */
+                    methodId?: string;
+                    saveCard?: boolean;
                 };
             };
         };
@@ -25876,7 +27139,7 @@ export interface operations {
     OpsController_list: {
         parameters: {
             query: {
-                kind: "policy" | "tier" | "type-meta" | "access-code" | "zone" | "allowance" | "guest" | "pass" | "artist" | "partner" | "settlement" | "sponsor" | "vendor" | "booth" | "deliverable" | "shift" | "cue" | "equipment" | "permit" | "incident" | "series" | "agent" | "allocation" | "cashup" | "notify" | "choice" | "survey" | "request";
+                kind: "policy" | "tier" | "type-meta" | "access-code" | "zone" | "allowance" | "guest" | "pass" | "artist" | "partner" | "settlement" | "sponsor" | "vendor" | "booth" | "deliverable" | "shift" | "cue" | "equipment" | "permit" | "incident" | "series" | "agent" | "allocation" | "cashup" | "notify" | "choice" | "survey" | "booking" | "request";
                 event?: string;
             };
             header?: never;
@@ -25904,7 +27167,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    kind: "policy" | "tier" | "type-meta" | "access-code" | "zone" | "allowance" | "guest" | "pass" | "artist" | "partner" | "settlement" | "sponsor" | "vendor" | "booth" | "deliverable" | "shift" | "cue" | "equipment" | "permit" | "incident" | "series" | "agent" | "allocation" | "cashup" | "notify" | "choice" | "survey" | "request";
+                    kind: "policy" | "tier" | "type-meta" | "access-code" | "zone" | "allowance" | "guest" | "pass" | "artist" | "partner" | "settlement" | "sponsor" | "vendor" | "booth" | "deliverable" | "shift" | "cue" | "equipment" | "permit" | "incident" | "series" | "agent" | "allocation" | "cashup" | "notify" | "choice" | "survey" | "booking" | "request";
                     event?: string;
                     title: string;
                     amount?: string;
@@ -25989,6 +27252,7 @@ export interface operations {
                     buyerName?: string;
                     reason?: string;
                     name?: string;
+                    csv?: string;
                 };
             };
         };
@@ -26160,7 +27424,7 @@ export interface operations {
             header?: never;
             path: {
                 code: string;
-                action: "transfer" | "name-change" | "upgrade" | "refund";
+                action: "transfer" | "name-change" | "upgrade" | "exchange" | "refund";
             };
             cookie?: never;
         };
@@ -26171,6 +27435,8 @@ export interface operations {
                     phone?: string;
                     /** Format: uuid */
                     ticketTypeId?: string;
+                    /** Format: uuid */
+                    exchangeTo?: string;
                     reason?: string;
                 };
             };
@@ -26420,7 +27686,7 @@ export interface operations {
             header?: never;
             path: {
                 id: string;
-                action: "transfer" | "name-change" | "upgrade" | "refund";
+                action: "transfer" | "name-change" | "upgrade" | "exchange" | "refund";
             };
             cookie?: never;
         };
@@ -26431,6 +27697,8 @@ export interface operations {
                     phone?: string;
                     /** Format: uuid */
                     ticketTypeId?: string;
+                    /** Format: uuid */
+                    exchangeTo?: string;
                     reason?: string;
                 };
             };
@@ -26554,13 +27822,14 @@ export interface operations {
             header?: never;
             path: {
                 id: string;
-                verb: "sign" | "decline";
+                verb: "sign" | "decline" | "send-code";
             };
             cookie?: never;
         };
         requestBody: {
             content: {
                 "application/json": {
+                    code?: string | "";
                     name?: string;
                     reason?: string;
                     note?: string;
@@ -26589,6 +27858,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    code?: string | "";
                     name?: string;
                     reason?: string;
                     note?: string;
@@ -26616,6 +27886,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    code?: string | "";
                     name?: string;
                     reason?: string;
                     note?: string;
@@ -26624,6 +27895,104 @@ export interface operations {
         };
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OpsAccountController_allocations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OpsAccountController_allocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OpsAccountController_agentSell: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    buyerName: string;
+                    phone: string;
+                    /** @default 1 */
+                    qty?: number;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OpsAccountController_agentSales: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OpsAccountController_agentFloat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -26885,7 +28254,13 @@ export interface operations {
     };
     RetailController_list: {
         parameters: {
-            query?: never;
+            query?: {
+                cursor?: string;
+                limit?: number;
+                sort?: string;
+                q?: string;
+                status?: string;
+            };
             header?: never;
             path: {
                 section: string;
@@ -27196,6 +28571,139 @@ export interface operations {
             content: {
                 "application/json": {
                     [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountCheckoutController_balance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountCheckoutController_price: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    lines: {
+                        /** @enum {string} */
+                        type: "variant" | "ticket-type";
+                        /** Format: uuid */
+                        id: string;
+                        qty: number;
+                        seatIds?: string[];
+                    }[];
+                    code?: string;
+                    accessCode?: string;
+                    /** @default false */
+                    pickup?: boolean;
+                    /** Format: uuid */
+                    zoneId?: string;
+                    /**
+                     * @default web
+                     * @enum {string}
+                     */
+                    channel?: "web" | "pos" | "box-office" | "whatsapp" | "agent";
+                    /** Format: uuid */
+                    partyId?: string;
+                    phone?: string;
+                    redeem?: {
+                        /** @default [] */
+                        codes?: string[];
+                        /** @default 0 */
+                        points?: number;
+                    };
+                };
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AccountCheckoutController_order: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    lines: {
+                        /** @enum {string} */
+                        type: "variant" | "ticket-type";
+                        /** Format: uuid */
+                        id: string;
+                        qty: number;
+                        seatIds?: string[];
+                    }[];
+                    code?: string;
+                    accessCode?: string;
+                    /** @default false */
+                    pickup?: boolean;
+                    /** Format: uuid */
+                    zoneId?: string;
+                    /**
+                     * @default web
+                     * @enum {string}
+                     */
+                    channel?: "web" | "pos" | "box-office" | "whatsapp" | "agent";
+                    /** Format: uuid */
+                    partyId?: string;
+                    phone?: string;
+                    redeem?: {
+                        /** @default [] */
+                        codes?: string[];
+                        /** @default 0 */
+                        points?: number;
+                    };
+                    /** Format: uuid */
+                    token: string;
+                    buyer: {
+                        name: string;
+                        phone: string;
+                        /** Format: email */
+                        email?: string;
+                    };
+                    /**
+                     * @default momo
+                     * @enum {string}
+                     */
+                    method?: "momo" | "airtel" | "card" | "cash" | "bank";
+                    area?: string;
+                    slot?: string;
+                    address?: string;
                 };
             };
         };

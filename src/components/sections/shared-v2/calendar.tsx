@@ -6,10 +6,10 @@ import { PageHeader } from "@/components/blocks/entity-header";
 import { Button } from "@/components/ui/button";
 import { Panel, Run, Show, post } from "./kit";
 
-type Item = { id: string; type: "event" | "work" | "shift" | "leave" | "viewing"; title: string; start: string; end?: string; allDay?: boolean; href: string };
+type Item = { id: string; type: "event" | "work" | "shift" | "leave" | "viewing" | "move-in" | "move-out" | "delivery"; title: string; start: string; end?: string; allDay?: boolean; href: string };
 const VIEWS = ["month", "week", "agenda"] as const;
 const DAY = 86_400_000;
-const TONE: Record<Item["type"], string> = { event: "bg-tickets-tint", work: "bg-brand-tint", shift: "bg-shop-tint", leave: "bg-sunken", viewing: "bg-brand-tint" };
+const TONE: Record<Item["type"], string> = { event: "bg-tickets-tint", work: "bg-brand-tint", shift: "bg-shop-tint", leave: "bg-sunken", viewing: "bg-brand-tint", "move-in": "bg-brand-tint", "move-out": "bg-sunken", delivery: "bg-shop-tint" };
 /** Calendar days are Kigali days, whatever the device thinks. */
 const kigali = (d: string | Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Kigali" }).format(new Date(d));
 const iso = (t: number) => new Date(t).toISOString().slice(0, 10);

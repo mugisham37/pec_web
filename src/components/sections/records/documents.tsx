@@ -576,6 +576,7 @@ export function DocumentsPage() {
       )
     ) : (
       <DataTable
+        views="documents"
         {...paged.table}
         columns={columns}
         getRowId={(d) => d.id}

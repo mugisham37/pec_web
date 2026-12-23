@@ -17,6 +17,8 @@ import { Chip } from "@/components/ui/chip";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { http, newKey } from "@/data/http/client";
+import type { Response } from "@/data/http/api-types";
+import { useQuery } from "@tanstack/react-query";
 import { PersonAvatar } from "@/components/ui/identity";
 import { Money, MonoRef } from "@/components/ui/money";
 import { ProgressBar } from "@/components/ui/progress-bar";
@@ -575,26 +577,26 @@ export function payNowOption(
   db: DB,
   user: User | null,
   a: Approval,
-): { label: string; method: string; needsPhone: boolean; run: (phone?: string) => Promise<unknown> } | undefined {
+): { label: string; method: string; needsPhone: boolean; path: string; run: (phone?: string, methodId?: string) => Promise<unknown> } | undefined {
   if (!user || nextStep(db, a)) return undefined;
   const pick = (kind: "bank" | "momo" | "cash" | undefined, amount: number) => {
     const ok = db.accounts.filter((x) => accountBalance(db, x.id) >= amount);
     return ok.find((x) => x.kind === (kind ?? "bank")) ?? ok.find((x) => x.kind === "bank");
   };
-  const run = (path: string, ref: string, method: string, accountId: string) => (phone?: string) =>
-    http.post(`/${path}/${encodeURIComponent(ref)}/pay-now`, { method, accountId, phone }, { idempotencyKey: newKey() });
+  const run = (path: string, ref: string, method: string, accountId: string) => (phone?: string, methodId?: string) =>
+    http.post(`/${path}/${encodeURIComponent(ref)}/pay-now`, { method, accountId, phone, methodId }, { idempotencyKey: newKey() });
   if (a.subject.type === "requisition" && can(user, "transactions", "edit")) {
     const r = db.requisitions.find((x) => x.id === a.subject.id);
     const acc = r && pick(r.payMethod, a.amount);
     if (!r || !acc) return undefined;
-    return { label: `${acc.institution} – ${acc.name}`, method: acc.kind, needsPhone: acc.kind === "momo", run: run("requisitions", r.ref, acc.kind, acc.id) };
+    return { label: `${acc.institution} – ${acc.name}`, method: acc.kind, needsPhone: acc.kind === "momo", path: `/requisitions/${encodeURIComponent(r.ref)}`, run: run("requisitions", r.ref, acc.kind, acc.id) };
   }
   if (a.subject.type === "payout" && can(user, "transactions", "create")) {
     const p = db.payouts.find((x) => x.id === a.subject.id);
     const acc = p && pick(p.method === "momo" ? "momo" : "bank", 0);
     if (!p || !acc) return undefined;
     const method = p.method === "momo" ? "momo" : "bank";
-    return { label: `${acc.institution} – ${acc.name}`, method, needsPhone: false, run: run("payouts", p.ref, method, acc.id) };
+    return { label: `${acc.institution} – ${acc.name}`, method, needsPhone: false, path: `/payouts/${encodeURIComponent(p.ref)}`, run: run("payouts", p.ref, method, acc.id) };
   }
   return undefined;
 }
@@ -631,6 +633,15 @@ export function ApprovalDecisionSheet({
     mode === "approve" && !rights.forward ? payNowOption(db, user, a) : undefined;
   const [payNow, setPayNow] = useState(false);
   const [phone, setPhone] = useState("");
+  // The payee's saved numbers and accounts, so nothing has to be typed.
+  const saved = useQuery({
+    queryKey: ["server", "pay-methods", payOption?.path],
+    queryFn: async () => (await http.get<Response<"/api/v1/requisitions/{ref}/pay-methods", "get">>(`${payOption!.path}/pay-methods`)).data.items,
+    enabled: payNow && !!payOption && payOption.method !== "cash",
+  });
+  const methods = (saved.data ?? []).filter((m) => (payOption?.method === "bank") === (m.kind === "bank"));
+  const [picked, setPicked] = useState<string>();
+  const methodId = picked ?? methods[0]?.id ?? "";
   const requester = db.users.find((u) => u.id === a.requesterId)?.name;
   const payee =
     a.subject.type === "requisition"
@@ -649,7 +660,7 @@ export function ApprovalDecisionSheet({
     if (!mode) return;
     setTried(true);
     if (error) return;
-    if (payNow && payOption?.needsPhone && !phone.trim()) return;
+    if (payNow && payOption?.needsPhone && !methodId && !phone.trim()) return;
     const decision =
       mode === "approve" ? "approved" : mode === "reject" ? "rejected" : "changes-requested";
     const comment =
@@ -663,7 +674,7 @@ export function ApprovalDecisionSheet({
       let paid = false;
       if (decision === "approved" && payNow && payOption && !res.next) {
         try {
-          await payOption.run(phone.trim() || undefined);
+          await payOption.run(methodId ? undefined : phone.trim() || undefined, methodId || undefined);
           paid = true;
         } catch (e) {
           notify.error("Approved, but the payment didn't go through. Pay it from the payment step.", {
@@ -700,6 +711,7 @@ export function ApprovalDecisionSheet({
       setTried(false);
       setPayNow(false);
       setPhone("");
+      setPicked(undefined);
     } catch (e) {
       notify.error(
         decision === "approved" ? "Couldn't approve. Nothing changed — try again." : "Couldn't save your decision. Try again.",
@@ -831,7 +843,19 @@ export function ApprovalDecisionSheet({
             <span>Pay now from {payOption.label}</span>
           </label>
         ) : null}
-        {payNow && payOption?.needsPhone ? (
+        {payNow && methods.length ? (
+          <FormField label="Pay to" htmlFor={`dec-method-${a.id}`}>
+            <select id={`dec-method-${a.id}`} className="h-11 rounded-control border border-input bg-surface px-3 text-sm" value={methodId} onChange={(e) => setPicked(e.target.value)}>
+              {methods.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {`${m.partyName}: ${m.bank ?? (m.kind === "airtel" ? "Airtel Money" : "MoMo")} ··${m.last4}`}
+                </option>
+              ))}
+              <option value="">Another number</option>
+            </select>
+          </FormField>
+        ) : null}
+        {payNow && payOption?.needsPhone && !methodId ? (
           <FormField label="Payee MoMo number" htmlFor={`dec-phone-${a.id}`} required error={tried && !phone.trim() ? "Enter the number to pay." : undefined}>
             <Input id={`dec-phone-${a.id}`} inputMode="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} />
           </FormField>

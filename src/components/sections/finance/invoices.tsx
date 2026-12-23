@@ -265,6 +265,8 @@ export function InvoicesList() {
       }
     >
       <DataTable
+        views="invoices"
+        exportName="Invoices"
         {...data.table}
         columns={columns}
         getRowId={(r) => r.invoice.id}

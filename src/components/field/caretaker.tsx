@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { http, newKey, type Page } from "@/data/http/client";
 import { formatDate } from "@/lib/format";
+import { sendQueued } from "@/data/remote/upload";
 import { flush, outbox } from "@/lib/outbox";
 
 type Job = { id: string; title: string; status: string; type: string; dueAt?: string; entityType?: string; entityId?: string; description?: string };
@@ -19,16 +20,31 @@ type Meter = { id: string; number: string; type: string; unitId: string };
 /** Queue first, then try to send: nothing typed on site is lost. */
 async function queue(url: string, body: unknown) {
   await outbox.put({ id: newKey(), url, body });
-  if (navigator.onLine) await flush(outbox, (i) => http.post(i.url, i.body, { idempotencyKey: i.id }));
+  if (navigator.onLine) await flush(outbox, sendQueued);
   const failed = (await outbox.all()).find((i) => i.url === url && i.error);
   if (failed) throw new Error(failed.error);
   toast.success(navigator.onLine ? "Saved" : "Saved on this phone. It will be sent when you are online.");
+}
+
+const PHOTOS: FieldSpec[] = [1, 2, 3].map((n) => ({ name: `photo${n}`, label: `Photo ${n}`, type: "file" }));
+
+/** The chosen photos travel with the write as `files`; empty inputs are dropped. */
+function withFiles(values: Record<string, string>) {
+  const body: Record<string, unknown> = {};
+  const files: File[] = [];
+  for (const [name, value] of Object.entries(values)) {
+    const v = value as unknown;
+    if (!(v instanceof File)) body[name] = v;
+    else if (v.size) files.push(v);
+  }
+  return files.length ? { ...body, files } : body;
 }
 
 const INSPECT: FieldSpec[] = [
   { name: "score", label: "Score (1 poor, 5 excellent)", type: "number", required: true },
   { name: "notes", label: "Notes", type: "textarea" },
   { name: "findings", label: "Things to fix, one per line", type: "textarea" },
+  ...PHOTOS,
 ];
 
 function JobCard({ job }: { job: Job }) {
@@ -51,7 +67,7 @@ function JobCard({ job }: { job: Job }) {
         <div className="space-y-3">
           {job.description ? <p className="text-sm text-ink-3">{job.description}</p> : null}
           {job.entityType === "inspection" ? (
-            <AutoForm fields={INSPECT} submit="Finish inspection" onSubmit={async (v) => (await queue(`/rentals/inspections/${job.entityId}/complete`, v), after())} />
+            <AutoForm fields={INSPECT} submit="Finish inspection" onSubmit={async (v) => (await queue(`/rentals/inspections/${job.entityId}/complete`, withFiles(v)), after())} />
           ) : (
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={async () => (await queue(`/work-items/${job.id}/comments`, { text: "On site" }), after())}>
@@ -63,6 +79,9 @@ function JobCard({ job }: { job: Job }) {
                 submit="Report"
                 onSubmit={async (v) => (await queue(`/work-items/${job.id}/comments`, { text: v.signedBy ? `${v.text}\nSigned off by ${v.signedBy}` : v.text }), after())}
               />
+              {job.entityType === "maintenance" ? (
+                <AutoForm className="w-full" fields={PHOTOS} submit="Add photos" onSubmit={async (v) => (await queue(`/maintenance/${job.entityId}/photos`, withFiles(v)), after())} />
+              ) : null}
             </div>
           )}
         </div>
@@ -93,7 +112,7 @@ export function Caretaker() {
               <ul className="space-y-3">
                 {d.items.map((m) => (
                   <li key={m.id} className="rounded-card border border-line bg-surface p-4">
-                    <AutoForm fields={[{ name: "value", label: `${m.type} meter ${m.number}`, type: "number", required: true }]} submit="Save reading" onSubmit={(v) => queue("/rentals/readings", { meterId: m.id, value: v.value })} />
+                    <AutoForm fields={[{ name: "value", label: `${m.type} meter ${m.number}`, type: "number", required: true }, { name: "photo", label: "Photo of the meter", type: "file" }]} submit="Save reading" onSubmit={(v) => queue("/rentals/readings", { meterId: m.id, ...withFiles(v) })} />
                   </li>
                 ))}
               </ul>

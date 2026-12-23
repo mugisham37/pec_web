@@ -713,7 +713,7 @@ export function StockAdjustDialog({
               {/* eslint-disable-next-line @next/next/no-img-element -- local blob preview */}
               <img
                 src={photo}
-                alt="Adjustment photo"
+                alt="Attached to this adjustment"
                 className="size-14 rounded-[10px] object-cover ring-1 ring-line"
               />
               <button

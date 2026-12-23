@@ -1,7 +1,8 @@
 /** Sidebar per workspace + shared groups, filtered by permissions. Icons are components: compute client-side. */
 import type { LucideIcon } from "lucide-react";
 import {
-  ArrowLeftRightIcon, CalendarIcon, LifeBuoyIcon, UserCogIcon, BarChart3Icon, BellIcon, BoxesIcon, Building2Icon, CalendarDaysIcon, CheckCheckIcon, ClipboardListIcon,
+  ArrowLeftRightIcon, CalendarIcon, LifeBuoyIcon, UserCogIcon, BarChart3Icon, BellIcon, BoxesIcon, Building2Icon,
+  ClockIcon, CalendarDaysIcon, CheckCheckIcon, ClipboardListIcon,
   CoinsIcon, FileSignatureIcon, FileTextIcon, FolderIcon, GaugeIcon, HandCoinsIcon, HistoryIcon, HomeIcon, KeyRoundIcon,
   LandmarkIcon, LayoutGridIcon, LockIcon, PackageIcon, SettingsIcon, PiggyBankIcon, ReceiptIcon, ScaleIcon, ShieldCheckIcon, ShoppingCartIcon,
   TicketIcon,
@@ -41,7 +42,7 @@ const WORKSPACE_NAV: Record<Workspace, Group | Group[]> = {
   "real-estate": (
     [
       ["Real estate", [["Overview", "", LayoutGridIcon]]],
-      ["Market", [["Listings", "listings", Building2Icon], ["Leads", "leads", UsersIcon], ["Viewings", "viewings", CalendarDaysIcon], ["Applications", "applications", ClipboardListIcon]]],
+      ["Market", [["Listings", "listings", Building2Icon], ["Leads", "leads", UsersIcon], ["Viewings", "viewings", CalendarDaysIcon], ["Viewing hours", "availability", ClockIcon], ["Applications", "applications", ClipboardListIcon]]],
       ["Lease", [["Tenants and leases", "tenants", UsersIcon], ["Condition reports", "condition-reports", FileTextIcon], ["Move-outs", "move-outs", Undo2Icon], ["Deposit settlements", "settlements", HandCoinsIcon], ["Notices", "notices", BellIcon], ["Sub-lets", "sublets", UserRoundIcon]]],
       ["Bill", [["Payments", "rent", CoinsIcon], ["Service charges", "charge-pools", ReceiptIcon], ["Meters", "meters", GaugeIcon], ["Readings", "readings", ScanLineIcon], ["Prepaid tokens", "tokens", KeyRoundIcon], ["USD rates", "fx-rates", ArrowLeftRightIcon], ["Payment plans", "payment-plans", PiggyBankIcon], ["Collections", "collections", ScaleIcon]]],
       ["Maintain", [["Work orders", "maintenance", WrenchIcon], ["Quotes", "quotes", FileSignatureIcon], ["Contractor jobs", "work-orders", CheckCheckIcon], ["Inspections", "inspections", ShieldCheckIcon], ["Preventive", "preventive", HistoryIcon], ["Contractors", "contractors", UsersIcon], ["Assets", "assets", BoxesIcon]]],
@@ -67,7 +68,7 @@ const WORKSPACE_NAV: Record<Workspace, Group | Group[]> = {
       ["Sell", [["Orders", "/ecommerce/orders", ShoppingCartIcon], ["Till", "/field/till", ScanLineIcon], ["Till sales", "/ecommerce/m/till-sales", ReceiptIcon], ["Shifts", "/ecommerce/m/till-shifts", LockIcon], ["Till discounts", "/ecommerce/m/till-discounts", CheckCheckIcon], ["Customers", "/ecommerce/customers", UsersIcon], ["Business customers", "/ecommerce/m/business-accounts", Building2Icon], ["Sales quotes", "/ecommerce/m/quotes", FileSignatureIcon], ["Gift cards", "/ecommerce/m/gift-cards", HandCoinsIcon]]],
       ["Fulfil", [["Pick and ship", "/ecommerce/m/fulfilment", TruckIcon], ["Delivery zones", "/ecommerce/m/zones", TruckIcon], ["Rider cash", "/ecommerce/m/cod-cash", HandCoinsIcon], ["Returns", "/ecommerce/returns", Undo2Icon], ["Claims", "/ecommerce/m/claims", WrenchIcon]]],
       ["Stock", [["Inventory", "/ecommerce/inventory", BoxesIcon], ["Transfers", "/ecommerce/m/transfers", ArrowLeftRightIcon], ["Stock counts", "/ecommerce/m/counts", ClipboardListIcon], ["Batches", "/ecommerce/m/batches", BoxesIcon], ["Serial numbers", "/ecommerce/m/serials", ScanLineIcon], ["Reorder", "/ecommerce/m/reorder", BellIcon], ["Ageing", "/ecommerce/m/ageing", HistoryIcon]]],
-      ["Buy", [["Purchases", "/ecommerce/purchases", TruckIcon], ["Quote requests", "/ecommerce/m/rfqs", FileTextIcon], ["Three-way match", "/ecommerce/m/supplier-invoices", ScaleIcon], ["Landed cost", "/ecommerce/m/landed-costs", CoinsIcon], ["Supplier returns", "/ecommerce/m/supplier-returns", Undo2Icon], ["Suppliers", "/ecommerce/suppliers", Building2Icon], ["Supplier performance", "/ecommerce/m/supplier-performance", BarChart3Icon]]],
+      ["Buy", [["Purchases", "/ecommerce/purchases", TruckIcon], ["Quote requests", "/ecommerce/m/rfqs", FileTextIcon], ["Three-way match", "/ecommerce/m/supplier-invoices", ScaleIcon], ["Landed cost", "/ecommerce/m/landed-costs", CoinsIcon], ["Supplier returns", "/ecommerce/m/supplier-returns", Undo2Icon], ["Suppliers", "/ecommerce/suppliers", Building2Icon], ["Supplier performance", "/ecommerce/m/supplier-performance", BarChart3Icon], ["Shop settings", "/ecommerce/m/settings", WrenchIcon]]],
     ] as [string, [string, string, LucideIcon][]][]
   ).map(([title, items]) => ({ title, items: items.map(([label, href, icon]) => ({ label, href, icon, guard: view("ecommerce") })) })),
   finance: {

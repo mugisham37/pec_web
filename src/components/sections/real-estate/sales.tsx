@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useCan, useSession } from "@/components/auth/session";
 import {
   DetailGrid,
@@ -80,6 +80,7 @@ import {
   useQuery,
   type ApiError,
 } from "@/data/api";
+import { everyPage, useCursorList } from "@/hooks/use-cursor-list";
 import type { DealView } from "@/data/api/real-estate-ops";
 import { addDays, daysBetween, today } from "@/data/clock";
 import { imageFor } from "@/data/media";
@@ -257,34 +258,25 @@ export function SalesPipeline() {
   const router = useRouter();
   const { user } = useSession();
   const [q, setQ] = useQueryStates(SPEC);
-  const data = useQuery(() => realEstateApi.listSales(), []);
   const canEdit = useCan("real-estate", "edit", { department: "real-estate" });
   const canCreate = useCan("real-estate", "create", {
     department: "real-estate",
   });
-  const all = useMemo(() => data.data?.deals ?? [], [data.data]);
+  const filters = {
+    q: q.q.trim() || undefined,
+    kind: q.kind.join(",") || undefined,
+    ownerId: q.mine ? user?.id : undefined,
+  };
   const year = today().slice(0, 4);
-  const rows = all.filter(
-    (v) =>
-      (!q.kind.length || q.kind.includes(v.deal.kind)) &&
-      (!q.mine || v.deal.ownerId === user?.id) &&
-      (!q.q ||
-        `${v.deal.title} ${v.deal.location} ${v.deal.buyer ?? ""} ${v.deal.seller} ${v.deal.ref}`
-          .toLowerCase()
-          .includes(q.q.toLowerCase())),
-  );
+  // shortcut: the board shows 100 deals (column totals cover all); the list pages through every one.
+  const data = useQuery(() => realEstateApi.pageSales({ ...filters, board: "true", limit: 100 }), [JSON.stringify(filters)]);
+  const list = useCursorList(realEstateApi.pageSales, filters, 25);
+  const board = data.data?.items ?? [];
   const k = data.data?.kpis;
-  const board = rows.filter(
-    (v) =>
-      v.deal.stage !== "withdrawn" &&
-      (v.deal.stage !== "completed" || v.deal.closedAt?.startsWith(year)),
-  );
-  const pipeline = board
-    .filter((v) => v.deal.stage !== "completed")
-    .reduce((s, v) => s + dealValue(v.deal), 0);
+  const stage = (s: string) => data.data?.stages?.find((x) => x.stage === s);
+  const pipeline = DEAL_FLOW.filter((s) => s !== "completed").reduce((n, s) => n + (stage(s)?.value ?? 0), 0);
   const columns: BoardColumn[] = DEAL_FLOW.map((s) => {
-    const list = board.filter((v) => v.deal.stage === s);
-    const value = list.reduce((n, v) => n + dealValue(v.deal), 0);
+    const value = stage(s)?.value ?? 0;
     return {
       id: s,
       name: s === "completed" ? `Completed ${year}` : STAGE_NAME[s],
@@ -310,9 +302,9 @@ export function SalesPipeline() {
       ),
     };
   });
-  const moving = q.move ? all.find((v) => v.deal.ref === q.move) : undefined;
+  const moving = q.move ? board.find((v) => v.deal.ref === q.move) : undefined;
   const onMove = (id: string, column: string) => {
-    const v = all.find((x) => x.deal.id === id);
+    const v = board.find((x) => x.deal.id === id);
     if (!v || v.deal.stage === column) return;
     if (!canEdit) return notify.error("You can only view deals.");
     setQ({ move: v.deal.ref, to: column });
@@ -346,6 +338,7 @@ export function SalesPipeline() {
     col.accessor((v) => DEAL_FLOW.indexOf(v.deal.stage), {
       id: "stage",
       header: "Stage",
+      enableSorting: false,
       cell: (c) => (
         <Chip
           tone={
@@ -361,7 +354,7 @@ export function SalesPipeline() {
       ),
     }),
     col.accessor((v) => v.deal.price, {
-      id: "asking",
+      id: "price",
       header: "Asking",
       cell: (c) => (
         <span className="tabular-nums">{formatRWF(c.getValue())}</span>
@@ -371,6 +364,7 @@ export function SalesPipeline() {
     col.accessor((v) => v.deal.buyer ?? "", {
       id: "buyer",
       header: "Buyer",
+      enableSorting: false,
       cell: (c) =>
         c.getValue() || <span className="text-ink-4">No buyer yet</span>,
       meta: { hideBelow: "md" },
@@ -378,6 +372,7 @@ export function SalesPipeline() {
     col.accessor((v) => dealCommission(v.deal), {
       id: "comm",
       header: "Commission",
+      enableSorting: false,
       cell: (c) => (
         <span className="tabular-nums">{formatRWF(c.getValue())}</span>
       ),
@@ -401,7 +396,8 @@ export function SalesPipeline() {
               title="Property sales"
               module="real-estate"
               noun="sales"
-              rows={rows}
+              rows={() => everyPage(realEstateApi.pageSales, filters)}
+              count={list.total}
               columns={[
                 { header: "Ref", value: (v) => v.deal.ref },
                 { header: "Property", value: (v) => v.deal.title },
@@ -502,7 +498,7 @@ export function SalesPipeline() {
                 My deals
               </label>
             }
-            resultCount={data.data ? rows.length : undefined}
+            resultCount={data.data ? (q.view === "pipeline" ? data.data.total : list.total) : undefined}
             noun="deals"
           />
         }
@@ -545,10 +541,9 @@ export function SalesPipeline() {
           />
         ) : (
           <DataTable
-            data={rows}
+            {...list.table}
             columns={listCols}
             getRowId={(v) => v.deal.id}
-            loading={data.loading && !data.data}
             onRowClick={(v) => router.push(`/real-estate/sales/${v.deal.ref}`)}
             caption="Property sales"
             empty={

@@ -17,7 +17,7 @@ export type CompanyDetail = Company & {
 };
 export type Admin = { id: string; name: string; email: string; role: string; status: string; mfa: boolean };
 export type PlatformUser = { id: string; name: string; email: string; role: string; status: string; lastLoginAt?: string | null };
-export type Capability = "mobile-money" | "card" | "fiscal" | "tin";
+export type Capability = "mobile-money" | "card" | "fiscal" | "tin" | "sms" | "email" | "whatsapp";
 export type ProviderId = { companyId: string; capability: Capability; provider: string };
 export type Provider = ProviderId & { id: string; mode: "sim" | "sandbox" | "live"; enabled: boolean; credentialKeys: string[] };
 export type ProviderCall = { id: string; provider: string; createdAt?: string; operation?: string; status?: string | number };
