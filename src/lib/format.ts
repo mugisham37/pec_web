@@ -3,6 +3,8 @@ const intFmt = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 
 /** 1850000 → "1,850,000". Money is whole RWF everywhere in PEC. */
 export function formatRWF(amount: number, withUnit = false): string {
+  // The server leaves cost figures out for roles that may not see them.
+  if (!Number.isFinite(amount)) return "–";
   const s = intFmt.format(Math.round(amount));
   return withUnit ? `${s} RWF` : s;
 }
@@ -15,6 +17,7 @@ export function formatSignedRWF(amount: number): string {
 
 /** Compact for chart axes and bars: 38.6M, 6.24M, 850K. */
 export function formatCompactRWF(amount: number): string {
+  if (!Number.isFinite(amount)) return "–";
   const abs = Math.abs(amount);
   const sign = amount < 0 ? "−" : "";
   if (abs >= 1_000_000) return `${sign}${trim(abs / 1_000_000)}M`;

@@ -1,4 +1,5 @@
 /** Requisitions (S33–S35), approval inbox items (S36) and rule previews (S34, S37). Pure: (db, …) → view. */
+import { IS_API } from "../api/source.ts";
 import type {
   Approval,
   ApprovalSubject,
@@ -712,6 +713,12 @@ export function inboxItem(db: DB, a: Approval): InboxItem {
         r.status !== "draft",
     );
 
+  // api mode has no copy of other modules' records here: the server sends a summary, never "withdrawn".
+  if (IS_API && a.subject.type !== "requisition") {
+    const detail = (db as DB & { details?: ReadonlyMap<string, { counterparty?: string; lines: InboxLine[] }> }).details?.get(a.subject.id);
+    return detail ? { ...base, meta: detail.counterparty ? [detail.counterparty] : [], lines: detail.lines } : base;
+  }
+
   switch (a.subject.type) {
     case "requisition": {
       const r = db.requisitions.find((x) => x.id === a.subject.id);
@@ -779,12 +786,12 @@ export function inboxItem(db: DB, a: Approval): InboxItem {
           sub: `of ${fmt(budget.budget)}`,
           pct,
         });
-      if (r.link?.type === "event") {
+      if (!IS_API && r.link?.type === "event") {
         const sold = db.ticketSales
           .filter((s) => s.eventId === r.link!.id && s.status === "paid")
           .reduce((s, x) => s + x.total, 0);
         metrics.push({ label: "Event ticket sales so far", value: fmt(sold) });
-      } else if (r.link?.type === "property") {
+      } else if (!IS_API && r.link?.type === "property") {
         const units = db.units.filter((u) => u.propertyId === r.link!.id);
         const occupied = units.filter((u) =>
           db.leases.some((l) => l.unitId === u.id && l.status === "active"),

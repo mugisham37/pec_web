@@ -1,4 +1,5 @@
 import type { User } from "../domain/index.ts";
+import { IS_API } from "./api/source.ts";
 
 /**
  * Simulated sign-in rules (demo). Pure parts are unit-tested; the storage helpers keep
@@ -66,12 +67,14 @@ export function maskEmail(email: string): string {
   return `${name.slice(0, 2)}***@${domain}`;
 }
 
+/** pec_server asks for 12 (see its password schema). */
+const MIN_PASSWORD = IS_API ? 12 : 10;
 export type PasswordRule = { id: string; label: string; ok: boolean };
-/** S04 live rules: 10+ characters, upper and lower case, a number, not your email. */
+/** S04 live rules: minimum length, upper and lower case, a number, not your email. */
 export function passwordChecks(pw: string, email = ""): PasswordRule[] {
   const local = email.split("@")[0]?.toLowerCase() ?? "";
   return [
-    { id: "length", label: "At least 10 characters", ok: pw.length >= 10 },
+    { id: "length", label: `At least ${MIN_PASSWORD} characters`, ok: pw.length >= MIN_PASSWORD },
     {
       id: "case",
       label: "Upper and lower case letters",

@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore, type DependencyList } from "react";
+import { keepPreviousData, useMutation as useTanstackMutation, useQuery as useTanstackQuery } from "@tanstack/react-query";
+import { useCallback, useId, useState, useSyncExternalStore, type DependencyList } from "react";
 import { getDb, getServerDb, subscribe, type DB } from "../db.ts";
 
 export type QueryState<T> = { data: T | undefined; error: Error | undefined; loading: boolean; retry: () => void };
@@ -10,49 +11,38 @@ export function useDb(): DB {
   return useSyncExternalStore(subscribe, getDb, getServerDb);
 }
 
+let version = 0;
+const nextVersion = () => ++version;
+
 /**
- * Runs an async api call and re-runs it when deps change or the store changes.
- * Keeps the last data while refetching so panels don't flash back to skeletons.
+ * Runs an async api call and re-runs it when deps change or the store changes (server writes
+ * invalidate through the query client). Keeps the last data while refetching.
  */
 export function useQuery<T>(fn: () => Promise<T>, deps: DependencyList): QueryState<T> {
   const db = useDb();
-  const [nonce, setNonce] = useState(0);
-  const [state, setState] = useState<Omit<QueryState<T>, "retry">>({ data: undefined, error: undefined, loading: true });
-  useEffect(() => {
-    let live = true;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- loading flag must flip when inputs change
-    setState((s) => ({ ...s, loading: true, error: undefined }));
-    fn().then(
-      (data) => live && setState({ data, error: undefined, loading: false }),
-      (error: unknown) => live && setState((s) => ({ data: s.data, error: error instanceof Error ? error : new Error(String(error)), loading: false })),
-    );
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- caller supplies deps for fn
-  }, [...deps, db, nonce]);
-  const retry = useCallback(() => setNonce((n) => n + 1), []);
-  return { ...state, retry };
+  const id = useId();
+  // Deps are compared by reference, like an effect; they need not be serialisable.
+  const next = [...deps, db];
+  const [key, setKey] = useState(() => ({ deps: next, v: nextVersion() }));
+  if (next.length !== key.deps.length || next.some((d, i) => !Object.is(d, key.deps[i]))) setKey({ deps: next, v: nextVersion() });
+  const v = key.v;
+  const q = useTanstackQuery({
+    queryKey: ["local", id, v],
+    // Wrapped: TanStack rejects `undefined` as data.
+    queryFn: async () => ({ value: await fn() }),
+    placeholderData: keepPreviousData,
+    structuralSharing: false,
+    gcTime: 0,
+  });
+  const { refetch } = q;
+  const retry = useCallback(() => void refetch(), [refetch]);
+  return { data: q.data?.value, error: q.isFetching ? undefined : (q.error ?? undefined), loading: q.isFetching || q.isPending, retry };
 }
 
 /** Wraps a mutation with pending/error state for buttons and forms. */
 export function useMutation<A extends unknown[], R>(fn: (...args: A) => Promise<R>) {
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<Error>();
-  const run = useCallback(
-    async (...args: A) => {
-      setPending(true);
-      setError(undefined);
-      try {
-        return await fn(...args);
-      } catch (e) {
-        setError(e instanceof Error ? e : new Error(String(e)));
-        throw e;
-      } finally {
-        setPending(false);
-      }
-    },
-    [fn],
-  );
-  return { run, pending, error };
+  const m = useTanstackMutation<R, Error, A>({ mutationFn: (args) => fn(...args) });
+  const { mutateAsync } = m;
+  const run = useCallback((...args: A) => mutateAsync(args), [mutateAsync]);
+  return { run, pending: m.isPending, error: m.error ?? undefined };
 }

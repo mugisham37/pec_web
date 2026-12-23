@@ -24,7 +24,7 @@ export function useReceiptQueue() {
 
 const send = (q: QueuedReceipt) =>
   receiptsApi
-    .saveReceipt(q.reqRef, q.fields)
+    .saveReceipt(q.reqRef, q.fields, q.photo)
     .then((r) => q.photo && rememberThumb(r.id, q.photo));
 
 /** Upload queued receipts now (or one, for Retry); toasts the outcome. */

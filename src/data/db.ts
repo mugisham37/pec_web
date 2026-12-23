@@ -6,7 +6,8 @@
 import { buildSeed, SEED_VERSION } from "./seed/index.ts";
 import type { Collection, DB } from "./schema.ts";
 import { setRoleSource } from "../domain/permissions.ts";
-import { DEFAULT_NUMBER_FORMATS, DocType, formatDocNumber, type NumberFormat } from "../domain/settings.ts";
+import { DEFAULT_NUMBER_FORMATS, DocType, formatDocNumber, lastRefNumber, type NumberFormat } from "../domain/settings.ts";
+export { lastRefNumber, refPattern } from "../domain/settings.ts";
 
 export type { Collection, DB };
 export const STORAGE_KEY = `pec:db:v${SEED_VERSION}`;
@@ -103,17 +104,6 @@ export function refFormat(key: string, width = 4): RefFormat {
   const formats = getDb().numberFormats ?? DEFAULT_NUMBER_FORMATS;
   const type = (DocType.safeParse(key).success ? key : DEFAULT_NUMBER_FORMATS.find((f) => f.prefix === key)?.docType) as DocType | undefined;
   return formats.find((f) => f.docType === type) ?? { prefix: key, sep: "-", year: "YYYY", pad: width, reset: "yearly" };
-}
-const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\/-]/g, "\\$&");
-/** Matches refs written with this format; group 1 is the running number. Yearly reset only counts this year. */
-export function refPattern(f: Pick<RefFormat, "prefix" | "sep" | "year" | "reset">, year: string): RegExp {
-  const y = f.year === "none" ? "" : f.reset === "yearly" ? (f.year === "YYYY" ? year : year.slice(2)) : f.year === "YYYY" ? "\\d{4}" : "\\d{2}";
-  return new RegExp(`^${[esc(f.prefix), y, "(\\d+)"].filter(Boolean).join(esc(f.sep))}$`);
-}
-/** Highest running number already used for this format in `rows`. */
-export function lastRefNumber(rows: readonly { ref: string }[], f: Pick<RefFormat, "prefix" | "sep" | "year" | "reset">, year = "2026"): number {
-  const re = refPattern(f, year);
-  return rows.reduce((m, r) => Math.max(m, Number(re.exec(r.ref)?.[1] ?? 0)), 0);
 }
 /** `count` consecutive refs, e.g. nextRefs(db.transactions, "TX", 2) → ["TX-2026-000412", "TX-2026-000413"]. */
 export function nextRefs(rows: readonly { ref: string }[], key: string, count: number, year = "2026", width = 4): string[] {

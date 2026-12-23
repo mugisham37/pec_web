@@ -178,7 +178,9 @@ export function auditRecordLink(
       };
     }
     case "tax-return": {
-      const t = db.taxReturns.find((x) => x.id === id);
+      // Without the record, the reference "TAX-VAT-2026-12" carries type and period.
+      const ref = /^TAX-([A-Z]+)-(\d{4}.*)$/.exec(e.entityRef);
+      const t = db.taxReturns.find((x) => x.id === id) ?? (ref ? { type: ref[1]!.toLowerCase() as "vat", period: ref[2]! } : undefined);
       return t ? { href: taxReturnHref(t), label: "Open return" } : undefined;
     }
     case "payroll":
@@ -194,9 +196,7 @@ export function auditRecordLink(
     }
     case "contract": {
       const c = db.contracts.find((x) => x.id === id);
-      return c
-        ? { href: `/contracts/${c.ref}`, label: "Open contract" }
-        : undefined;
+      return { href: `/contracts/${c?.ref ?? e.entityRef}`, label: "Open contract" };
     }
     case "role":
       return { href: `/settings/roles`, label: "Open role" };

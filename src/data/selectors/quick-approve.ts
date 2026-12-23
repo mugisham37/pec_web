@@ -10,6 +10,8 @@ const PAY_ON_APPROVE: Approval["subject"]["type"][] = ["payout", "tax-return", "
 /** S63: may this card be swiped to approve? Same rule on the card and in `quickApprove`. */
 export function quickApproveFor(db: DB, user: User | null | undefined, a: Approval): boolean {
   if (!user) return false;
+  // api mode: the server already ran its checks and lists what can be swiped.
+  if ("quick" in db) return (db as DB & { quick: ReadonlySet<string> }).quick.has(a.id);
   const delegated = onBehalfFor(db, user, a);
   const final = !nextStep(db, a);
   return canQuickApprove({

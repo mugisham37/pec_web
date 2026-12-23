@@ -1,7 +1,7 @@
 import type { User } from "../domain/index.ts";
 import { homeFor } from "./auth.ts";
 import type { DB } from "./db.ts";
-import { startPages } from "./api/profile.ts";
+import { startPages } from "./rules/profile.ts";
 
 /**
  * Sign-in landing: the start page the user saved in Display settings (if they may still open it),

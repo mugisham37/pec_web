@@ -601,8 +601,10 @@ export function checkInVerdict(
     allowGate?: boolean;
   },
 ): VerdictResult {
-  const code = input.code.trim().toUpperCase();
-  const ticket = data.tickets.find((t) => t.code === code);
+  // A QR payload is "PEC1.<ticketId>.<signature>"; only the server can check the signature.
+  const raw = input.code.trim();
+  const [tag, id] = raw.split(".");
+  const ticket = data.tickets.find((t) => (tag === "PEC1" ? t.id === id : t.code === raw.toUpperCase()));
   const event = data.events.find((e) => e.id === input.eventId);
   if (!ticket || !event) return { verdict: "not-found" };
   const sale = data.ticketSales.find((s) => s.id === ticket.saleId);
@@ -629,6 +631,7 @@ export function checkInVerdict(
   if (sale?.status === "pending") return { ...base, verdict: "unpaid", event };
   const used =
     input.localUsed?.get(ticket.code) ??
+    [...(input.localUsed?.values() ?? [])].find((c) => c.ticketId === ticket.id) ??
     data.checkIns.find((c) => c.ticketId === ticket.id);
   if (ticket.status === "used" || used)
     return { ...base, verdict: "already-used", event, checkIn: used };

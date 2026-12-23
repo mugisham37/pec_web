@@ -1,21 +1,22 @@
 /**
  * The demo's fixed "now": Mon 21 Dec 2026 09:30, Africa/Kigali (UTC+2, no DST).
  * All date math works on ISO date strings in Kigali time, so results never depend on the
- * machine's timezone. shortcut: fixed clock, switch `now()` to Date.now() when pec_server exists.
+ * machine's timezone. Demo mode keeps the fixed clock; api mode uses the real time.
  */
 export const KIGALI_OFFSET = "+02:00";
 const NOW = "2026-12-21T09:30:00+02:00";
 const DAY = 86_400_000;
 
+const LIVE = process.env.NEXT_PUBLIC_DATA_SOURCE === "api";
 export function now(): Date {
-  return new Date(NOW);
+  return LIVE ? new Date() : new Date(NOW);
 }
 /** Today's Kigali calendar date, "2026-12-21". */
 export function today(): string {
   return kigaliDate(now());
 }
 export function nowIso(): string {
-  return NOW;
+  return LIVE ? at(kigaliDate(now()), new Date(now().getTime() + 2 * 3_600_000).toISOString().slice(11, 19)) : NOW;
 }
 /** Kigali calendar date of an instant. */
 export function kigaliDate(d: Date | string): string {

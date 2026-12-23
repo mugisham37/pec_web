@@ -17,6 +17,8 @@ import { DEFAULT_NUMBER_FORMATS } from "../../domain/settings.ts";
 
 /** Bump when the seed's shape or content changes; stored demo data with another version is discarded. */
 export const SEED_VERSION = 12;
+/** `scripts/check-no-demo.mjs` fails an api build whose output contains this. */
+export const DEMO_MARKER = "pec-demo-seed-marker-4f1c";
 
 /** Builds the whole demo dataset. Deterministic: same output on every call. */
 export function buildSeed(): DB {
@@ -64,7 +66,7 @@ export function buildSeed(): DB {
   const auditEvents = seedAuditLog(q0, seedAudit(rng, base, users), { transactions, requisitions: ops.requisitions, taxReturns, users, bills, documents, accounts }, sessions);
   const receipts = ops.receipts.map((r) => ({ ...r, source: "upload" as const, proofKind: r.ebmNumber ? ("ebm" as const) : ("other" as const), ...(r.ebmNumber && { ebm: r.ebmNumber }) }));
 
-  return {
+  return Object.assign({
     version: SEED_VERSION,
     company: companyProfile(company), departments: withDepartmentExtras(departments), users, roles, loginEvents, delegations, notifications, auditEvents,
     landlords: re.landlords, properties: re.properties, units: re.units, tenants: re.tenants, leases: re.leases, rentInvoices: re.rentInvoices, rentPayments: re.rentPayments,
@@ -76,5 +78,5 @@ export function buildSeed(): DB {
     taxObligations, taxReturns, contracts, documents,
     sessions, preferences: seedPreferences(users, delegations), numberFormats: DEFAULT_NUMBER_FORMATS, payrollLines: seedPayrollLines(users),
     taxRates: taxRateVersions, importJobs: seedImportJobs(re.tenants),
-  };
+  } satisfies DB, { demoMarker: DEMO_MARKER });
 }

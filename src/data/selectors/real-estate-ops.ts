@@ -196,6 +196,7 @@ export type CommissionRow = {
   sourceRef?: string;
   sourceHref?: string;
   commissionId?: string;
+  pendingAdjustment?: { amount: number; reason: string };
   byProperty?: {
     name: string;
     basis: number;
@@ -270,6 +271,7 @@ export function commissionLedger(
       sourceRef: deal?.ref,
       sourceHref: deal && `/real-estate/sales/${deal.ref}`,
       commissionId: c.id,
+      pendingAdjustment: c.pendingAdjustment,
     });
   }
   return rows.sort(

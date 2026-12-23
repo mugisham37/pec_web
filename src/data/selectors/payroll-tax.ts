@@ -43,6 +43,17 @@ const DEPT_ORDER = ["real-estate", "events", "ecommerce", "finance", "admin"];
 export const deptLabel = (id: string) =>
   departments[id as keyof typeof departments]?.label ?? id;
 
+/** Rows by department, in payroll order. */
+export function groupPayeRows(rows: PayeRow[]): PayeGroup[] {
+  return [...new Set(rows.map((r) => r.departmentId))]
+    .sort((a, b) => DEPT_ORDER.indexOf(a) - DEPT_ORDER.indexOf(b))
+    .map((d) => ({
+      departmentId: d,
+      label: d === "admin" ? "Administration" : deptLabel(d),
+      rows: rows.filter((r) => r.departmentId === d),
+    }));
+}
+
 /** Employees of one month with every deduction, grouped by department (Finance and Administration separate). */
 export function payeLines(
   db: Pick<DB, "payrollLines" | "taxRates" | "users">,
@@ -60,13 +71,7 @@ export function payeLines(
       rssbNumber: l.rssbNumber,
     }))
     .sort((a, b) => b.gross - a.gross || a.name.localeCompare(b.name));
-  const groups: PayeGroup[] = [...new Set(rows.map((r) => r.departmentId))]
-    .sort((a, b) => DEPT_ORDER.indexOf(a) - DEPT_ORDER.indexOf(b))
-    .map((d) => ({
-      departmentId: d,
-      label: d === "admin" ? "Administration" : deptLabel(d),
-      rows: rows.filter((r) => r.departmentId === d),
-    }));
+  const groups = groupPayeRows(rows);
   const totals = rows.reduce(
     (t, r) => {
       for (const k of Object.keys(t) as (keyof PayrollCalc)[]) t[k] += r[k];
