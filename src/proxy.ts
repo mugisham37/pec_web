@@ -3,7 +3,9 @@ import { route } from "@/lib/hosts";
 
 /** Hostname routing (docs/progress/V2-web-foundation.md). The console is the default host, so CONSOLE_HOST needs no check. */
 export function proxy(request: NextRequest) {
-  const r = route(request.headers.get("host") ?? "", request.nextUrl.pathname, {
+  // x-pec-host: set by the Cloudflare edge Workers that front this app (pec_server/edge). Spoofing it only reaches pages the host would serve anyway.
+  const host = request.headers.get("x-pec-host") ?? request.headers.get("host") ?? "";
+  const r = route(host, request.nextUrl.pathname, {
     site: (process.env.SITE_HOST ?? "site.localhost:3000").toLowerCase(),
     admin: (process.env.ADMIN_HOST ?? "admin.localhost:3000").toLowerCase(),
   });
