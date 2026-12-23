@@ -96,7 +96,8 @@ export function SignInForm() {
     try {
       const r = await authApi.signIn(email, password, false, next);
       localStorage.setItem(LAST_EMAIL, email.trim());
-      if (r.status === "ok") return router.replace(r.to);
+      // /platform lives on the admin host: a full navigation lets the proxy redirect across hosts.
+      if (r.status === "ok") return r.to.startsWith("/platform") ? window.location.assign(r.to) : router.replace(r.to);
       setOutcome(r);
     } catch (err) {
       setOutcome({ status: "error", message: errorText(err) });

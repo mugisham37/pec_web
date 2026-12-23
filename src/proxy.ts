@@ -14,7 +14,7 @@ export function proxy(request: NextRequest) {
   const url = request.nextUrl.clone();
   if (r.kind === "redirect") {
     const proto = request.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
-    return NextResponse.redirect(`${proto}://${r.host}${url.pathname}${url.search}`);
+    return NextResponse.redirect(`${proto}://${r.host}${r.path ?? url.pathname}${url.search}`);
   }
   url.pathname = r.path;
   return NextResponse.rewrite(url);

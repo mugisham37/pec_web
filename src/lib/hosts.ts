@@ -1,6 +1,6 @@
 /** Which of the three front doors a request came in through, and where its path really lives. */
 export type Hosts = { site: string; admin: string };
-export type Route = { kind: "next" } | { kind: "rewrite"; path: string } | { kind: "redirect"; host: string } | { kind: "404" };
+export type Route = { kind: "next" } | { kind: "rewrite"; path: string } | { kind: "redirect"; host: string; path?: string } | { kind: "404" };
 
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
 
@@ -12,6 +12,8 @@ export function route(host: string, path: string, hosts: Hosts): Route {
   if (h === hosts.site) return under(path, "/account") || under(path, "/field/contractor") ? { kind: "next" } : { kind: "rewrite", path: `/site${suffix}` };
   if (h === hosts.admin) return { kind: "rewrite", path: `/admin${suffix}` };
   if (under(path, "/site") || under(path, "/admin")) return { kind: "404" };
+  // A platform owner who signs in on the console belongs on the admin host.
+  if (under(path, "/platform")) return { kind: "redirect", host: hosts.admin, path: "/" };
   if (under(path, "/account") || under(path, "/field/contractor")) return { kind: "redirect", host: hosts.site };
   return { kind: "next" };
 }
