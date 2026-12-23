@@ -178,9 +178,7 @@ export function SignInForm() {
         <div aria-live="polite">
           {outcome?.status === "invalid" ? (
             <Banner tone="danger">
-              Email or password is incorrect. You have {outcome.triesLeft}{" "}
-              {outcome.triesLeft === 1 ? "try" : "tries"} left before your
-              account is locked for 15 minutes.
+              Email or password is incorrect.
             </Banner>
           ) : outcome?.status === "locked" && locked ? (
             <Banner tone="danger">
