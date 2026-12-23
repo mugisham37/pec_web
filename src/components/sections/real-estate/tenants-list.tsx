@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import type { RowSelectionState } from "@tanstack/react-table";
 import { useCan } from "@/components/auth/session";
 import { BulkActionBar } from "@/components/blocks/bars";
@@ -37,6 +37,7 @@ import { Button } from "@/components/ui/button";
 import { PersonCell } from "@/components/ui/rows";
 import { Skeleton } from "@/components/ui/skeleton";
 import { realEstateApi, useQuery } from "@/data/api";
+import { useCursorList } from "@/hooks/use-cursor-list";
 import { formatCompactRWF, formatRWF } from "@/lib/format";
 import {
   parseAsArrayOf,
@@ -58,24 +59,14 @@ const TABS = [
   "ended",
 ] as const;
 type Tab = (typeof TABS)[number];
-const SORTS = ["end", "balance", "name", "rent"] as const;
-type Sort = (typeof SORTS)[number];
-
-const running = (r: Row) => r.status !== "upcoming" && r.status !== "ended";
-const inTab: Record<Tab, (r: Row) => boolean> = {
-  all: () => true,
-  active: running,
-  overdue: (r) => r.status === "overdue" || r.status === "partial",
-  ending: (r) => r.status === "ending" || r.status === "notice",
-  upcoming: (r) => r.status === "upcoming",
-  ended: (r) => r.status === "ended",
-};
+/** Column ids, so the toolbar and the table headers share `?sort=`. */
+const SORTS = ["period", "-owed", "tenant", "-rent"] as const;
 
 const SPEC = {
   tab: { ...parseAsEnum(TABS), default: "all" as Tab },
   q: { ...parseAsString, default: "" },
   property: { ...parseAsArrayOf(parseAsString), default: [] as string[] },
-  sort: { ...parseAsEnum(SORTS), default: "end" as Sort },
+  sort: { ...parseAsString, default: "" },
   renew: { ...parseAsString, default: "" },
   end: { ...parseAsString, default: "" },
   at: { ...parseAsString, default: "" },
@@ -88,7 +79,8 @@ const col = createColumnHelper<typeof dataTableFeatures, Row>();
 export function TenantsList() {
   const router = useRouter();
   const [q, setQ] = useQueryStates(SPEC);
-  const data = useQuery(() => realEstateApi.listTenancies(), []);
+  const filters = { tab: q.tab, q: q.q.trim() || undefined, property: q.property.join(",") || undefined };
+  const data = useCursorList(realEstateApi.pageTenancies, filters, 25);
   const canEdit = useCan("real-estate", "edit", { department: "real-estate" });
   const canCreate = useCan("real-estate", "create", {
     department: "real-estate",
@@ -96,47 +88,15 @@ export function TenantsList() {
   const [selection, setSelection] = useState<RowSelectionState>({});
   const [remind, setRemind] = useState<Row[]>();
 
-  const all = useMemo(() => data.data ?? [], [data.data]);
-  const counts = useMemo(
-    () =>
-      Object.fromEntries(
-        TABS.map((t) => [t, all.filter(inTab[t]).length]),
-      ) as Record<Tab, number>,
-    [all],
+  const rows = data.table.data;
+  const counts = data.data?.counts;
+  const stats = data.data?.summary;
+  // `?renew=` / `?end=` can point at a lease that is not on this page.
+  const linked = useQuery(
+    async () => (q.renew || q.end ? (await realEstateApi.pageTenancies({ q: q.renew || q.end, limit: 5 })).items : []),
+    [q.renew, q.end],
   );
-  const rows = useMemo(() => {
-    const needle = q.q.trim().toLowerCase();
-    const digits = needle.replace(/\D/g, "");
-    return all
-      .filter(inTab[q.tab])
-      .filter((r) => !q.property.length || q.property.includes(r.property.slug))
-      .filter(
-        (r) =>
-          !needle ||
-          [r.tenant.name, r.unit.label, r.property.name, r.lease.ref].some(
-            (x) => x.toLowerCase().includes(needle),
-          ) ||
-          (digits.length >= 3 &&
-            (r.tenant.contact.phone ?? "").replace(/\D/g, "").includes(digits)),
-      )
-      .sort((a, b) =>
-        q.sort === "balance"
-          ? b.owed - a.owed
-          : q.sort === "name"
-            ? a.tenant.name.localeCompare(b.tenant.name)
-            : q.sort === "rent"
-              ? b.lease.rent - a.lease.rent
-              : // Lease end: running leases soonest first, ended ones last.
-                Number(a.status === "ended") - Number(b.status === "ended") ||
-                a.lease.end.localeCompare(b.lease.end),
-      );
-  }, [all, q.tab, q.property, q.q, q.sort]);
-
-  const live = all.filter(running);
-  const overdue = all.filter(inTab.overdue);
-  const ending = all.filter(inTab.ending);
-  const deposits = live.reduce((s, r) => s + r.deposit, 0);
-  const byRef = (ref: string) => all.find((r) => r.lease.ref === ref);
+  const byRef = (ref: string) => linked.data?.find((r) => r.lease.ref === ref);
   const renewRow = q.renew ? byRef(q.renew) : undefined;
   const endRow = q.end ? byRef(q.end) : undefined;
   const selected = rows.filter((r) => selection[r.lease.id]);
@@ -313,10 +273,10 @@ export function TenantsList() {
     <>
       <ListPage
         title="Tenants & leases"
-        count={data.data ? all.length : undefined}
+        count={stats?.leases}
         description={
-          data.data
-            ? `${live.length} running leases · ${overdue.length} overdue · ${ending.length} ending within 60 days`
+          stats
+            ? `${stats.running} running leases · ${stats.overdue.count} overdue · ${stats.ending} ending within 60 days`
             : "Every lease, who owes and whose lease ends"
         }
         actions={
@@ -349,39 +309,39 @@ export function TenantsList() {
           </>
         }
         kpis={
-          data.data ? (
+          stats ? (
             <KpiRow>
               <KpiCard
                 label="Running leases"
                 icon={<UsersIcon />}
-                value={live.length}
+                value={stats.running}
                 format={String}
                 href={kpi("active")}
-                sub={`${counts.upcoming} starting soon`}
+                sub={`${stats.upcoming} starting soon`}
               />
               <KpiCard
                 label="Overdue"
                 icon={<CircleAlertIcon />}
-                tone={overdue.length ? "danger" : undefined}
-                value={overdue.length}
+                tone={stats.overdue.count ? "danger" : undefined}
+                value={stats.overdue.count}
                 format={String}
-                sub={`${formatCompactRWF(overdue.reduce((s, r) => s + r.overdue, 0))} RWF owed`}
+                sub={`${formatCompactRWF(stats.overdue.amount)} RWF owed`}
                 href={kpi("overdue")}
               />
               <KpiCard
                 label="Ending within 60 days"
                 icon={<AlarmClockIcon />}
-                value={ending.length}
+                value={stats.ending}
                 format={String}
-                sub={`${all.filter((r) => r.status === "notice").length} with notice given`}
+                sub={`${stats.notice} with notice given`}
                 href={kpi("ending")}
               />
               <KpiCard
                 label="Deposits held"
                 icon={<ShieldCheckIcon />}
-                value={formatCompactRWF(deposits)}
+                value={formatCompactRWF(stats.deposit)}
                 unit="RWF"
-                valueTitle={formatRWF(deposits, true)}
+                valueTitle={formatRWF(stats.deposit, true)}
                 sub="On running leases"
               />
             </KpiRow>
@@ -399,21 +359,21 @@ export function TenantsList() {
               value: q.tab,
               onChange: (tab) => (setQ({ tab }), setSelection({})),
               options: [
-                { value: "all", label: "All", count: counts.all },
-                { value: "active", label: "Running", count: counts.active },
+                { value: "all", label: "All", count: counts?.all },
+                { value: "active", label: "Running", count: counts?.active },
                 {
                   value: "overdue",
                   label: "Overdue",
-                  count: counts.overdue,
-                  tone: counts.overdue ? "warning" : undefined,
+                  count: counts?.overdue,
+                  tone: counts?.overdue ? "warning" : undefined,
                 },
-                { value: "ending", label: "Ending soon", count: counts.ending },
+                { value: "ending", label: "Ending soon", count: counts?.ending },
                 {
                   value: "upcoming",
                   label: "Starting soon",
-                  count: counts.upcoming,
+                  count: counts?.upcoming,
                 },
-                { value: "ended", label: "Ended", count: counts.ended },
+                { value: "ended", label: "Ended", count: counts?.ended },
               ],
             }}
             search={{
@@ -427,26 +387,20 @@ export function TenantsList() {
                 label: "Property",
                 value: q.property,
                 onChange: (property) => setQ({ property }),
-                options: [
-                  ...new Map(
-                    all.map((r) => [r.property.slug, r.property.name]),
-                  ).entries(),
-                ]
-                  .sort((a, b) => a[1].localeCompare(b[1]))
-                  .map(([value, label]) => ({ value, label })),
+                options: (stats?.properties ?? []).map((p) => ({ value: p.slug, label: p.name })),
               },
             ]}
             sort={{
-              value: q.sort,
+              value: (SORTS as readonly string[]).includes(q.sort) ? (q.sort as (typeof SORTS)[number]) : "period",
               onChange: (sort) => setQ({ sort }),
               options: [
-                { value: "end", label: "Lease end" },
-                { value: "balance", label: "Balance" },
-                { value: "rent", label: "Rent" },
-                { value: "name", label: "Name" },
+                { value: "period", label: "Lease end" },
+                { value: "-owed", label: "Balance" },
+                { value: "-rent", label: "Rent" },
+                { value: "tenant", label: "Name" },
               ],
             }}
-            resultCount={data.data ? rows.length : undefined}
+            resultCount={data.total}
             noun="leases"
           />
         }
@@ -473,20 +427,18 @@ export function TenantsList() {
         }
       >
         <DataTable
-          data={rows}
+          {...data.table}
           columns={columns}
           getRowId={(r) => r.lease.id}
-          loading={data.loading && !data.data}
           onRowClick={(r) =>
             router.push(`/real-estate/tenants/${r.tenant.slug}`)
           }
           selection={canEdit ? selection : undefined}
           onSelectionChange={canEdit ? setSelection : undefined}
           rowTone={(r) => (r.status === "overdue" ? "danger" : undefined)}
-          pageSize={25}
           caption="Tenants and leases"
           empty={
-            all.length === 0 ? (
+            stats?.leases === 0 ? (
               <EmptyState
                 icon={<UsersIcon />}
                 title="No tenants yet"

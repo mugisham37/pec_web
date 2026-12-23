@@ -44,7 +44,9 @@ import { Input } from "@/components/ui/input";
 import { MonoRef } from "@/components/ui/money";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { eventsApi, useDb, useQuery } from "@/data/api";
+import { IS_API } from "@/data/api/source";
+import { resendTicketSms } from "@/data/remote/events";
+import { eventsApi, useQuery } from "@/data/api";
 import { today } from "@/data/clock";
 import type { OrderDetail } from "@/data/api/events";
 import { toast } from "sonner";
@@ -850,7 +852,7 @@ function TicketStubs({ o }: { o: OrderDetail }) {
             key={t.id}
             className="flex items-center gap-4 rounded-card border border-dashed border-line-strong p-3 break-inside-avoid"
           >
-            <QrCode value={t.code} size={96} />
+            <QrCode value={(t as { qr?: string }).qr ?? t.code} size={96} />
             <div className="min-w-0 text-sm">
               <p className="font-semibold">{l.ticketType.name}</p>
               <p className="text-ink-3">{o.event.name}</p>
@@ -871,7 +873,6 @@ function TicketStubs({ o }: { o: OrderDetail }) {
 }
 
 function ReceiptBody({ o }: { o: OrderDetail }) {
-  const db = useDb();
   const s = o.sale;
   return (
     <PaperDocument>
@@ -879,7 +880,7 @@ function ReceiptBody({ o }: { o: OrderDetail }) {
         <div>
           <Logo />
           <p className="mt-2 text-xs text-ink-4">
-            {db.company.name} · TIN {db.company.tin}
+            {o.company.name} · TIN {o.company.tin}
           </p>
         </div>
         <div className="text-right">
@@ -1002,12 +1003,16 @@ export function OrderReceiptPage({ orderRef }: { orderRef: string }) {
               <Button
                 variant="outline"
                 loading={resending}
-                onClick={() => {
+                onClick={async () => {
                   setResending(true);
-                  setTimeout(() => {
-                    setResending(false);
+                  try {
+                    if (IS_API) await resendTicketSms(o.orderRef);
                     notify.success(`Tickets re-sent to ${o.sale.buyerPhone}.`);
-                  }, 600);
+                  } catch (e) {
+                    notify.error("Couldn't resend the SMS.", { description: errorText(e) });
+                  } finally {
+                    setResending(false);
+                  }
                 }}
               >
                 <SendIcon /> Resend SMS

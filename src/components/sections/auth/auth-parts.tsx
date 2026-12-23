@@ -1,5 +1,6 @@
 "use client";
 
+import { IS_API } from "@/data/api/source";
 import { OfflineNote } from "@/components/blocks/states";
 import {
   ArrowLeftIcon,
@@ -148,6 +149,8 @@ export function ContactAdmin({
     (u) => u.role === "system-admin" && u.status === "active",
   );
   const [copied, setCopied] = useState(false);
+  // Before sign-in the server doesn't say who the admin is.
+  if (IS_API) return <span className="font-medium">{children}</span>;
   if (!admin) return null;
   return (
     <Popover>

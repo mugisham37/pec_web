@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpsDb } from "@/data/api/ops-db";
 import {
   AlertTriangleIcon,
   ArrowDownIcon,
@@ -49,7 +50,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { operationsApi, useDb, useMutation, useQuery } from "@/data/api";
+import { operationsApi, useMutation, useQuery } from "@/data/api";
 import { ruleProblems } from "@/data/api/operations";
 import { openApprovals } from "@/data/selectors/operations";
 import {
@@ -234,7 +235,7 @@ export function ApprovalRulesShell({
 /** S37 `/settings/approval-rules/[flow]`: ordered rules (first match wins), a live tester, publish with a change note. */
 export function ApprovalRulesPage({ flow }: { flow: string }) {
   const f = RULE_FLOWS.find((x) => x.slug === flow);
-  const db = useDb();
+  const db = useOpsDb();
   const { user } = useSession();
   const q = useQuery(
     () => operationsApi.getApprovalFlow(f?.subject ?? "requisition"),
@@ -588,7 +589,7 @@ function RuleCard({
   onDragStart: () => void;
   onDrop: () => void;
 }) {
-  const db = useDb();
+  const db = useOpsDb();
   return (
     <div
       className={cn(
@@ -1161,7 +1162,7 @@ function RuleTester({
   rules: ApprovalRule[];
   bare?: boolean;
 }) {
-  const db = useDb();
+  const db = useOpsDb();
   const requesters = db.users.filter(
     (u) =>
       u.status === "active" && u.role !== "auditor" && u.role !== "door-staff",
@@ -1430,7 +1431,7 @@ function PublishModal({
 /** `/settings/approval-rules/[flow]/history`: published versions with their notes and changes. */
 export function ApprovalRulesHistory({ flow }: { flow: string }) {
   const f = RULE_FLOWS.find((x) => x.slug === flow);
-  const db = useDb();
+  const db = useOpsDb();
   const q = useQuery(
     () => operationsApi.getApprovalFlow(f?.subject ?? "requisition"),
     [f?.subject],

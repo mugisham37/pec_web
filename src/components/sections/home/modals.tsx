@@ -1,5 +1,7 @@
 "use client";
 
+import { BackupCodeList, useTwoStepSetup } from "@/components/sections/profile/two-step";
+import { IS_API } from "@/data/api/source";
 import { format } from "date-fns";
 import { useState } from "react";
 import QRCode from "react-qr-code";
@@ -16,7 +18,7 @@ import {
   InputOTPSlot,
 } from "@/components/ui/input-otp";
 import { Banner } from "@/components/ui/feedback";
-import { eventsApi, peopleApi, useDb, useMutation } from "@/data/api";
+import { eventsApi, peopleApi, useMutation, useQuery } from "@/data/api";
 import { DEMO_OTP } from "@/data/auth";
 import { at, kigaliDate, today } from "@/data/clock";
 import { errorText, notify, toastUndo } from "@/lib/feedback";
@@ -29,15 +31,12 @@ export function LogTaskModal({
   open: boolean;
   onOpenChange: (o: boolean) => void;
 }) {
-  const db = useDb();
   const { user } = useSession();
-  const events = db.events
+  const events = (useQuery(async () => (open ? await eventsApi.listEvents() : []), [open]).data ?? [])
+    .map((r) => r.event)
     .filter((e) => e.status === "planning" || e.status === "on-sale")
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-  const team = db.users.filter(
-    (u) =>
-      u.status === "active" && (u.department === "events" || u.id === user?.id),
-  );
+  const team = useQuery(async () => (open ? await eventsApi.listAssignees() : []), [open]).data ?? [];
   const [title, setTitle] = useState("");
   const [eventId, setEventId] = useState<string>();
   const [due, setDue] = useState<string>(today());
@@ -195,22 +194,41 @@ export function TwoStepSetupModal({
   const [code, setCode] = useState("");
   const [error, setError] = useState<string>();
   const enable = useMutation(peopleApi.enableTwoStep);
+  const [codes, setCodes] = useState<string[]>();
+  const setup = useTwoStepSetup(open);
+  const finish = () => {
+    setCodes(undefined);
+    onOpenChange(false);
+    onDone?.();
+  };
   const submit = async (value = code) => {
     if (value.length < 6) return setError("Enter all 6 digits.");
     try {
-      await enable.run(value);
+      const made = await enable.run(value);
       notify.success(
         "2-step verification is on.",
         "You'll enter a code from your app when you sign in.",
       );
       setCode("");
-      onOpenChange(false);
-      onDone?.();
+      if (made.length) setCodes(made);
+      else finish();
     } catch (e) {
       setCode("");
       setError(errorText(e));
     }
   };
+  if (codes)
+    return (
+      <Modal
+        open={open}
+        onOpenChange={(o) => !o && finish()}
+        title="Save your backup codes"
+        description="Each works once, when you can't use your phone. They are not shown again."
+        footer={<Button onClick={finish}>I saved them</Button>}
+      >
+        <BackupCodeList codes={codes} />
+      </Modal>
+    );
   return (
     <Modal
       open={open}
@@ -235,7 +253,7 @@ export function TwoStepSetupModal({
       <div className="grid gap-5 sm:grid-cols-[160px_1fr] sm:items-center">
         <div className="mx-auto rounded-[12px] border border-line bg-white p-3">
           <QRCode
-            value={`otpauth://totp/PEC:${user?.email ?? "you"}?secret=PECDEMOSECRET&issuer=PEC`}
+            value={setup.data?.uri ?? `otpauth://totp/PEC:${user?.email ?? "you"}?secret=PECDEMOSECRET&issuer=PEC`}
             size={132}
           />
         </div>
@@ -245,7 +263,7 @@ export function TwoStepSetupModal({
             htmlFor="setup-code"
             error={error}
             helper={
-              process.env.NODE_ENV !== "production"
+              !IS_API && process.env.NODE_ENV !== "production"
                 ? `Demo code: ${DEMO_OTP}`
                 : undefined
             }
@@ -271,7 +289,7 @@ export function TwoStepSetupModal({
             </InputOTP>
           </FormField>
           <Banner tone="info">
-            Can&apos;t scan? Enter the key PECD EMOS ECRE T in your app.
+            Can&apos;t scan? Enter the key {IS_API ? (setup.data?.secret ?? "…") : "PECD EMOS ECRE T"} in your app.
           </Banner>
         </div>
       </div>

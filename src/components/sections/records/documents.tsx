@@ -59,7 +59,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { recordsApi, useDb, useQuery } from "@/data/api";
+import { recordsApi, useQuery } from "@/data/api";
+import type { DocumentRow } from "@/data/api/records";
+import { stageFile } from "@/data/remote/upload";
+import { useCursorList } from "@/hooks/use-cursor-list";
+import type { User } from "@/domain/people";
 import type { UploadInput } from "@/data/api/records";
 import {
   deleteBlock,
@@ -126,70 +130,22 @@ const useXl = () =>
     () => true,
   );
 
-/** "VAT return · 2026-11" and where it lives, for a file's link. */
-export function linkOf(
-  db: DB,
-  link: Document["link"],
-): { label: string; href?: string } | undefined {
-  if (!link) return undefined;
-  switch (link.type) {
-    case "contract": {
-      const c = db.contracts.find((x) => x.id === link.id);
-      return c && { label: `Contract · ${c.ref}`, href: `/contracts/${c.ref}` };
-    }
-    case "requisition": {
-      const r = db.requisitions.find((x) => x.id === link.id);
-      return (
-        r && { label: `Requisition · ${r.ref}`, href: `/requisitions/${r.ref}` }
-      );
-    }
-    case "tax-return": {
-      const t = db.taxReturns.find((x) => x.id === link.id);
-      return (
-        t && {
-          label: `${t.type.toUpperCase()} return · ${t.period}`,
-          href: taxReturnHref(t),
-        }
-      );
-    }
-    case "event": {
-      const e = db.events.find((x) => x.id === link.id);
-      return e && { label: `Event · ${e.name}`, href: `/events/${e.slug}` };
-    }
-    case "lease": {
-      const l = db.leases.find((x) => x.id === link.id);
-      return (
-        l && { label: `Lease · ${l.ref}`, href: `/real-estate/leases/${l.ref}` }
-      );
-    }
-    case "bill": {
-      const b = db.bills.find((x) => x.id === link.id);
-      return (
-        b && {
-          label: `Bill · ${b.supplierName}${b.supplierRef ? ` ${b.supplierRef}` : ""}`,
-          href: `/finance/bills?status=all&bill=${b.ref}`,
-        }
-      );
-    }
-    case "invoice": {
-      const i = db.invoices.find((x) => x.id === link.id);
-      return (
-        i && { label: `Invoice · ${i.ref}`, href: `/finance/invoices/${i.ref}` }
-      );
-    }
-    default:
-      return { label: link.type };
-  }
-}
-
-const col = createColumnHelper<typeof dataTableFeatures, Document>();
+const col = createColumnHelper<typeof dataTableFeatures, DocumentRow>();
 
 /** S52 company file store (?folder=&file=&q=&tag=&view=). */
 export function DocumentsPage() {
-  const db = useDb();
   const { user } = useSession();
   const [q, setQ] = useQueryStates(SPEC);
-  const data = useQuery(() => recordsApi.listDocuments(), []);
+  const data = useQuery(() => recordsApi.getDocumentsView(), []);
+  const paged = useCursorList(
+    recordsApi.listDocumentsPage,
+    {
+      folder: q.folder === "all" || q.folder === "missing" ? undefined : q.folder,
+      tag: q.tag || undefined,
+      q: q.q.trim() || undefined,
+    },
+    25,
+  );
   const canUpload = useCan("documents", "create");
   const xl = useXl();
   const [sel, setSel] = useState<Record<string, true>>({});
@@ -198,20 +154,18 @@ export function DocumentsPage() {
     link?: MissingDoc["link"];
     title?: string;
   }>();
-  const [replace, setReplace] = useState<Document>();
-  const [move, setMove] = useState<Document[]>();
-  const [del, setDel] = useState<Document[]>();
+  const [replace, setReplace] = useState<DocumentRow>();
+  const [move, setMove] = useState<DocumentRow[]>();
+  const [del, setDel] = useState<DocumentRow[]>();
 
-  const all = data.data ?? [];
-  const nameOf = (id: string) =>
-    db.users.find((u) => u.id === id)?.name ?? "Someone";
-  const inFolder = (d: Document, f: FolderKey) =>
+  const all = data.data?.documents ?? [];
+  const inFolder = (d: DocumentRow, f: FolderKey) =>
     f === "all"
       ? true
       : f === "recent"
         ? isRecent(d)
         : f === "expiring"
-          ? isExpiring(db, d)
+          ? d.expiring
           : f === "missing"
             ? false
             : d.folder === f;
@@ -222,16 +176,16 @@ export function DocumentsPage() {
         inFolder(d, q.folder) &&
         (!q.tag || docTags(d).includes(q.tag)) &&
         (!needle ||
-          `${d.name} ${linkOf(db, d.link)?.label ?? ""} ${docTags(d).join(" ")}`
+          `${d.name} ${d.linkInfo?.label ?? ""} ${docTags(d).join(" ")}`
             .toLowerCase()
             .includes(needle)),
     )
     .sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
-  const missing = missingDocuments(db);
+  const missing = data.data?.missing ?? [];
   const used = all.reduce((s, d) => s + d.sizeBytes, 0);
   const tags = [...new Set(all.flatMap(docTags))].sort();
   const open = all.find((d) => d.id === q.file);
-  const selected = rows.filter((d) => sel[d.id]);
+  const selected = paged.table.data.filter((d) => sel[d.id]);
   const folderTitle =
     q.folder === "all"
       ? "All files"
@@ -239,13 +193,13 @@ export function DocumentsPage() {
         ? FOLDER_LABEL[q.folder as DocFolder]
         : SMART_LABEL[q.folder as SmartFolder];
 
-  const canDo = (d: Document, action: "edit" | "delete") =>
+  const canDo = (d: DocumentRow, action: "edit" | "delete") =>
     !!user &&
     check(user, "documents", action, {
       ownerId: d.uploaderId,
-      department: docDepartment(db, d),
+      department: d.department as User["department"],
     }).ok;
-  const download = (docs: Document[]) => {
+  const download = (docs: DocumentRow[]) => {
     docs.forEach(downloadDocument);
     notify.success(
       docs.length === 1
@@ -253,7 +207,7 @@ export function DocumentsPage() {
         : `Downloaded ${docs.length} files`,
     );
   };
-  const share = async (d: Document) => {
+  const share = async (d: DocumentRow) => {
     try {
       const url = await recordsApi.shareLink(d.id, window.location.origin);
       await navigator.clipboard?.writeText(url);
@@ -262,12 +216,12 @@ export function DocumentsPage() {
       notify.error("Couldn't copy the link.", { description: errorText(e) });
     }
   };
-  const blockOf = (d: Document) =>
+  const blockOf = (d: DocumentRow) =>
     deleteBlock(d) ??
     (canDo(d, "delete")
       ? undefined
       : "You can't delete this file. Ask Finance.");
-  const actionsFor = (d: Document) => {
+  const actionsFor = (d: DocumentRow) => {
     const block = blockOf(d);
     return [
       {
@@ -335,7 +289,7 @@ export function DocumentsPage() {
       id: "link",
       header: "Linked to",
       cell: (c) => {
-        const l = linkOf(db, c.row.original.link);
+        const l = c.row.original.linkInfo;
         return l ? (
           l.href ? (
             <Link
@@ -360,7 +314,7 @@ export function DocumentsPage() {
       header: "Uploaded",
       cell: (c) => (
         <span className="flex items-center gap-1.5 whitespace-nowrap text-[13px] text-ink-3">
-          <PersonAvatar name={nameOf(c.row.original.uploaderId)} size="xs" />
+          <PersonAvatar name={c.row.original.uploaderName} size="xs" />
           {formatDate(c.getValue(), "short")}
         </span>
       ),
@@ -388,14 +342,14 @@ export function DocumentsPage() {
     }),
   ]);
 
-  const preview = (d: Document): PreviewFile => {
-    const l = linkOf(db, d.link);
+  const preview = (d: DocumentRow): PreviewFile => {
+    const l = d.linkInfo;
     return {
       id: d.id,
       name: d.name,
       sizeBytes: d.sizeBytes,
       uploadedAt: d.uploadedAt,
-      uploader: nameOf(d.uploaderId),
+      uploader: d.uploaderName,
       version: d.version,
       locked: d.locked,
       confidential: d.confidential,
@@ -412,7 +366,7 @@ export function DocumentsPage() {
       ),
     };
   };
-  const previewActions = (d: Document) => {
+  const previewActions = (d: DocumentRow) => {
     const block = blockOf(d);
     return (
       <>
@@ -456,9 +410,9 @@ export function DocumentsPage() {
       </>
     );
   };
-  const previewExtra = (d: Document) => {
+  const previewExtra = (d: DocumentRow) => {
     const until = retainUntil(d);
-    const dept = docDepartment(db, d);
+    const dept = d.department;
     return (
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap gap-1.5">
@@ -532,7 +486,7 @@ export function DocumentsPage() {
           onClick={() => setQ({ folder: "expiring", file: "" })}
           icon={<CalendarClockIcon />}
           label={SMART_LABEL.expiring}
-          count={all.filter((d) => isExpiring(db, d)).length}
+          count={all.filter((d) => d.expiring).length}
           warn
         />
       </div>
@@ -564,21 +518,21 @@ export function DocumentsPage() {
     </nav>
   );
 
-  const mobileCard = (d: Document) => (
+  const mobileCard = (d: DocumentRow) => (
     <div className="flex items-start gap-3">
       <FileTypeIcon name={d.name} />
       <div className="min-w-0 flex-1">
         <p className="line-clamp-2 text-sm font-medium">{d.name}</p>
         <p className="text-xs text-ink-4">
-          {nameOf(d.uploaderId)
+          {d.uploaderName
             .split(" ")
             .map((x) => x[0])
             .join("")}{" "}
           · {formatDate(d.uploadedAt, "short")} · {formatFileSize(d.sizeBytes)}
         </p>
-        {linkOf(db, d.link) ? (
+        {d.linkInfo ? (
           <p className="mt-0.5 truncate text-xs text-ink-3">
-            {linkOf(db, d.link)!.label}
+            {d.linkInfo!.label}
           </p>
         ) : null}
       </div>
@@ -631,17 +585,15 @@ export function DocumentsPage() {
       )
     ) : (
       <DataTable
-        data={rows}
+        {...paged.table}
         columns={columns}
         getRowId={(d) => d.id}
         activeRowId={q.file || undefined}
         onRowClick={(d) => setQ({ file: d.id })}
         selection={sel}
         onSelectionChange={setSel}
-        groupBy={(d) => MONTH.format(new Date(d.uploadedAt))}
-        loading={data.loading && !data.data}
+        groupBy={paged.table.sorting.length ? undefined : (d) => MONTH.format(new Date(d.uploadedAt))}
         skeletonRows={8}
-        pageSize={25}
         mobileCard={mobileCard}
         caption={`${folderTitle} files`}
         empty={<EmptyFolder />}
@@ -808,13 +760,13 @@ export function DocumentsPage() {
                     { header: "Folder", value: (d) => FOLDER_LABEL[d.folder] },
                     {
                       header: "Linked to",
-                      value: (d) => linkOf(db, d.link)?.label ?? "",
+                      value: (d) => d.linkInfo?.label ?? "",
                     },
                     {
                       header: "Uploaded",
                       value: (d) => d.uploadedAt.slice(0, 10),
                     },
-                    { header: "By", value: (d) => nameOf(d.uploaderId) },
+                    { header: "By", value: (d) => d.uploaderName },
                     { header: "Size (bytes)", value: (d) => d.sizeBytes },
                     { header: "Version", value: (d) => d.version },
                   ]}
@@ -927,7 +879,7 @@ export function DocumentsPage() {
           maxSize={20 * 1024 ** 2}
           onUpload={async (f) => {
             const v = await recordsApi.replaceDocument(replace.id, {
-              name: f.name,
+              name: stageFile(f),
               sizeBytes: f.size,
             });
             notify.info(`New version v${v} saved`);
@@ -1103,7 +1055,7 @@ function UploadDocuments({
       }
       onUpload={(f) =>
         recordsApi.uploadDocument({
-          name: f.name,
+          name: stageFile(f),
           sizeBytes: f.size,
           folder,
           link: init.link,
@@ -1121,7 +1073,7 @@ function MoveModal({
   docs,
   onClose,
 }: {
-  docs: Document[];
+  docs: DocumentRow[];
   onClose: () => void;
 }) {
   const [folder, setFolder] = useState<DocFolder | "">("");

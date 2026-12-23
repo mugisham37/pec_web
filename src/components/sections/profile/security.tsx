@@ -1,5 +1,8 @@
 "use client";
 
+import { BackupCodeList, useTwoStepSetup } from "./two-step";
+import { IS_API } from "@/data/api/source";
+import { useOrgDb } from "@/data/api/org-db";
 import {
   CopyIcon,
   DownloadIcon,
@@ -33,7 +36,7 @@ import { LockedInput } from "@/components/ui/field-state";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { PasswordField } from "@/components/ui/password-field";
-import { peopleApi, profileApi, useDb } from "@/data/api";
+import { peopleApi, profileApi } from "@/data/api";
 import {
   backupCodesLeft,
   detailsErrors,
@@ -66,8 +69,8 @@ export const toSessionInfo = (s: Session): SessionInfo => ({
   id: s.id,
   device: kind(s),
   name: s.device,
-  place: `${s.place}, RW`,
-  ip: maskIp(s.ip),
+  place: s.place ? `${s.place}, RW` : [s.browser, s.os].filter(Boolean).join(" · "),
+  ip: s.ip ? maskIp(s.ip) : "",
   lastSeen: `${formatRelative(s.lastSeenAt)} ago`.replace(
     "now ago",
     "just now",
@@ -84,7 +87,7 @@ export function ProfileSecurity() {
 }
 
 function Security({ user }: { user: User }) {
-  const db = useDb();
+  const db = useOrgDb();
   const params = useSearchParams();
   const prefs = preferencesOf(db, user);
   const sessions = mySessions(db, user.id);
@@ -106,7 +109,7 @@ function Security({ user }: { user: User }) {
   const errors = tried ? detailsErrors(form.values) : {};
   const changedAt =
     prefs.security?.passwordChangedAt ?? user.invitedAt ?? user.createdAt;
-  const age = daysBetween(changedAt.slice(0, 10), today());
+  const age = changedAt ? daysBetween(changedAt.slice(0, 10), today()) : undefined;
 
   const save = async () => {
     setTried(true);
@@ -254,7 +257,9 @@ function Security({ user }: { user: User }) {
           icon={<KeyRoundIcon />}
           title="Password"
           meta={
-            age <= 0
+            age === undefined
+              ? undefined
+              : age <= 0
               ? "changed today"
               : `changed ${age} day${age === 1 ? "" : "s"} ago`
           }
@@ -354,7 +359,7 @@ function Security({ user }: { user: User }) {
                   ) : null}
                 </div>
                 <div className="text-xs text-ink-4">
-                  {s.place} · last seen {formatRelative(s.lastSeenAt)}
+                  {s.place || s.browser} · last seen {formatRelative(s.lastSeenAt)}
                 </div>
               </div>
               <Button
@@ -441,7 +446,7 @@ function ChangePasswordModal({
         <FormField
           label="Current password"
           htmlFor="pw-current"
-          helper={`Demo password: ${DEMO_PASSWORD}`}
+          helper={IS_API ? undefined : `Demo password: ${DEMO_PASSWORD}`}
         >
           <PasswordField
             id="pw-current"
@@ -501,7 +506,7 @@ function OtpField({
     <FormField
       label="6-digit code from your app"
       htmlFor="otp"
-      helper={`Demo code: ${DEMO_OTP}`}
+      helper={IS_API ? undefined : `Demo code: ${DEMO_OTP}`}
     >
       <Input
         id="otp"
@@ -574,11 +579,11 @@ function BackupCodesModal({ onClose }: { onClose: () => void }) {
               Cancel
             </Button>
             <Button
-              onClick={() => reveal()}
+              onClick={() => (IS_API ? setRegen(true) : void reveal())}
               loading={busy}
               disabled={otp.length !== 6}
             >
-              Show codes
+              {IS_API ? "Make new codes" : "Show codes"}
             </Button>
           </>
         )
@@ -624,7 +629,7 @@ function BackupCodesModal({ onClose }: { onClose: () => void }) {
           <OtpField
             value={otp}
             onChange={setOtp}
-            onEnter={() => otp.length === 6 && void reveal()}
+            onEnter={() => otp.length === 6 && (IS_API ? setRegen(true) : void reveal())}
           />
           {error ? (
             <p role="alert" className="text-sm text-danger">
@@ -651,19 +656,34 @@ function TwoStepModal({ onClose }: { onClose: () => void }) {
   const [otp, setOtp] = useState("");
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [codes, setCodes] = useState<string[]>();
+  const setup = useTwoStepSetup(true);
   const submit = async () => {
     setBusy(true);
     setError(undefined);
     try {
-      await peopleApi.enableTwoStep(otp);
+      const made = await peopleApi.enableTwoStep(otp);
       toast.success("2-step verification is on");
-      onClose();
+      if (made.length) setCodes(made);
+      else onClose();
     } catch (e) {
       setError(errorText(e));
     } finally {
       setBusy(false);
     }
   };
+  if (codes)
+    return (
+      <Modal
+        open
+        onOpenChange={(o) => !o && onClose()}
+        title="Save your backup codes"
+        description="Each works once, when you can't use your phone. They are not shown again."
+        footer={<Button onClick={onClose}>I saved them</Button>}
+      >
+        <BackupCodeList codes={codes} />
+      </Modal>
+    );
   return (
     <Modal
       open
@@ -685,7 +705,7 @@ function TwoStepModal({ onClose }: { onClose: () => void }) {
         <p className="rounded-card border border-line bg-subtle p-3 text-sm text-ink-3">
           Setup key{" "}
           <code className="font-mono font-semibold text-ink">
-            PEC4 DEMO 2468 10QX
+            {IS_API ? (setup.data?.secret ?? "…") : "PEC4 DEMO 2468 10QX"}
           </code>
         </p>
         <OtpField

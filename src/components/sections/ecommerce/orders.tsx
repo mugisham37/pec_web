@@ -60,6 +60,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { ecommerceApi, useQuery, type ApiError } from "@/data/api";
+import { useCursorList } from "@/hooks/use-cursor-list";
 import { today } from "@/data/clock";
 import {
   delayMinutes,
@@ -182,49 +183,32 @@ function useOrderMoves() {
 export function OrdersList() {
   const router = useRouter();
   const [q, setQ] = useQueryStates(SPEC);
-  const data = useQuery(() => ecommerceApi.listOrders(), []);
+  const csv = (v: string[]) => v.join(",") || undefined;
+  const board = q.view === "board";
+  const data = useCursorList(
+    ecommerceApi.pageOrders,
+    {
+      q: q.q.trim() || undefined,
+      status: board || q.status === "all" ? undefined : q.status,
+      payment: csv(q.payment),
+      area: csv(q.area),
+      rider: csv(q.rider),
+      board: board ? ("true" as const) : undefined,
+    },
+    // shortcut: the board shows the newest 100 live orders; page its columns past that.
+    board ? 100 : 12,
+  );
   const canCreate = useCan("ecommerce", "create", { department: "ecommerce" });
   const canEdit = useCan("ecommerce", "edit", { department: "ecommerce" });
   const moves = useOrderMoves();
-  const all = useMemo(
-    () =>
-      [...(data.data ?? [])].sort((a, b) =>
-        b.order.ref.localeCompare(a.order.ref),
-      ),
-    [data.data],
-  );
-  const needle = q.q.trim().toLowerCase();
-  const base = all.filter(
-    (v) =>
-      (!q.payment.length || q.payment.includes(payKey(v.order))) &&
-      (!q.area.length || q.area.includes(v.order.deliveryArea)) &&
-      (!q.rider.length || q.rider.includes(v.order.riderName ?? "")) &&
-      (!needle ||
-        [
-          v.order.ref,
-          v.customer?.name ?? "",
-          v.customer?.contact.phone ?? "",
-          v.order.deliveryArea,
-        ].some((x) => x.toLowerCase().includes(needle))),
-  );
+  const rows = data.table.data;
+  const counts = data.data?.counts ?? {};
   const count = (t: Tab) =>
-    t === "all"
-      ? base.length
-      : base.filter((v) =>
-          t === "cancelled"
-            ? v.order.status === "cancelled" || v.order.status === "returned"
-            : v.order.status === t,
-        ).length;
-  const rows = base.filter(
-    (v) =>
-      q.status === "all" ||
-      v.order.status === q.status ||
-      (q.status === "cancelled" && v.order.status === "returned"),
-  );
-  const pending = all.filter((v) => v.order.status === "pending").length;
-  const dispatched = all.filter((v) => v.order.status === "dispatched").length;
-  const delayed = all.filter((v) => v.delayed).length;
-  const areas = [...new Set(all.map((v) => v.order.deliveryArea))].sort();
+    t === "cancelled"
+      ? (counts.cancelled ?? 0) + (counts.returned ?? 0)
+      : (counts[t] ?? 0);
+  const summary = data.data?.summary;
+  const areas = data.data?.areas ?? [];
 
   const columns = useMemo(
     () =>
@@ -273,11 +257,13 @@ export function OrdersList() {
         }),
         col.accessor((v) => payKey(v.order), {
           id: "payment",
+          enableSorting: false,
           header: "Payment",
           cell: (c) => <PaymentChip order={c.row.original.order} />,
         }),
         col.accessor((v) => v.step, {
           id: "progress",
+          enableSorting: false,
           header: "Progress",
           cell: (c) =>
             c.row.original.order.status === "cancelled" ||
@@ -294,6 +280,7 @@ export function OrdersList() {
         }),
         col.accessor((v) => v.order.riderName ?? "", {
           id: "rider",
+          enableSorting: false,
           header: "Rider",
           cell: (c) =>
             c.getValue() ? (
@@ -315,14 +302,7 @@ export function OrdersList() {
     [],
   );
 
-  const boardItems = base
-    .filter(
-      (v) =>
-        v.order.status !== "cancelled" &&
-        v.order.status !== "returned" &&
-        (v.order.status !== "delivered" ||
-          (v.order.deliveredAt ?? "").slice(0, 10) === today()),
-    )
+  const boardItems = rows
     .map((v) => ({
       id: v.order.id,
       name: v.order.ref,
@@ -330,15 +310,14 @@ export function OrdersList() {
       v,
     }));
 
-  const panelV = q.order ? all.find((v) => v.order.ref === q.order) : undefined;
   return (
     <>
       <ListPage
         title="Orders"
-        count={data.data ? all.length : undefined}
+        count={summary?.all}
         description={
-          data.data
-            ? `${pending} pending · ${dispatched} dispatched · ${delayed} delayed`
+          summary
+            ? `${summary.pending} pending · ${summary.dispatched} dispatched · ${summary.delayed} delayed`
             : "Customer orders, payment and delivery"
         }
         error={data.error && !data.data ? data.error : undefined}
@@ -423,7 +402,7 @@ export function OrdersList() {
               value: q.view,
               onChange: (v) => setQ({ view: v }),
             }}
-            resultCount={data.data ? rows.length : undefined}
+            resultCount={data.total}
             noun="orders"
           />
         }
@@ -436,9 +415,11 @@ export function OrdersList() {
               onOpenChange={(o) => !o && setQ({ order: "" })}
               title={<span className="sr-only">Order {q.order}</span>}
               footer={
-                panelV ? (
-                  <OrderActions v={panelV} moves={moves} canEdit={canEdit} />
-                ) : undefined
+                <PanelActions
+                  orderRef={q.order}
+                  moves={moves}
+                  canEdit={canEdit}
+                />
               }
             >
               <OrderBody orderRef={q.order} moves={moves} />
@@ -448,13 +429,13 @@ export function OrdersList() {
       >
         {q.view === "board" ? (
           <KanbanPage
-            loading={data.loading && !data.data}
+            loading={data.table.loading}
             error={undefined}
             onRetry={data.retry}
             columns={BOARD}
             items={boardItems}
             onMove={(id, column) => {
-              const v = all.find((x) => x.order.id === id);
+              const v = rows.find((x) => x.order.id === id);
               if (!v) return;
               if (!canEdit) return notify.error("You can only view orders.");
               void moves.move(v, column as Order["status"]);
@@ -478,18 +459,16 @@ export function OrdersList() {
           />
         ) : (
           <DataTable
-            data={rows}
+            {...data.table}
             columns={columns}
             getRowId={(v) => v.order.id}
-            loading={data.loading && !data.data}
-            activeRowId={panelV?.order.id}
+            activeRowId={rows.find((v) => v.order.ref === q.order)?.order.id}
             onRowClick={(v) => setQ({ order: v.order.ref })}
             rowTone={(v) => (v.delayed ? "warning" : undefined)}
             mobileCard={(v) => <OrderMobileCard v={v} />}
-            pageSize={12}
             caption="Orders"
             empty={
-              all.length ? (
+              summary?.all ? (
                 <NoResultsState
                   icon={<ShoppingCartIcon />}
                   what="orders"
@@ -529,6 +508,22 @@ export function OrdersList() {
 }
 
 type Moves = ReturnType<typeof useOrderMoves>;
+
+/** Side-panel footer; reads the order itself, so deep links work for orders off the current page. */
+function PanelActions({
+  orderRef,
+  moves,
+  canEdit,
+}: {
+  orderRef: string;
+  moves: Moves;
+  canEdit: boolean;
+}) {
+  const q = useQuery(() => ecommerceApi.getOrder(orderRef), [orderRef]);
+  return q.data?.order.ref === orderRef ? (
+    <OrderActions v={q.data} moves={moves} canEdit={canEdit} />
+  ) : null;
+}
 
 /** Footer actions: Collect payment (unpaid) and the next step; COD can't be delivered unpaid. */
 function OrderActions({

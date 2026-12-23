@@ -1,5 +1,6 @@
 "use client";
 
+import { stageFile } from "@/data/remote/upload";
 import { format } from "date-fns";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -35,6 +36,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { UploadDropzone } from "@/components/ui/upload-dropzone";
 import { SimpleSelect } from "@/components/sections/finance/parts";
+import { AccountPicker } from "@/components/sections/shared/account-picker";
 import { at, today } from "@/data/clock";
 import type { PaymentMethod } from "@/domain/common";
 import { allocate, type Allocatable, type Allocation } from "@/lib/allocation";
@@ -476,6 +478,7 @@ export type RecordedPayment = CollectedPayment & {
   amount: number;
   date: string;
   allocation: Allocation;
+  accountId?: string;
 };
 
 /**
@@ -492,7 +495,10 @@ export function RecordPaymentForm({
   onSubmit,
   loading,
   defaultPhone,
+  autoAccount,
 }: {
+  /** Show the company account picker (api mode). */
+  autoAccount?: boolean;
   /** Prefills the MoMo / Airtel number (the payer's phone). */
   defaultPhone?: string;
   payer: string;
@@ -511,6 +517,8 @@ export function RecordPaymentForm({
   );
   const [date, setDate] = useState(today());
   const [busy, setBusy] = useState(false);
+  const [method, setMethod] = useState<PaymentMethod>(methods?.[0] ?? "momo");
+  const [accountId, setAccountId] = useState<string>();
   const value = amount ?? 0;
   const allocation = useMemo(
     () => (items ? allocate(value, items) : undefined),
@@ -527,7 +535,7 @@ export function RecordPaymentForm({
     if (!allocation || value <= 0 || error) return;
     setBusy(true);
     try {
-      await onSubmit({ ...p, amount: value, date, allocation });
+      await onSubmit({ ...p, amount: value, date, allocation, accountId });
     } catch (e) {
       notify.error("Couldn't record payment.", {
         description: errorText(e),
@@ -582,10 +590,16 @@ export function RecordPaymentForm({
         <PaymentCollector
           amount={error ? 0 : value}
           methods={methods}
+          method={method}
+          onMethodChange={(m) => {
+            setMethod(m);
+            setAccountId(undefined);
+          }}
           onCollected={submit}
           busy={busy}
           defaultPhone={defaultPhone}
         />
+        {autoAccount ? <AccountPicker method={method} value={accountId} onChange={setAccountId} /> : null}
       </section>
     </div>
   );
@@ -623,6 +637,7 @@ export function LedgerPaymentModal({
   defaultAccountId,
   accountLabel = "Paid from",
   method,
+  autoAccount,
   defaultMethod = "bank",
   date,
   reference,
@@ -646,6 +661,8 @@ export function LedgerPaymentModal({
   defaultAccountId?: string;
   accountLabel?: string;
   method?: boolean;
+  /** Method-filtered company account with an "Auto" default (api mode); instead of `account`. */
+  autoAccount?: boolean;
   defaultMethod?: PaymentMethod;
   /** Payment date (defaults to today, can't be in the future). */
   date?: boolean;
@@ -662,6 +679,7 @@ export function LedgerPaymentModal({
   );
   const [m, setM] = useState<PaymentMethod>(defaultMethod);
   const [day, setDay] = useState(today());
+  const [picked, setPicked] = useState<string>();
   const [ref, setRef] = useState("");
   const [text, setText] = useState("");
   const [file, setFile] = useState("");
@@ -697,6 +715,7 @@ export function LedgerPaymentModal({
       await onSubmit({
         amount: value,
         ...(account && { accountId }),
+        ...(autoAccount && { accountId: picked }),
         ...(method && { method: m }),
         ...(date && { date: day }),
         ...(reference && { reference: ref.trim() }),
@@ -767,7 +786,10 @@ export function LedgerPaymentModal({
                 <SimpleSelect
                   id={`${id}-method`}
                   value={m}
-                  onChange={setM}
+                  onChange={(v) => {
+                    setM(v);
+                    setPicked(undefined);
+                  }}
                   options={LEDGER_METHODS.map((x) => ({ value: x, label: METHOD_LABEL[x] }))}
                 />
               </FormField>
@@ -783,6 +805,7 @@ export function LedgerPaymentModal({
             ) : null}
           </div>
         ) : null}
+        {autoAccount ? <AccountPicker method={m} value={picked} onChange={setPicked} /> : null}
         {reference ? (
           <FormField
             label="Reference"
@@ -822,7 +845,7 @@ export function LedgerPaymentModal({
               accept="application/pdf,image/*"
               maxSize={20 * 1024 * 1024}
               hint="PDF or photo, up to 20 MB"
-              onFiles={(fs) => fs[0] && setFile(fs[0].name)}
+              onFiles={(fs) => fs[0] && setFile(stageFile(fs[0]))}
               onReject={() => notify.error("Upload failed — file larger than 20 MB")}
             />
           </FormField>

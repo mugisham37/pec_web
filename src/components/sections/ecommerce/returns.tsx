@@ -50,6 +50,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ecommerceApi, useQuery, type ApiError } from "@/data/api";
+import { useCursorList } from "@/hooks/use-cursor-list";
 import type { InspectInput } from "@/data/api/ecommerce";
 import type { ReturnView } from "@/data/selectors/ecommerce";
 import type { Return } from "@/domain/ecommerce";
@@ -105,30 +106,15 @@ const col = createColumnHelper<typeof dataTableFeatures, ReturnView>();
 /** S32 returns: KPIs, status chips, table; ?ret= opens inspect & refund; ?new=ORD opens New return. */
 export function ReturnsList() {
   const [q, setQ] = useQueryStates(SPEC);
-  const data = useQuery(() => ecommerceApi.listReturns(), []);
+  const data = useCursorList(ecommerceApi.pageReturns, {
+    q: q.q.trim() || undefined,
+    status: q.status === "all" ? undefined : q.status,
+  });
   const canCreate = useCan("ecommerce", "create", { department: "ecommerce" });
   const d = data.data;
-  const all = useMemo(
-    () =>
-      [...(d?.returns ?? [])].sort((a, b) =>
-        b.ret.ref.localeCompare(a.ret.ref),
-      ),
-    [d],
-  );
-  const needle = q.q.trim().toLowerCase();
-  const base = all.filter(
-    (v) =>
-      !needle ||
-      [
-        v.ret.ref,
-        v.order.ref,
-        v.customer?.name ?? "",
-        ...v.items.map((i) => i.product.name),
-      ].some((x) => x.toLowerCase().includes(needle)),
-  );
-  const rows = base.filter((v) => inTab(v.ret, q.status));
+  const rows = data.table.data;
   const m = d?.month;
-  const waiting = all.filter((v) => inTab(v.ret, "review")).length;
+  const waiting = d?.waiting ?? 0;
   const columns = useMemo(
     () =>
       col.columns([
@@ -164,11 +150,13 @@ export function ReturnsList() {
         }),
         col.accessor((v) => v.units, {
           id: "items",
+          enableSorting: false,
           header: "Items",
           meta: { numeric: true, hideBelow: "md" },
         }),
         col.accessor((v) => v.ret.reason, {
           id: "reason",
+          enableSorting: false,
           header: "Reason",
           cell: (c) => <Chip tone="neutral">{REASON_LABEL[c.getValue()]}</Chip>,
           meta: { hideBelow: "md" },
@@ -273,14 +261,14 @@ export function ReturnsList() {
             options: TABS.map((t) => ({
               value: t,
               label: TAB_LABEL[t],
-              count: base.filter((v) => inTab(v.ret, t)).length,
+              count: d?.counts[t] ?? 0,
               tone: t === "review" ? ("warning" as const) : undefined,
             })),
             value: q.status,
             onChange: (v) => setQ({ status: v }),
             label: "Status",
           }}
-          resultCount={d ? rows.length : undefined}
+          resultCount={data.total}
           noun="returns"
         />
       }
@@ -308,14 +296,12 @@ export function ReturnsList() {
       }
     >
       <DataTable
-        data={rows}
+        {...data.table}
         columns={columns}
         getRowId={(v) => v.ret.id}
-        loading={data.loading && !d}
         onRowClick={(v) => setQ({ ret: v.ret.ref })}
-        activeRowId={all.find((v) => v.ret.ref === q.ret)?.ret.id}
+        activeRowId={rows.find((v) => v.ret.ref === q.ret)?.ret.id}
         rowTone={(v) => (inTab(v.ret, "review") ? "warning" : undefined)}
-        pageSize={15}
         caption="Returns"
         mobileCard={(v) => (
           <div className="flex flex-col gap-1.5">
@@ -334,7 +320,7 @@ export function ReturnsList() {
           </div>
         )}
         empty={
-          all.length ? (
+          q.q || q.status !== "all" ? (
             <NoResultsState
               icon={<RotateCcwIcon />}
               what="returns"

@@ -65,7 +65,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { financeApi, useDb, useQuery } from "@/data/api";
+import { financeApi, useQuery } from "@/data/api";
+import { useCursorList } from "@/hooks/use-cursor-list";
 import type { InvoiceDraft } from "@/data/api/finance";
 import { addDays, daysBetween, today } from "@/data/clock";
 import { invoiceState, type InvoiceState } from "@/data/selectors/finance";
@@ -81,8 +82,7 @@ import {
   invoiceStateLabel,
   KPI_STRIP,
   SimpleSelect,
-  usePhoneMoney,
-} from "./parts";
+  usePhoneMoney, useFinanceRefs } from "./parts";
 
 /** Unfilled amounts read "—", not 0. */
 const orDash = (n: number) => (n ? formatRWF(n) : "—");
@@ -117,28 +117,10 @@ export function InvoicesList() {
   const router = useRouter();
   const { money, full } = usePhoneMoney();
   const [q, setQ] = useQueryStates(SPEC);
-  const data = useQuery(() => financeApi.listInvoices(), []);
+  const data = useCursorList(financeApi.pageInvoices, { q: q.q.trim() || undefined, tab: q.status });
   const canCreate = useCan("invoices", "create");
-  const all = useMemo(
-    () =>
-      [...(data.data ?? [])].sort((a, b) =>
-        b.invoice.ref.localeCompare(a.invoice.ref),
-      ),
-    [data.data],
-  );
-  const needle = q.q.trim().toLowerCase();
-  const base = all.filter(
-    (r) =>
-      !needle ||
-      `${r.invoice.ref} ${r.invoice.customer.name}`
-        .toLowerCase()
-        .includes(needle),
-  );
-  const inTab = (r: Row, s: StatusFilter) =>
-    s === "all" || r.state === s || (s === "issued" && r.state === "overdue");
-  const rows = base.filter((r) => inTab(r, q.status));
-  const open = all.filter((r) => r.state === "issued" || r.state === "overdue");
-  const overdue = all.filter((r) => r.state === "overdue");
+  const rows = data.table.data;
+  const kpi = data.data?.summary;
   const columns = useMemo(
     () =>
       col.columns([
@@ -195,7 +177,6 @@ export function InvoicesList() {
       ]),
     [],
   );
-  const sum = (rs: Row[]) => rs.reduce((s, r) => s + r.totals.total, 0);
   return (
     <ListPage
       title="Invoices & bills"
@@ -233,26 +214,26 @@ export function InvoicesList() {
             <KpiCard
               label="Owed to us"
               icon={<WalletIcon />}
-              value={money(sum(open))}
-              valueTitle={full(sum(open))}
+              value={money(kpi!.open.amount)}
+              valueTitle={full(kpi!.open.amount)}
               unit="RWF"
-              sub={`${open.length} open invoice${open.length === 1 ? "" : "s"}`}
+              sub={`${kpi!.open.count} open invoice${kpi!.open.count === 1 ? "" : "s"}`}
               href="/finance/invoices?status=issued"
             />
             <KpiCard
               label="Overdue"
               icon={<ClockIcon />}
-              tone={overdue.length ? "danger" : undefined}
-              value={money(sum(overdue))}
-              valueTitle={full(sum(overdue))}
+              tone={kpi!.overdue.count ? "danger" : undefined}
+              value={money(kpi!.overdue.amount)}
+              valueTitle={full(kpi!.overdue.amount)}
               unit="RWF"
-              sub={`${overdue.length} invoice${overdue.length === 1 ? "" : "s"}`}
+              sub={`${kpi!.overdue.count} invoice${kpi!.overdue.count === 1 ? "" : "s"}`}
               href="/finance/invoices?status=overdue"
             />
             <KpiCard
               label="Drafts"
               icon={<FileTextIcon />}
-              value={all.filter((r) => r.state === "draft").length}
+              value={kpi!.drafts}
               format={String}
               sub="not issued yet"
               href="/finance/invoices?status=draft"
@@ -271,26 +252,24 @@ export function InvoicesList() {
             options: STATUSES.map((s) => ({
               value: s,
               label: STATUS_LABEL[s],
-              count: base.filter((r) => inTab(r, s)).length,
+              count: data.data?.counts[s],
               tone: s === "overdue" ? ("warning" as const) : undefined,
             })),
             value: q.status,
             onChange: (v) => setQ({ status: v }),
             label: "Status",
           }}
-          resultCount={data.data ? rows.length : undefined}
+          resultCount={data.total}
           noun="invoices"
         />
       }
     >
       <DataTable
-        data={rows}
+        {...data.table}
         columns={columns}
         getRowId={(r) => r.invoice.id}
-        loading={data.loading && !data.data}
         onRowClick={(r) => router.push(`/finance/invoices/${r.invoice.ref}`)}
         rowTone={(r) => (r.state === "overdue" ? "danger" : undefined)}
-        pageSize={20}
         caption="Invoices"
         mobileCard={(r) => (
           <div className="flex flex-col gap-1.5">
@@ -387,7 +366,7 @@ const PAY_DEFAULT: Pay = { bank: true, momo: true };
 /** S40 invoice editor: four sections + live preview, autosaved; Issue & send locks it with an EBM number. */
 export function InvoiceEditor({ invoiceRef }: { invoiceRef: string }) {
   const router = useRouter();
-  const db = useDb();
+  const billable = useQuery(() => financeApi.getBillingParties(), []);
   const res = useQuery(() => financeApi.getInvoice(invoiceRef), [invoiceRef]);
   const canIssue = useCan("transactions", "create");
   const [form, setForm] = useState<InvoiceDraft>();
@@ -416,23 +395,16 @@ export function InvoiceEditor({ invoiceRef }: { invoiceRef: string }) {
     1000,
   );
   const parties: Party[] = useMemo(
-    () => [
-      ...db.customers
-        .filter((c) => c.kind === "company")
-        .map((c) => ({
-          id: `c:${c.id}`,
-          name: c.name,
-          meta: c.tin ? `TIN ${c.tin}` : "Customer",
-        })),
-      ...db.tenants
-        .filter((t) => t.kind === "company")
-        .map((t) => ({
-          id: `t:${t.id}`,
-          name: t.name,
-          meta: t.tin ? `TIN ${t.tin} · Tenant` : "Tenant",
-        })),
-    ],
-    [db.customers, db.tenants],
+    () =>
+      (billable.data ?? []).map((p) => ({
+        id: `${p.type}:${p.id}`,
+        name: p.name,
+        meta:
+          p.type === "tenant"
+            ? p.tin ? `TIN ${p.tin} · Tenant` : "Tenant"
+            : p.tin ? `TIN ${p.tin}` : "Customer",
+      })),
+    [billable.data],
   );
   if (res.error && !res.data)
     return (
@@ -456,21 +428,18 @@ export function InvoiceEditor({ invoiceRef }: { invoiceRef: string }) {
   const terms = String(daysBetween(form.issueDate, form.dueDate));
   const termValue = TERMS.some((t) => t.value === terms) ? terms : "custom";
   const pick = (id: string) => {
-    const [kind, rid] = id.split(":");
-    const c = kind === "c" ? db.customers.find((x) => x.id === rid) : undefined;
-    const t = kind === "t" ? db.tenants.find((x) => x.id === rid) : undefined;
-    const p = c ?? t;
+    const p = billable.data?.find((x) => `${x.type}:${x.id}` === id);
     if (!p) return;
     set({
       customer: {
         name: p.name,
         tin: p.tin,
-        email: p.contact.email,
-        phone: p.contact.phone,
-        address: c?.address,
-        link: { type: kind === "c" ? "customer" : "tenant", id: p.id },
+        email: p.email,
+        phone: p.phone,
+        address: p.address,
+        link: { type: p.type, id: p.id },
       },
-      ...(t && { departmentId: "real-estate" }),
+      ...(p.type === "tenant" && { departmentId: "real-estate" }),
     });
   };
   const sendVia = [
@@ -486,6 +455,8 @@ export function InvoiceEditor({ invoiceRef }: { invoiceRef: string }) {
   const issue = async () => {
     setBusy(true);
     try {
+      await financeApi.saveInvoiceDraft(inv.id, form);
+      // The autosave may still be waiting: issue what is on screen.
       await financeApi.saveInvoiceDraft(inv.id, form);
       const r = await financeApi.issueInvoice(inv.id, sendVia);
       notify.success(
@@ -1114,7 +1085,7 @@ export function PrintInvoice({ invoiceRef }: { invoiceRef: string }) {
 /** Issued / paid / void invoice: the document, payment and history. Drafts open the editor. */
 export function InvoicePage({ invoiceRef }: { invoiceRef: string }) {
   const router = useRouter();
-  const db = useDb();
+  const db = useFinanceRefs();
   const res = useQuery(() => financeApi.getInvoice(invoiceRef), [invoiceRef]);
   const canAct = useCan("transactions", "create");
   const [modal, setModal] = useState<"pay" | "void">();
@@ -1283,7 +1254,7 @@ export function InvoicePage({ invoiceRef }: { invoiceRef: string }) {
           value: a.id,
           label: `${a.name} ${a.numberMasked}`,
         }))}
-        defaultAccountId="acc-bk-main"
+        defaultAccountId={(db.accounts.find((a) => a.id === "acc-bk-main") ?? db.accounts.find((a) => a.kind === "bank"))?.id}
         accountLabel="Paid into"
         onSubmit={async (p) => {
           await financeApi.recordInvoicePayment(inv.id, p.accountId!);

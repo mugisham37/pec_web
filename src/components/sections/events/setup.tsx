@@ -1938,7 +1938,7 @@ function DocumentsStep({
         hint="PDF, JPG, PNG or DOCX, up to 10 MB each"
         onFiles={(files) => {
           for (const f of files)
-            void eventsApi.addEventDocument(slug!, f.name, f.size).then(
+            void eventsApi.addEventDocument(slug!, f.name, f.size, f).then(
               () => notify.success(`${f.name} uploaded`),
               (e) =>
                 notify.error(`Couldn't upload ${f.name}.`, {

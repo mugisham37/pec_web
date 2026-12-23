@@ -1,5 +1,6 @@
 "use client";
 
+import { useOrgDb } from "@/data/api/org-db";
 import { MonitorIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -20,7 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { profileApi, useDb } from "@/data/api";
+import { profileApi } from "@/data/api";
 import {
   preferencesOf,
   startPages,
@@ -40,7 +41,7 @@ const LABELS: Record<keyof DisplayPrefs, string> = {
 /** S58 `/profile/display`: language, start page, density, motion. */
 export function DisplayPrefsPage() {
   const { user } = useSession();
-  const db = useDb();
+  const db = useOrgDb();
   if (!user) return null;
   return <Display key={user.id} user={user} initial={preferencesOf(db, user).display} />;
 }

@@ -101,6 +101,11 @@ type DataTableProps<T extends RowData> = {
   pageCount?: number;
   page?: number;
   onPageChange?: (page: number) => void;
+  /** Server sort: controlled, `data` arrives already sorted (use with `useCursorList`). */
+  sorting?: SortingState;
+  onSortingChange?: (s: SortingState) => void;
+  /** Server cursor pagination: previous/next without a page count. */
+  cursor?: { hasPrev: boolean; hasNext: boolean; onPrev: () => void; onNext: () => void };
 };
 
 /**
@@ -133,8 +138,12 @@ export function DataTable<T extends RowData>({
   pageCount: controlledPageCount,
   page: controlledPage,
   onPageChange,
+  sorting: serverSorting,
+  onSortingChange,
+  cursor,
 }: DataTableProps<T>) {
-  const [sorting, setSorting] = useState<SortingState>(initialSorting);
+  const [localSorting, setSorting] = useState<SortingState>(initialSorting);
+  const sorting = serverSorting ?? localSorting;
   const [localPage, setLocalPage] = useState(0);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const selectable = Boolean(onSelectionChange);
@@ -172,7 +181,12 @@ export function DataTable<T extends RowData>({
     columns: selectable ? [selectColumn, ...columns] : columns,
     getRowId,
     state: { sorting, rowSelection: selection ?? {} },
-    onSortingChange: setSorting,
+    manualSorting: Boolean(onSortingChange),
+    onSortingChange: (updater: SortingState | ((old: SortingState) => SortingState)) => {
+      const next = typeof updater === "function" ? updater(sorting) : updater;
+      if (onSortingChange) onSortingChange(next);
+      else setSorting(next);
+    },
     onRowSelectionChange: (
       updater:
         RowSelectionState | ((old: RowSelectionState) => RowSelectionState),
@@ -490,7 +504,23 @@ export function DataTable<T extends RowData>({
       {pageCount > 1 && !loading ? (
         <TablePager page={page} pageCount={pageCount} onPage={setPage} />
       ) : null}
+      {cursor && !loading ? <CursorPager {...cursor} className="border-t border-line px-4 py-2.5" /> : null}
     </div>
+  );
+}
+
+/** Previous/next for a server cursor list; also under card grids. */
+export function CursorPager({ hasPrev, hasNext, onPrev, onNext, className }: { hasPrev: boolean; hasNext: boolean; onPrev: () => void; onNext: () => void; className?: string }) {
+  if (!hasPrev && !hasNext) return null;
+  return (
+    <nav aria-label="Pagination" className={cn("flex justify-end gap-1", className)}>
+      <Button variant="outline" size="icon-sm" aria-label="Previous page" disabled={!hasPrev} onClick={onPrev}>
+        <ChevronLeftIcon />
+      </Button>
+      <Button variant="outline" size="icon-sm" aria-label="Next page" disabled={!hasNext} onClick={onNext}>
+        <ChevronRightIcon />
+      </Button>
+    </nav>
   );
 }
 

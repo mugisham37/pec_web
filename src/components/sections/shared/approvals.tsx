@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpsDb } from "@/data/api/ops-db";
 import { CheckIcon, ClockIcon, ShieldCheckIcon, XIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useCheck, useSession } from "@/components/auth/session";
@@ -25,7 +26,7 @@ import {
 } from "@/components/ui/tooltip";
 import { kigaliDate, today } from "@/data/clock";
 import { dueState } from "@/lib/due";
-import { operationsApi, realEstateApi, useDb, useMutation } from "@/data/api";
+import { operationsApi, realEstateApi, useMutation } from "@/data/api";
 import { Checkbox } from "@/components/ui/checkbox";
 import { accountBalance } from "@/data/selectors/finance";
 import { can } from "@/domain/permissions";
@@ -82,7 +83,7 @@ export function ApprovalRow({
   /** Always stack (narrow containers like a SidePanel). */
   stacked?: boolean;
 }) {
-  const db = useDb();
+  const db = useOpsDb();
   const { user } = useSession();
   const next = nextStep(db, a);
   const ctx = { department: a.departmentId, requesterId: a.requesterId };
@@ -193,6 +194,9 @@ export function ApprovalRow({
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-4">
             <MonoRef value={a.subject.ref} />
             <span>{requester}</span>
+            {"details" in db && db.details.get(a.subject.id)?.counterparty ? (
+              <span>{db.details.get(a.subject.id)!.counterparty}</span>
+            ) : null}
             <span
               className={cn(
                 "inline-flex items-center gap-1",
@@ -521,7 +525,7 @@ const firstOf = (n?: string) => n?.split(" ")[0] ?? "The requester";
  * step remains), or a stand-in for an absent approver (lower limit, never own requests).
  */
 export function useDecisionRights(a: Approval) {
-  const db = useDb();
+  const db = useOpsDb();
   const { user } = useSession();
   const later = nextStep(db, a);
   const ctx = { department: a.departmentId, requesterId: a.requesterId };
@@ -619,7 +623,7 @@ export function ApprovalDecisionSheet({
   onDone?: (decision: "approved" | "rejected" | "changes-requested") => void;
   initialNote?: string;
 }) {
-  const db = useDb();
+  const db = useOpsDb();
   const online = useOnline();
   const rights = useDecisionRights(a);
   const decide = useMutation(operationsApi.decideApproval);

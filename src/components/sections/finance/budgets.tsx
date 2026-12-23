@@ -27,9 +27,8 @@ import { ProgressBar } from "@/components/ui/progress-bar";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Textarea } from "@/components/ui/textarea";
 import { Callout } from "@/components/ui/feedback";
-import { financeApi, useDb, useQuery } from "@/data/api";
+import { eventsApi, financeApi, useQuery } from "@/data/api";
 import { daysBetween, kigaliDate, today } from "@/data/clock";
-import { eventMoney } from "@/data/selectors/events";
 import type { BudgetChange } from "@/data/api/finance";
 import type { budgetOverview } from "@/data/selectors/finance-views";
 import type { DepartmentId } from "@/domain/common";
@@ -327,17 +326,20 @@ export function BudgetsPage({ fiscalYear }: { fiscalYear: string }) {
 
 /** S44 "Event money": next event's ticket sales so far vs costs (spent + committed), and the break-even gap. */
 function EventMoneyCard() {
-  const db = useDb();
   const day = today();
-  const ev =
-    db.events
-      .filter((e) => e.status !== "cancelled" && kigaliDate(e.startsAt) >= day)
-      .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0] ??
-    db.events
-      .filter((e) => e.status !== "cancelled")
-      .sort((a, b) => b.startsAt.localeCompare(a.startsAt))[0];
-  if (!ev) return null;
-  const m = eventMoney(db, ev.id, day);
+  const next = useQuery(async () => {
+    try {
+      const rows = (await eventsApi.listEvents()).map((r) => r.event);
+      const live = rows.filter((e) => e.status !== "cancelled");
+      // listEvents is sorted by start: the next one, else the last one.
+      const pick = live.find((e) => kigaliDate(e.startsAt) >= day) ?? live.at(-1);
+      return pick ? await eventsApi.getEvent(pick.slug) : null;
+    } catch {
+      return null; // no access to events: no card
+    }
+  }, [day]);
+  if (!next.data) return null;
+  const { event: ev, money: m } = next.data;
   const sales = m.totalIncome;
   const costs = m.spent + m.costs.reduce((a, c) => a + c.pending, 0);
   const gap = costs - sales;

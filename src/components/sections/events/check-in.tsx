@@ -317,7 +317,9 @@ export function CheckInScreen({ slug }: { slug: string }) {
         event.id,
         queue.map((q) => ({ code: q.code, gate: q.gate, at: q.at, deviceId: q.deviceId, ticketId: q.ticketId })),
       );
-      setQueue([]);
+      // Keep scans made while this request was running.
+      setQueue((now) => now.filter((x) => !queue.includes(x)));
+      if (r.rejected.length) toast.error(`Rejected: ${r.rejected.join(", ")}`, { duration: Infinity });
       for (const c of r.conflicts)
         toast.warning(
           `${c.code} was also checked in at ${c.other.gate} (${hm(c.other.at)}). Flagged for review.`,
@@ -343,7 +345,8 @@ export function CheckInScreen({ slug }: { slug: string }) {
   const scan = useCallback(
     async (raw: string, opts: { allowGate?: boolean } = {}) => {
       if (!event || !list) return;
-      const code = raw.trim().toUpperCase();
+      // QR payloads are case-sensitive; typed codes are not.
+      const code = raw.trim().startsWith("PEC1.") ? raw.trim() : raw.trim().toUpperCase();
       if (!code) return;
       setBusy(true);
       let r: VerdictResult;
@@ -582,6 +585,7 @@ export function CheckInScreen({ slug }: { slug: string }) {
             onClick={() =>
               void eventsApi.openDoors(event.id).then(() => {
                 ctx.retry();
+                void loadList();
                 notify.success("Doors are open. Scanning has started.");
                 setResult(undefined);
               })
@@ -590,9 +594,9 @@ export function CheckInScreen({ slug }: { slug: string }) {
             <DoorOpenIcon /> Open doors now
           </Button>
         ) : null}
-        {result.verdict === "already-used" && ctx.data.supervisor ? (
+        {result.verdict === "already-used" && ctx.data.supervisor?.phone ? (
           <Button size="lg" variant="secondary" asChild>
-            <a href={`tel:${ctx.data.supervisor.phone ?? ""}`}>
+            <a href={`tel:${ctx.data.supervisor.phone}`}>
               <PhoneIcon /> Call supervisor
             </a>
           </Button>

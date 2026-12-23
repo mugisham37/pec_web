@@ -76,7 +76,6 @@ import {
 } from "@/components/ui/tooltip";
 import {
   realEstateApi,
-  useDb,
   useMutation,
   useQuery,
   type ApiError,
@@ -843,6 +842,7 @@ function BuyerPaymentModal({
       defaultAmount={owed}
       amountHelper="Held for the seller: posted to Buyer funds held (2610), not PEC income."
       method
+      autoAccount
       reference={{ placeholder: "Bank transfer or receipt number" }}
       onSubmit={async (p) => {
         const r = await realEstateApi.recordBuyerPayment(
@@ -850,6 +850,7 @@ function BuyerPaymentModal({
           p.amount,
           p.reference ?? "",
           p.method,
+          p.accountId,
         );
         notify.success(
           `Buyer payment of ${formatRWF(p.amount, true)} recorded · ${r.receipt}`,
@@ -1021,7 +1022,6 @@ function NewListingModal({
 
 /** /real-estate/sales/[ref]: stage tracker, the next step, buyer payments, commission and history. */
 export function DealDetail({ dealRef }: { dealRef: string }) {
-  const db = useDb();
   const q = useQuery(() => realEstateApi.getDeal(dealRef), [dealRef]);
   const canEdit = useCan("real-estate", "edit", { department: "real-estate" });
   const [move, setMove] = useState<DealStage>();
@@ -1048,9 +1048,7 @@ export function DealDetail({ dealRef }: { dealRef: string }) {
   const d = v.deal;
   const step = nextStep(d);
   const owed = (d.agreedPrice ?? d.price) - d.paid;
-  const receipts = db.transactions.filter(
-    (t) => t.source?.type === "deal" && t.source.id === d.id,
-  );
+  const receipts = v.receipts;
   const at = DEAL_FLOW.indexOf(d.stage);
   const primary =
     !canEdit ||

@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpsDb } from "@/data/api/ops-db";
 import {
   ArrowLeftIcon,
   BellRingIcon,
@@ -28,7 +29,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
 import { MoneyField } from "@/components/ui/money-field";
 import { UploadDropzone } from "@/components/ui/upload-dropzone";
-import { receiptsApi, useDb, useMutation, useQuery } from "@/data/api";
+import { receiptsApi, useMutation, useQuery } from "@/data/api";
 import type { Receipt, Requisition } from "@/domain";
 import { useOnline } from "@/hooks/use-online";
 import {
@@ -521,7 +522,7 @@ export function ReceiptReminderButton({
   r: Requisition;
   className?: string;
 }) {
-  const db = useDb();
+  const db = useOpsDb();
   const [open, setOpen] = useState(false);
   const requester = db.users.find((u) => u.id === r.requesterId);
   return (

@@ -1,5 +1,6 @@
 "use client";
 
+import { useOrgDb } from "@/data/api/org-db";
 import {
   CalendarClockIcon,
   LandmarkIcon,
@@ -24,7 +25,7 @@ import { IsoDatePicker } from "@/components/ui/date-picker";
 import { Callout } from "@/components/ui/feedback";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
-import { settingsApi, useDb, useQuery } from "@/data/api";
+import { settingsApi, useQuery } from "@/data/api";
 import { addDays, today } from "@/data/clock";
 import { ratesAt, type TaxRateVersion } from "@/domain/payroll";
 import { useDirtyForm } from "@/hooks/use-dirty-form";
@@ -134,7 +135,7 @@ function PercentField({
 }
 
 function TaxSettings({ versions }: { versions: TaxRateVersion[] }) {
-  const db = useDb();
+  const db = useOrgDb();
   const canEdit = useCan("settings.taxes", "edit");
   const ro = !canEdit;
   const current = ratesAt(versions, today());

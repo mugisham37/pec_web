@@ -36,9 +36,9 @@ import {
 import { Banner } from "@/components/ui/feedback";
 import { DeltaChip } from "@/components/ui/indicators";
 import { Skeleton } from "@/components/ui/skeleton";
-import { financeApi, useDb, useQuery } from "@/data/api";
-import { now, periodEnd, today } from "@/data/clock";
-import { taxDeadlines, taxHref, taxLabel } from "@/data/selectors/company";
+import { complianceApi, financeApi, useQuery } from "@/data/api";
+import { addDays, now, periodEnd, today } from "@/data/clock";
+import { taxHref, taxLabel } from "@/data/selectors/company";
 import { greeting } from "@/data/selectors/home";
 import { notify } from "@/lib/feedback";
 import {
@@ -89,7 +89,6 @@ export function FinanceOverview() {
   const { user } = useSession();
   const { phone, money, full } = usePhoneMoney();
   const router = useRouter();
-  const db = useDb();
   const [q, setQ] = useQueryStates(SPEC);
   const period: PeriodValue = { grain: q.period, anchor: q.date };
   const cur = periodRange(period);
@@ -109,7 +108,13 @@ export function FinanceOverview() {
       timeZone: "Africa/Kigali",
     }),
   );
-  const taxes = taxDeadlines(db).slice(0, 4);
+  const hub = useQuery(() => complianceApi.getTaxesHub().catch(() => null), []);
+  const horizon = addDays(today(), 60);
+  const taxes = (hub.data?.rows ?? [])
+    .filter((r) => r.taxReturn.status !== "paid" && r.taxReturn.dueDate <= horizon)
+    .sort((a, b) => a.taxReturn.dueDate.localeCompare(b.taxReturn.dueDate))
+    .slice(0, 4)
+    .map((r) => ({ taxReturn: r.taxReturn, amount: r.taxReturn.filedAmount ?? r.amount, estimate: r.taxReturn.status === "draft" }));
   const closed = d?.closedTo;
 
   const exportPdf = () =>

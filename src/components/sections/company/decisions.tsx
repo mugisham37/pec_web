@@ -34,7 +34,8 @@ import { Chip } from "@/components/ui/chip";
 import { Banner } from "@/components/ui/feedback";
 import { Money, MonoRef } from "@/components/ui/money";
 import { KeyValueRow } from "@/components/ui/rows";
-import { homeApi, useDb, useQuery } from "@/data/api";
+import { homeApi, useQuery } from "@/data/api";
+import { useOpsDb } from "@/data/api/ops-db";
 import { daysBetween, kigaliDate, today } from "@/data/clock";
 import { approvalHref } from "@/data/selectors/home";
 import {
@@ -85,7 +86,7 @@ function waiting(a: Approval) {
  */
 export function DecisionQueuePanel({ className }: { className?: string }) {
   const { user } = useSession();
-  const db = useDb();
+  const db = useOpsDb();
   const q = useQuery(() => homeApi.listDecisionQueue(), []);
   const [openId, open, close] = usePanelParam("approval");
   const mine = new Set(approvalsFor(db, user).map((a) => a.id));
@@ -200,7 +201,7 @@ export function ApprovalDetailPanel({
   onClose: () => void;
   onNext?: () => void;
 }) {
-  const db = useDb();
+  const db = useOpsDb();
   const a = approvalId
     ? db.approvals.find((x) => x.id === approvalId)
     : undefined;

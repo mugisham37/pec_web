@@ -39,12 +39,11 @@ import { MoneyField } from "@/components/ui/money-field";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { financeApi, useDb, useQuery } from "@/data/api";
+import { ecommerceApi, financeApi, useQuery } from "@/data/api";
 import type { BillPatch } from "@/data/api/finance";
 import { addDays, today } from "@/data/clock";
-import { accountBalance, billTotal } from "@/data/selectors/finance";
+import { billTotal } from "@/data/selectors/finance";
 import {
-  billsOwed,
   EBM_PATTERN,
   type BillView,
 } from "@/data/selectors/finance-views";
@@ -57,13 +56,13 @@ import { parseAsEnum, parseAsString, useQueryStates } from "@/lib/url-state";
 import { guardPanel } from "@/lib/panel-guard";
 import { cn } from "@/lib/utils";
 import { MONEY_TABS } from "./invoices";
+import { useCursorList } from "@/hooks/use-cursor-list";
 import {
   BillStatusChip,
   billStatusLabel,
   categoryOptions,
   DEPT_OPTIONS,
-  SimpleSelect,
-} from "./parts";
+  SimpleSelect, useFinanceRefs } from "./parts";
 
 const VIEWS = [
   "to-review",
@@ -90,21 +89,13 @@ const col = createColumnHelper<typeof dataTableFeatures, Bill>();
 
 /** S41 supplier bills: review captured bills, approve within limit, schedule or pay (?bill= opens the review panel). */
 export function BillsList() {
-  const db = useDb();
   const [q, setQ] = useQueryStates(SPEC);
-  const data = useQuery(() => financeApi.getBills(q.status), [q.status]);
+  const data = useCursorList(financeApi.pageBills, { view: q.status, q: q.q.trim() || undefined });
   const [sel, setSel] = useState<Record<string, true>>({});
   const [upload, setUpload] = useState(false);
   const d = data.data;
-  const needle = q.q.trim().toLowerCase();
-  const rows = (d?.rows ?? []).filter(
-    (b) =>
-      !needle ||
-      `${b.supplierName} ${b.supplierRef ?? ""} ${b.ref} ${b.description}`
-        .toLowerCase()
-        .includes(needle),
-  );
-  const owed = billsOwed(db);
+  const rows = data.table.data;
+  const owed = d?.summary.owed;
   // Desktop opens the first bill waiting for review (S41 design), once per visit so closing sticks.
   const firstReview = q.status === "to-review" && !q.bill ? rows[0]?.ref : undefined;
   const [billDirty, setBillDirty] = useState(false);
@@ -166,7 +157,7 @@ export function BillsList() {
             numeric: true,
             footer: (
               <span className="tabular-nums">
-                {formatRWF(rows.reduce((s, b) => s + billTotal(b), 0))}
+                {formatRWF(d?.summary.total ?? 0)}
               </span>
             ),
           },
@@ -224,19 +215,19 @@ export function BillsList() {
           <div>
             <p className="text-sm text-ink-3">We owe</p>
             <p className="text-lg font-semibold tabular-nums md:text-2xl">
-              {formatRWF(owed.total)}
+              {formatRWF(owed?.total ?? 0)}
             </p>
           </div>
           <div className="bg-warning-soft/60 -my-4 py-4 max-md:-mx-3 max-md:px-3 md:-mx-5 md:px-5">
             <p className="text-sm text-ink-3">Due this week</p>
             <p className="text-lg font-semibold text-warning tabular-nums md:text-2xl">
-              {formatRWF(owed.thisWeek)}
+              {formatRWF(owed?.thisWeek ?? 0)}
             </p>
           </div>
           <div>
             <p className="text-sm text-ink-3">Later</p>
             <p className="text-lg font-semibold tabular-nums md:text-2xl">
-              {formatRWF(owed.later)}
+              {formatRWF(owed?.later ?? 0)}
             </p>
           </div>
         </SummaryStrip>
@@ -281,7 +272,7 @@ export function BillsList() {
             onChange: (v) => (setSel({}), setQ({ status: v })),
             label: "Status",
           }}
-          resultCount={d ? rows.length : undefined}
+          resultCount={data.total}
           noun="bills"
         />
       }
@@ -331,10 +322,9 @@ export function BillsList() {
       }
     >
       <DataTable
-        data={rows}
+        {...data.table}
         columns={columns}
         getRowId={(b) => b.id}
-        loading={data.loading && !d}
         selection={sel}
         onSelectionChange={setSel}
         onRowClick={(b) => guardPanel(() => setQ({ bill: b.ref }))}
@@ -347,7 +337,6 @@ export function BillsList() {
               : undefined
         }
         showFooter
-        pageSize={20}
         caption="Bills"
         mobileCard={(b) => (
           <div className="flex flex-col gap-1.5">
@@ -386,10 +375,7 @@ export function BillsList() {
       {d && rows.length ? (
         <p className="text-right text-sm text-ink-3">
           Total shown:{" "}
-          {formatRWF(
-            rows.reduce((s, b) => s + billTotal(b), 0),
-            true,
-          )}
+          {formatRWF(d.summary.total, true)}
         </p>
       ) : null}
     </ListPage>
@@ -407,7 +393,8 @@ export function BillPanel({
   /** Unsaved edits, for the panel's "Discard changes?" guard. */
   onDirty?: (dirty: boolean) => void;
 }) {
-  const db = useDb();
+  const db = useFinanceRefs();
+  const suppliers = useQuery(() => ecommerceApi.listSuppliers().catch(() => []), []);
   const { user } = useSession();
   const res = useQuery(() => financeApi.getBill(billRef), [billRef]);
   const [form, setForm] = useState<BillPatch>({});
@@ -449,9 +436,9 @@ export function BillPanel({
   const errs = financeApi.billErrors(b);
   const vatExpected = vatOnNet(b.net);
   const ebmOk = !b.ebmNumber || EBM_PATTERN.test(b.ebmNumber);
-  const payFrom = b.payFromAccountId ?? "acc-bk-main";
+  const payFrom = b.payFromAccountId ?? (db.accounts.find((a) => a.id === "acc-bk-main") ?? db.accounts.find((a) => a.kind === "bank"))?.id ?? "";
   const fromAcc = db.accounts.find((a) => a.id === payFrom);
-  const supplier = db.suppliers.find((s) => s.name === b.supplierName);
+  const supplier = suppliers.data?.find((s) => s.supplier.name === b.supplierName);
   const lowDue = b.capturedFrom === "email" && b.status === "draft" && !dueOk;
   const set = (p: BillPatch) => setForm((f) => ({ ...f, ...p }));
 
@@ -511,7 +498,7 @@ export function BillPanel({
             error={errs.supplierName}
             helper={
               supplier
-                ? `Known supplier · TIN ${supplier.tin}`
+                ? `Known supplier · TIN ${supplier.supplier.tin}`
                 : "New supplier — check the TIN on the bill."
             }
           >
@@ -696,7 +683,7 @@ export function BillPanel({
               onChange={(v) => set({ payFromAccountId: v })}
               options={db.accounts.map((a) => ({
                 value: a.id,
-                label: `${a.name} · ${formatRWF(accountBalance(db, a.id))}`,
+                label: `${a.name} · ${formatRWF(db.balanceOf(a.id))}`,
               }))}
             />
           </FormField>
@@ -915,7 +902,7 @@ export function BillPanel({
         open={modal === "pay"}
         onOpenChange={(o) => !o && setModal(undefined)}
         title={`Pay ${formatRWF(total, true)} to ${b.supplierName}?`}
-        description={`From ${fromAcc?.name} (balance ${formatRWF(accountBalance(db, payFrom), true)}). The bill is ${b.status === "draft" ? "approved and " : ""}paid now.`}
+        description={`From ${fromAcc?.name} (balance ${formatRWF(db.balanceOf(payFrom), true)}). The bill is ${b.status === "draft" ? "approved and " : ""}paid now.`}
         footer={
           <>
             <Button variant="outline" onClick={() => setModal(undefined)}>
@@ -927,7 +914,7 @@ export function BillPanel({
           </>
         }
       >
-        {fromAcc && accountBalance(db, payFrom) < total ? (
+        {fromAcc && db.balanceOf(payFrom) < total ? (
           <Callout tone="warning">
             Insufficient funds in {fromAcc.name}. Choose another account.
           </Callout>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpsDb } from "@/data/api/ops-db";
 import {
   BarChart3Icon,
   BuildingIcon,
@@ -47,15 +48,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  complianceApi,
-  ecommerceApi,
-  homeApi,
-  operationsApi,
-  realEstateApi,
-  useDb,
-  useQuery,
-} from "@/data/api";
+import { complianceApi, ecommerceApi, homeApi, operationsApi, realEstateApi, useQuery } from "@/data/api";
 import { getOnboarding, setOnboarding } from "@/data/auth";
 import { addDays, now, today } from "@/data/clock";
 import { taxHref, taxLabel } from "@/data/selectors/company";
@@ -259,7 +252,7 @@ const RANGES: { value: HomeRange; label: string }[] = [
 /** S06 My work: greeting, quick actions, KPIs and panels configured per role and department (myWorkPlan). */
 export function MyWorkPage() {
   const { user } = useSession();
-  const db = useDb();
+  const db = useOpsDb();
   const [range, setRange] = useQueryState("range", {
     ...parseAsEnum(RANGES.map((r) => r.value)),
     default: "week",
@@ -493,7 +486,7 @@ function DecisionsPanel() {
 }
 
 function LeasesPanel() {
-  const db = useDb();
+  const db = useOpsDb();
   const q = useQuery(() => realEstateApi.getExpiringLeases(60), []);
   const items = q.data?.map((l) => {
     const unit = db.units.find((u) => u.id === l.unitId);
@@ -575,7 +568,7 @@ function TaxDeadlinesPanel() {
 }
 
 function PeoplePanel() {
-  const db = useDb();
+  const db = useOpsDb();
   const failed = db.loginEvents.filter(
     (e) => !e.success && e.at.slice(0, 10) >= addDays(today(), -6),
   ).length;

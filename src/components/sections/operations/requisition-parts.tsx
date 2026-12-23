@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpsDb } from "@/data/api/ops-db";
 import { LedgerPaymentModal } from "@/components/sections/shared/payments";
 
 import {
@@ -28,7 +29,7 @@ import { FormField } from "@/components/ui/form-field";
 import { Money } from "@/components/ui/money";
 import { FileRow, KeyValueRow } from "@/components/ui/rows";
 import { Textarea } from "@/components/ui/textarea";
-import { operationsApi, useDb, useMutation, type ApiError } from "@/data/api";
+import { operationsApi, useMutation, type ApiError } from "@/data/api";
 import type { RequisitionDetail } from "@/data/api/operations";
 import { today } from "@/data/clock";
 import { accountBalance } from "@/data/selectors/finance";
@@ -157,7 +158,7 @@ export function RequisitionBody({
   d: RequisitionDetail;
   className?: string;
 }) {
-  const db = useDb();
+  const db = useOpsDb();
   const r = d.requisition;
   const link = linkLabel(db, r.link);
   const requester = d.row.requester;
@@ -505,7 +506,7 @@ export function RecordPaymentModal({
   onOpenChange: (o: boolean) => void;
   d: RequisitionDetail;
 }) {
-  const db = useDb();
+  const db = useOpsDb();
   const r = d.requisition;
   const amount = r.approvedAmount ?? d.total;
   const pay = useMutation(operationsApi.recordRequisitionPayment);
@@ -558,7 +559,7 @@ export function ReturnInfoModal({
   onOpenChange: (o: boolean) => void;
   r: Requisition;
 }) {
-  const db = useDb();
+  const db = useOpsDb();
   const [msg, setMsg] = useState("");
   const [touched, setTouched] = useState(false);
   const ret = useMutation(operationsApi.returnRequisition);

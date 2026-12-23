@@ -1,5 +1,8 @@
 "use client";
 
+import { listDelegates } from "@/data/remote/profile";
+import { IS_API } from "@/data/api/source";
+import { useOrgDb } from "@/data/api/org-db";
 import { InfoIcon } from "lucide-react";
 import { toast } from "sonner";
 import { useCan, useSession } from "@/components/auth/session";
@@ -10,7 +13,7 @@ import {
   type OutOfOffice,
 } from "@/components/blocks/settings";
 import { Callout } from "@/components/ui/feedback";
-import { profileApi, useDb, useMutation } from "@/data/api";
+import { profileApi, useMutation, useQuery } from "@/data/api";
 import {
   delegateChoices,
   preferencesOf,
@@ -35,9 +38,12 @@ export function delegateNote(d: DelegateChoice, me: string): string {
 /** OutOfOfficeCard wired to my preferences; `compact` for the Profile & security grid. */
 export function OutOfOfficePanel({ compact }: { compact?: boolean }) {
   const { user } = useSession();
-  const db = useDb();
+  const db = useOrgDb();
   const canApprove = useCan("approvals", "approve");
   const save = useMutation(profileApi.saveOutOfOffice);
+  const starts = user ? preferencesOf(db, user).outOfOffice?.from : undefined;
+  const on = starts && starts >= today() ? starts : today();
+  const server = useQuery(() => (IS_API && canApprove ? listDelegates(on) : Promise.resolve([])), [on, canApprove]);
   if (!user) return null;
   const ooo = preferencesOf(db, user).outOfOffice;
   const value: OutOfOffice =
@@ -57,7 +63,7 @@ export function OutOfOfficePanel({ compact }: { compact?: boolean }) {
         while you&apos;re away. Tell your manager your dates instead.
       </Callout>
     );
-  const choices = delegateChoices(db, user, value.from ?? today());
+  const choices = IS_API ? (server.data ?? []) : delegateChoices(db, user, value.from ?? today());
   const delegates: DelegateOption[] = choices.map((d) => ({
     id: d.id,
     name: d.name,

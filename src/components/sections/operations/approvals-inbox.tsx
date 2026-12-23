@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpsDb } from "@/data/api/ops-db";
 import {
   ArrowLeftIcon,
   CheckCheckIcon,
@@ -70,7 +71,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { operationsApi, useDb, useMutation, useQuery } from "@/data/api";
+import { operationsApi, useMutation, useQuery } from "@/data/api";
 import { daysBetween, kigaliDate, today } from "@/data/clock";
 import { nextStep, openApprovals } from "@/data/selectors/operations";
 import {
@@ -132,7 +133,7 @@ export function ApprovalsInbox({
   selRef?: string;
 }) {
   const router = useRouter();
-  const db = useDb();
+  const db = useOpsDb();
   const [type, setType] = useQueryState("type", {
     ...parseAsEnum(TYPE_IDS),
     default: "for-me" as InboxType,
@@ -733,7 +734,7 @@ function ApprovalDetail({
   onGo: (a?: Approval) => void;
   onBack: () => void;
 }) {
-  const db = useDb();
+  const db = useOpsDb();
   const { user } = useSession();
   const router = useRouter();
   const item = inboxItem(db, a);

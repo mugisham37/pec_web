@@ -41,7 +41,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { realEstateApi, useDb } from "@/data/api";
+import { realEstateApi } from "@/data/api";
 import { daysBetween, now, today } from "@/data/clock";
 import { monthName, UNIT_TYPE_LABEL, type UnitRow } from "@/data/selectors";
 import type { Unit } from "@/domain/real-estate";
@@ -127,7 +127,6 @@ export function PeriodMoneySummary({
 /** S11 Overview tab: unit map (8) | this month, needs attention, recent activity (4). */
 export function PropertyOverviewTab() {
   const { data: d, openUnit } = useProperty();
-  const db = useDb();
   const [view, setView] = useUnitView();
   const [remind, setRemind] = useState(false);
   const canEdit = useCan("real-estate", "edit", { department: "real-estate" });
@@ -141,8 +140,6 @@ export function PropertyOverviewTab() {
     (t) => t.status !== "done" && t.status !== "cancelled",
   );
   const overdue = d.arrears;
-  const nameOf = (id?: string) =>
-    db.users.find((u) => u.id === id)?.name ?? "System";
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
       <Panel
@@ -242,13 +239,13 @@ export function PropertyOverviewTab() {
                     <span className="block truncate font-medium">
                       {t.title}
                       {t.unitId
-                        ? ` · ${db.units.find((u) => u.id === t.unitId)?.label}`
+                        ? ` · ${d.rows.find((r) => r.unit.id === t.unitId)?.unit.label}`
                         : ""}
                     </span>
                     <span className="block text-xs text-ink-4">
                       Reported <RelativeTime now={now()} value={t.reportedAt} /> ·{" "}
                       {t.assigneeId
-                        ? `assigned to ${nameOf(t.assigneeId)}`
+                        ? `assigned to ${t.assigneeName}`
                         : "not assigned"}
                     </span>
                   </Link>
@@ -296,7 +293,7 @@ export function PropertyOverviewTab() {
                 .slice(0, 5)
                 .map((e) => ({
                   id: e.id,
-                  actor: nameOf(e.actorId),
+                  actor: e.actor,
                   action: e.summary,
                   time: <RelativeTime now={now()} value={e.at} />,
                 }))}
@@ -835,7 +832,6 @@ export function PropertyMoneyTab() {
 /** S11 Maintenance tab: status tiles and every ticket on this property. */
 export function PropertyMaintenanceTab() {
   const { data: d } = useProperty();
-  const db = useDb();
   const period = today().slice(0, 7);
   const t = d.tickets;
   const open = t.filter(
@@ -862,12 +858,12 @@ export function PropertyMaintenanceTab() {
           rows={open.map((x) => ({
             ticket: x,
             place: [
-              db.units.find((u) => u.id === x.unitId)?.label,
+              d.rows.find((r) => r.unit.id === x.unitId)?.unit.label,
               `reported ${formatDate(x.reportedAt)}`,
             ]
               .filter(Boolean)
               .join(" · "),
-            assignee: db.users.find((u) => u.id === x.assigneeId)?.name,
+            assignee: x.assigneeName,
           }))}
         />
       </Panel>
@@ -914,8 +910,12 @@ export function PropertyDocumentsTab() {
               <FileRow
                 name={doc.name}
                 size={doc.sizeBytes}
-                meta={`v${doc.version} · ${formatDate(doc.uploadedAt, "medium")}${doc.locked ? " · signed" : ""}`}
-                onDownload={() => downloadDocument(doc)}
+                meta={`${doc.version ? `v${doc.version} · ` : ""}${formatDate(doc.uploadedAt, "medium")}${doc.locked ? " · signed" : ""}`}
+                onDownload={async () => {
+                  const url = await realEstateApi.getDocumentUrl(doc.id);
+                  if (url) window.open(url, "_blank", "noopener");
+                  else downloadDocument(doc);
+                }}
               />
             </li>
           ))}

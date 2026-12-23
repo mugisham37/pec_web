@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckIcon, ChevronsUpDownIcon, PlusIcon } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useId, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 import { Chip } from "./chip";
@@ -29,6 +29,9 @@ type BaseProps = {
   empty?: string;
   /** Adds a "Create …" row that calls this with the typed text. */
   onCreate?: (text: string) => void;
+  /** Remote search: called (debounced) with the typed text; `options` are then shown unfiltered. */
+  onSearch?: (text: string) => void;
+  loading?: boolean;
   id?: string;
   className?: string;
 };
@@ -40,20 +43,27 @@ function OptionList({
   searchPlaceholder,
   empty,
   onCreate,
+  onSearch,
+  loading,
 }: BaseProps & {
   isSelected: (v: string) => boolean;
   onPick: (v: string) => void;
 }) {
   const [query, setQuery] = useState("");
+  const search = useEffectEvent((text: string) => onSearch?.(text));
+  useEffect(() => {
+    const t = setTimeout(() => search(query.trim()), 250);
+    return () => clearTimeout(t);
+  }, [query]);
   return (
-    <Command>
+    <Command shouldFilter={!onSearch}>
       <CommandInput
         placeholder={searchPlaceholder ?? "Search…"}
         value={query}
         onValueChange={setQuery}
       />
       <CommandList>
-        <CommandEmpty>{empty ?? "No results."}</CommandEmpty>
+        <CommandEmpty>{loading ? "Searching…" : (empty ?? "No results.")}</CommandEmpty>
         <CommandGroup>
           {options.map((o) => (
             <CommandItem
@@ -97,7 +107,9 @@ export function Combobox({
   ...props
 }: BaseProps & { value?: string; onChange: (value: string) => void }) {
   const [open, setOpen] = useState(false);
-  const selected = props.options.find((o) => o.value === value);
+  // A remote search can drop the chosen row from `options`; remember it for the trigger label.
+  const [picked, setPicked] = useState<ComboOption>();
+  const selected = props.options.find((o) => o.value === value) ?? (picked?.value === value ? picked : undefined);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -134,6 +146,7 @@ export function Combobox({
           }
           isSelected={(v) => v === value}
           onPick={(v) => {
+            setPicked(props.options.find((o) => o.value === v));
             onChange(v);
             setOpen(false);
           }}

@@ -29,7 +29,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
-import { useCan, useSession } from "@/components/auth/session";
+import { useCan } from "@/components/auth/session";
 import { Panel } from "@/components/blocks/cards";
 import { ConfirmDialog } from "@/components/blocks/overlays";
 import { ErrorState, NoAccess } from "@/components/blocks/states";
@@ -48,7 +48,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { eventsApi, useDb, useQuery, type ApiError } from "@/data/api";
+import { eventsApi, useQuery, type ApiError } from "@/data/api";
 import type { EventReport as Report } from "@/data/api/events";
 import { now } from "@/data/clock";
 import { canClose, eventPhase } from "@/data/selectors";
@@ -70,17 +70,13 @@ import { ChannelBreakdown } from "./parts";
 
 /** Prefilled "please upload the receipt" message to the person who can fix it (shared ReminderModal). */
 export function ReceiptReminderModal({ billId, onClose }: { billId: string; onClose: () => void }) {
-  const db = useDb();
-  const { user } = useSession();
-  const bill = db.bills.find((b) => b.id === billId);
-  const event = db.events.find((e) => e.id === bill?.source?.id);
-  // The person to remind: someone else on the event team (the bill's creator is usually the manager).
-  const to = db.users.find((u) => u.id === event?.team.find((id) => id !== user?.id)) ?? db.users.find((u) => u.id === bill?.createdBy);
-  if (!bill || !to) return null;
+  const q = useQuery(() => eventsApi.getReceiptReminder(billId), [billId]);
+  if (!q.data) return null;
+  const { bill, to, eventName } = q.data;
   return (
     <ReminderModal
       toName={to.name}
-      defaultMessage={`Please upload the receipt for ${bill.description.split(" – ")[0]} (${bill.supplierName}), ${formatRWF(bill.net, true)}, ${event?.name ?? ""}.`}
+      defaultMessage={`Please upload the receipt for ${bill.description.split(" – ")[0]} (${bill.supplierName}), ${formatRWF(bill.net, true)}, ${eventName}.`}
       onSend={(msg) => eventsApi.sendReceiptReminder(bill.id, to.id, msg)}
       onClose={onClose}
     />
@@ -761,7 +757,7 @@ export function EventReportPage({ slug }: { slug: string }) {
         description="PDF or photo of the supplier's receipt."
         accept="application/pdf,image/*"
         onUpload={async (f) => {
-          await eventsApi.attachReceipt(upload!, f.name, f.size);
+          await eventsApi.attachReceipt(upload!, f.name, f.size, f);
           const left = r.checklist.filter(
             (i) => i.state === "blocked" && i.id !== "receipts",
           ).length;

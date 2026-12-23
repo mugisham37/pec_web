@@ -2,6 +2,7 @@
 
 /** S59 step 6 Invite people: repeatable rows + "Paste a list", validated and sent with the S54 invite logic. */
 
+import { useOrgDb } from "@/data/api/org-db";
 import { ClipboardListIcon, PlusIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -16,7 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { peopleApi, useDb } from "@/data/api";
+import { peopleApi } from "@/data/api";
 import {
   inviteErrors,
   needsDepartment,
@@ -87,7 +88,7 @@ export function batchErrors(
 }
 
 export function InviteStep() {
-  const db = useDb();
+  const db = useOrgDb();
   const [rows, setRows] = useState<Row[]>(() => [empty()]);
   const [paste, setPaste] = useState<string>();
   const [tried, setTried] = useState(false);
@@ -160,7 +161,7 @@ export function InviteStep() {
                   id={`iv-e-${r.key}`}
                   type="email"
                   inputMode="email"
-                  placeholder="name@pec.rw"
+                  placeholder={`name@${db.company.email?.split("@")[1] ?? "company.rw"}`}
                   value={r.email}
                   onChange={(ev) => set(r.key, { email: ev.target.value })}
                   className="max-md:h-11"

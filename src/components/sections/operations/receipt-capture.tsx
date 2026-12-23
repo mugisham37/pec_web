@@ -1,13 +1,15 @@
 "use client";
 
+import { useOpsDb } from "@/data/api/ops-db";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CameraCapture } from "@/components/blocks/mobile";
 import { ErrorState } from "@/components/blocks/states";
-import { useDb, useQuery } from "@/data/api";
+import { useQuery } from "@/data/api";
 import { receiptsApi } from "@/data/api";
 import type { ReceiptFields } from "@/data/api/receipts";
 import { today } from "@/data/clock";
+import { newKey } from "@/data/http/client";
 import { receiptContext, suggestLine } from "@/data/selectors/receipts";
 import type { Requisition } from "@/domain";
 import { useOnline } from "@/hooks/use-online";
@@ -16,7 +18,6 @@ import { errorText, notify, toastUndo } from "@/lib/feedback";
 import { enqueueReceipt } from "@/lib/receipt-queue";
 import {
   paintReceipt,
-  simulatedReader,
   type ReadResult,
 } from "@/lib/receipt-reader";
 import { parseAsBoolean, parseAsInteger } from "@/lib/url-parsers";
@@ -32,7 +33,8 @@ export function useReceiptFlow(
   askedLine?: number,
   onSaved?: () => void,
 ) {
-  const db = useDb();
+  const db = useOpsDb();
+  const [uploadKey, setUploadKey] = useState<string>();
   const online = useOnline();
   const [photo, setPhoto] = useState<{
     blob: Blob;
@@ -57,13 +59,17 @@ export function useReceiptFlow(
     setResult(null);
     setOpen(true);
     const line = suggestLine(d, undefined, askedLine).index;
-    const res = await simulatedReader.read(blob, {
+    setUploadKey(undefined);
+    const ctx = {
       payee: r.payee.name,
       payeeTin: r.payee.tin,
       lineAmount: d.lines[line]!.amount,
       paidAt: d.paidAt ?? today(),
       seed: `${r.ref}-${line}`,
-    });
+    };
+    // Offline or a failed read: the fields are typed by hand and the photo uploads with the save.
+    const res = await receiptsApi.readReceipt(r.ref, blob, ctx).catch(() => ({ confidence: 0, uploadKey: undefined }));
+    setUploadKey(res.uploadKey);
     setResult(res);
   };
 
@@ -73,6 +79,8 @@ export function useReceiptFlow(
       ...f,
       source: photo.source,
       fileName: photo.name,
+      uploadKey,
+      idempotencyKey: newKey(),
     };
     setSaving(true);
     try {
@@ -80,7 +88,7 @@ export function useReceiptFlow(
         await enqueueReceipt(r.ref, fields, photo.blob);
         notify.info("Saved offline · will upload when you're back online");
       } else {
-        const row = await receiptsApi.saveReceipt(r.ref, fields);
+        const row = await receiptsApi.saveReceipt(r.ref, fields, photo.blob);
         rememberThumb(row.id, photo.blob);
         toastUndo("Receipt saved", async () => {
           try {

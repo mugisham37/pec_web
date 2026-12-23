@@ -37,6 +37,7 @@ import { PartyCell, KeyValueRow } from "@/components/ui/rows";
 import { Input } from "@/components/ui/input";
 import { MonoRef } from "@/components/ui/money";
 import { ecommerceApi, useQuery, type ApiError } from "@/data/api";
+import { useCursorList } from "@/hooks/use-cursor-list";
 import type { PoView, ShopOrderView } from "@/data/selectors/ecommerce";
 import { errorText, notify } from "@/lib/feedback";
 import { formatCompactRWF, formatDate, formatRWF } from "@/lib/format";
@@ -53,7 +54,7 @@ import {
 } from "./parts";
 
 type CRow = Awaited<ReturnType<typeof ecommerceApi.listCustomers>>[number];
-type SRow = Awaited<ReturnType<typeof ecommerceApi.listSuppliers>>[number];
+type SRow = Awaited<ReturnType<typeof ecommerceApi.pageSuppliers>>["items"][number];
 const ccol = createColumnHelper<typeof dataTableFeatures, CRow>();
 const scol = createColumnHelper<typeof dataTableFeatures, SRow>();
 const ocol = createColumnHelper<typeof dataTableFeatures, ShopOrderView>();
@@ -67,22 +68,12 @@ const SPEC = {
 export function CustomersList() {
   const router = useRouter();
   const [q, setQ] = useQueryStates(SPEC);
-  const data = useQuery(() => ecommerceApi.listCustomers(), []);
+  const data = useCursorList(ecommerceApi.pageCustomers, {
+    q: q.q.trim() || undefined,
+  });
   const canCreate = useCan("ecommerce", "create", { department: "ecommerce" });
-  const all = useMemo(
-    () => [...(data.data ?? [])].sort((a, b) => b.stats.spent - a.stats.spent),
-    [data.data],
-  );
-  const n = q.q.trim().toLowerCase();
-  const rows = all.filter(
-    (r) =>
-      !n ||
-      [
-        r.customer.name,
-        r.customer.contact.phone ?? "",
-        r.customer.address,
-      ].some((x) => x.toLowerCase().includes(n)),
-  );
+  const rows = data.table.data;
+  const summary = data.data?.summary;
   const columns = useMemo(
     () =>
       ccol.columns([
@@ -104,6 +95,7 @@ export function CustomersList() {
         }),
         ccol.accessor((r) => r.customer.contact.phone ?? "", {
           id: "phone",
+          enableSorting: false,
           header: "Phone",
           cell: (c) => (
             <span className="tabular-nums">
@@ -150,10 +142,10 @@ export function CustomersList() {
   return (
     <ListPage
       title="Customers"
-      count={data.data ? all.length : undefined}
+      count={summary?.all}
       description={
-        data.data
-          ? `${all.filter((r) => r.stats.orders > 1).length} returning · ${formatCompactRWF(all.reduce((s, r) => s + r.stats.spent, 0))} RWF lifetime sales`
+        summary
+          ? `${summary.returning} returning · ${formatCompactRWF(summary.spent)} RWF lifetime sales`
           : "People and businesses who buy from the shop"
       }
       error={data.error && !data.data ? data.error : undefined}
@@ -187,7 +179,7 @@ export function CustomersList() {
             onChange: (v) => setQ({ q: v }),
             placeholder: "Name, phone or area",
           }}
-          resultCount={data.data ? rows.length : undefined}
+          resultCount={data.total}
           noun="customers"
         />
       }
@@ -201,14 +193,12 @@ export function CustomersList() {
       }
     >
       <DataTable
-        data={rows}
+        {...data.table}
         columns={columns}
         getRowId={(r) => r.customer.id}
-        loading={data.loading && !data.data}
         onRowClick={(r) =>
           router.push(`/ecommerce/customers/${r.customer.slug}`)
         }
-        pageSize={20}
         caption="Customers"
         mobileCard={(r) => (
           <div className="flex items-center justify-between gap-2">
@@ -222,7 +212,7 @@ export function CustomersList() {
           </div>
         )}
         empty={
-          all.length ? (
+          summary?.all ? (
             <NoResultsState
               icon={<UsersIcon />}
               title="No customers match this search"
@@ -485,18 +475,10 @@ export function CustomerDetail({ slug }: { slug: string }) {
 export function SuppliersList() {
   const router = useRouter();
   const [q, setQ] = useQueryStates(SPEC);
-  const data = useQuery(() => ecommerceApi.listSuppliers(), []);
-  const all = useMemo(
-    () =>
-      [...(data.data ?? [])].sort((a, b) =>
-        a.supplier.name.localeCompare(b.supplier.name),
-      ),
-    [data.data],
-  );
-  const n = q.q.trim().toLowerCase();
-  const rows = all.filter(
-    (r) => !n || r.supplier.name.toLowerCase().includes(n),
-  );
+  const data = useCursorList(ecommerceApi.pageSuppliers, {
+    q: q.q.trim() || undefined,
+  });
+  const rows = data.table.data;
   const columns = useMemo(
     () =>
       scol.columns([
@@ -514,16 +496,19 @@ export function SuppliersList() {
         }),
         scol.accessor((r) => r.stats.products, {
           id: "products",
+          enableSorting: false,
           header: "Products",
           meta: { numeric: true },
         }),
         scol.accessor((r) => r.stats.open, {
           id: "open",
+          enableSorting: false,
           header: "Open POs",
           meta: { numeric: true },
         }),
         scol.accessor((r) => r.stats.openValue, {
           id: "onorder",
+          enableSorting: false,
           header: "On order",
           cell: (c) => (
             <span className="tabular-nums">{formatRWF(c.getValue())}</span>
@@ -532,6 +517,7 @@ export function SuppliersList() {
         }),
         scol.accessor((r) => r.stats.owed, {
           id: "owed",
+          enableSorting: false,
           header: "We owe",
           cell: (c) => (
             <span className="tabular-nums">{formatRWF(c.getValue())}</span>
@@ -545,7 +531,7 @@ export function SuppliersList() {
           meta: { hideBelow: "lg" },
         }),
         scol.accessor((r) => r.supplier.leadTimeDays ?? 0, {
-          id: "lead",
+          id: "leadTime",
           header: "Lead time",
           cell: (c) => (c.getValue() ? `${c.getValue()} days` : "–"),
           meta: { hideBelow: "xl" },
@@ -556,12 +542,8 @@ export function SuppliersList() {
   return (
     <ListPage
       title="Suppliers"
-      count={data.data ? all.length : undefined}
-      description={
-        data.data
-          ? `${all.reduce((s, r) => s + r.stats.open, 0)} open purchase orders · ${formatCompactRWF(all.reduce((s, r) => s + r.stats.owed, 0))} RWF owed`
-          : "Who we buy stock from"
-      }
+      count={data.total}
+      description="Who we buy stock from"
       error={data.error && !data.data ? data.error : undefined}
       onRetry={data.retry}
       actions={
@@ -592,20 +574,18 @@ export function SuppliersList() {
             onChange: (v) => setQ({ q: v }),
             placeholder: "Supplier name",
           }}
-          resultCount={data.data ? rows.length : undefined}
+          resultCount={data.total}
           noun="suppliers"
         />
       }
     >
       <DataTable
-        data={rows}
+        {...data.table}
         columns={columns}
         getRowId={(r) => r.supplier.id}
-        loading={data.loading && !data.data}
         onRowClick={(r) =>
           router.push(`/ecommerce/suppliers/${r.supplier.slug}`)
         }
-        pageSize={20}
         caption="Suppliers"
         mobileCard={(r) => (
           <div className="flex items-center justify-between gap-2">

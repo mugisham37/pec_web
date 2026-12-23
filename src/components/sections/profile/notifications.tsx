@@ -1,5 +1,6 @@
 "use client";
 
+import { useOrgDb } from "@/data/api/org-db";
 import { BellIcon, LockIcon, MoonIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -20,7 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { profileApi, useDb } from "@/data/api";
+import { profileApi } from "@/data/api";
 import { preferencesOf } from "@/data/api/profile";
 import {
   LOCKED_NOTIFICATION_EVENTS,
@@ -81,7 +82,7 @@ const LABELS: Record<keyof Form, string> = {
 /** S58 `/profile/notifications`: event × channel switches, digest and quiet hours. */
 export function NotificationPrefsPage() {
   const { user } = useSession();
-  const db = useDb();
+  const db = useOrgDb();
   if (!user) return null;
   return (
     <Prefs

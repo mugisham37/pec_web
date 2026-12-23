@@ -1,5 +1,6 @@
 "use client";
 
+import { IS_API } from "@/data/api/source";
 import { LockKeyholeIcon, UserPlusIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -95,9 +96,10 @@ export function SetPasswordForm({
         await authApi.resetPassword(token, password);
         notify.success(
           "Password updated. Sign in with your new password.",
-          signOutOthers ? "Other devices were signed out." : undefined,
+          IS_API || signOutOthers ? "Other devices were signed out." : undefined,
         );
-        router.replace(`/sign-in?email=${encodeURIComponent(email)}`);
+        // The server only returns a masked address.
+        router.replace(IS_API ? "/sign-in" : `/sign-in?email=${encodeURIComponent(email)}`);
       } else {
         const r = await authApi.acceptInvite(token, {
           name: fullName,
@@ -258,6 +260,8 @@ export function SetPasswordForm({
           />
         </FormField>
         {mode === "reset" ? (
+          // The server always signs out every device on reset.
+          IS_API ? null : (
           <label className="flex items-center gap-2.5 text-sm text-ink-2">
             <Checkbox
               checked={signOutOthers}
@@ -265,6 +269,7 @@ export function SetPasswordForm({
             />
             Sign out of all other devices
           </label>
+          )
         ) : (
           <FormField
             label={<span className="sr-only">Terms</span>}

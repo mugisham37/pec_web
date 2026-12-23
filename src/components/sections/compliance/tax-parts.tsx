@@ -18,15 +18,13 @@ import { MoneyField } from "@/components/ui/money-field";
 import { ToggleRow } from "@/components/ui/rows";
 import { Textarea } from "@/components/ui/textarea";
 import { UploadDropzone } from "@/components/ui/upload-dropzone";
-import { complianceApi, useDb } from "@/data/api";
+import { complianceApi, useQuery } from "@/data/api";
+import { stageFile } from "@/data/remote/upload";
 import { fileReturnErrors, type FileReturnInput } from "@/data/api/compliance";
 import { today } from "@/data/clock";
-import { accountBalance } from "@/data/selectors/finance";
 import {
   TAX_LABEL,
-  taxEstimate,
   taxPeriodLabel,
-  taxReturnAmount,
   type TaxState,
 } from "@/data/selectors/compliance";
 import type { TaxReturn } from "@/domain/compliance";
@@ -81,13 +79,8 @@ export function TaxPaidChip({ r }: { r: TaxReturn }) {
 
 /** Bank/MoMo accounts that can pay RRA, with balances. */
 function useAccountOptions() {
-  const db = useDb();
-  return db.accounts
-    .filter((a) => a.kind !== "cash")
-    .map((a) => ({
-      value: a.id,
-      label: `${a.name} · ${formatRWF(accountBalance(db, a.id))}`,
-    }));
+  const q = useQuery(() => complianceApi.getPayAccounts(), []);
+  return (q.data ?? []).map((a) => ({ value: a.id, label: `${a.name} · ${formatRWF(a.balance)}` }));
 }
 
 /**
@@ -103,10 +96,11 @@ export function MarkFiledModal({
   open: boolean;
   onOpenChange: (o: boolean) => void;
 }) {
-  const db = useDb();
   const accounts = useAccountOptions();
-  const expected = taxReturn ? taxReturnAmount(db, taxReturn) : undefined;
-  const estimate = taxReturn ? taxEstimate(db, taxReturn).amount : undefined;
+  const hub = useQuery(() => complianceApi.getTaxesHub(), []);
+  const row = hub.data?.rows.find((r) => r.taxReturn.id === taxReturn?.id);
+  const expected = row?.expected;
+  const estimate = row?.amount;
   const blank = (): Omit<FileReturnInput, "id"> => ({
     filedAt: today(),
     reference: "",
@@ -120,7 +114,8 @@ export function MarkFiledModal({
   const [shown, setShown] = useState(false);
   const [busy, setBusy] = useState(false);
   const [lastId, setLastId] = useState<string>();
-  if (taxReturn && taxReturn.id !== lastId) {
+  // The amount arrives with the hub, so prefill only once it is here.
+  if (taxReturn && row && taxReturn.id !== lastId) {
     setLastId(taxReturn.id);
     setF(blank());
     setShown(false);
@@ -246,7 +241,7 @@ export function MarkFiledModal({
               accept="application/pdf,image/*"
               maxSize={MAX_UPLOAD}
               hint="PDF or photo, up to 20 MB"
-              onFiles={(fs) => fs[0] && setF({ ...f, ackFile: fs[0].name })}
+              onFiles={(fs) => fs[0] && setF({ ...f, ackFile: stageFile(fs[0]) })}
               onReject={() =>
                 notify.error("Upload failed — file larger than 20 MB")
               }

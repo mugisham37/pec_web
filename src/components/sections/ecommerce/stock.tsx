@@ -802,7 +802,7 @@ export function QuickPoModal({
   const id = useId();
   const [supplierId, setSupplierId] = useState(target.product.supplierId);
   const [qty, setQty] = useState(target.suggested);
-  const [cost, setCost] = useState<number | null>(target.product.cost);
+  const [cost, setCost] = useState<number | null>(target.product.cost ?? null);
   const [err, setErr] = useState<string>();
   const [busy, setBusy] = useState(false);
   const total = qty * (cost ?? 0);

@@ -1,5 +1,6 @@
 "use client";
 
+import { OrgGate, useOrgDb } from "@/data/api/org-db";
 import { CheckIcon, LockIcon } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
@@ -33,7 +34,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { peopleApi, useQuery } from "@/data/api";
-import { useDb } from "@/data/api/use-query";
 import {
   ROLE_LABELS,
   type Role,
@@ -104,7 +104,15 @@ const changeText = (c: Change) =>
 
 /** S55 `/settings/roles`: role × module matrix. Saves to db.roles, so every check() reflects it at once. */
 export function RolesPage() {
-  const db = useDb();
+  return (
+    <OrgGate part="org">
+      <Roles />
+    </OrgGate>
+  );
+}
+
+function Roles() {
+  const db = useOrgDb();
   const canEdit = useCan("users", "edit");
   const mobile = useIsMobile();
   const q = useQuery(() => peopleApi.listRoles(), []);

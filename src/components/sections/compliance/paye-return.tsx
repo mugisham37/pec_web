@@ -53,10 +53,10 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { UploadDropzone } from "@/components/ui/upload-dropzone";
-import { payrollTaxApi, useDb, useQuery } from "@/data/api";
+import { complianceApi, payrollTaxApi, useQuery } from "@/data/api";
 import { payeFileErrors, type PayeFileInput } from "@/data/api/payroll-tax";
 import { today } from "@/data/clock";
-import { accountBalance } from "@/data/selectors/finance";
+import { stageFile } from "@/data/remote/upload";
 import type { PayeRow } from "@/data/selectors/payroll-tax";
 import { csvFileName, downloadCsv, toCsv } from "@/lib/csv";
 import { errorText, notify } from "@/lib/feedback";
@@ -84,13 +84,8 @@ const tin = (t: string) => t.replace(/(\d{3})(\d{3})(\d{3})/, "$1 $2 $3");
 
 /** Bank/MoMo accounts that can pay RRA/RSSB, with balances. */
 export function usePayAccounts() {
-  const db = useDb();
-  return db.accounts
-    .filter((a) => a.kind !== "cash")
-    .map((a) => ({
-      value: a.id,
-      label: `${a.name} · ${formatRWF(accountBalance(db, a.id))}`,
-    }));
+  const q = useQuery(() => complianceApi.getPayAccounts(), []);
+  return (q.data ?? []).map((a) => ({ value: a.id, label: `${a.name} · ${formatRWF(a.balance)}` }));
 }
 
 type Data = Awaited<ReturnType<typeof payrollTaxApi.getPayeReturn>>;
@@ -101,7 +96,8 @@ export function PayeReturnPage({ period }: { period: string }) {
   const [empId, openEmp, closeEmp] = usePanelParam("employee");
   const canEdit = useCan("taxes", "edit");
   const accounts = usePayAccounts();
-  const [payFrom, setPayFrom] = useState("acc-bk-main");
+  const [picked, setPayFrom] = useState("");
+  const payFrom = picked || (accounts[0]?.value ?? "");
   const [dialog, setDialog] = useState<"post" | "send" | "file" | "pay">();
   const d = data.data;
   if (data.error && !d)
@@ -624,14 +620,13 @@ function ApprovalBanner({
 }
 
 function RatesTab({ d }: { d: Data }) {
-  const db = useDb();
   const r = d.rates;
   const bands = r.payeBands.map((b, i) => ({
     lower: i ? (r.payeBands[i - 1]!.upTo ?? 0) : 0,
     upper: b.upTo,
     rate: b.rate,
   }));
-  const versions = [...db.taxRates].sort((a, b) =>
+  const versions = [...d.versions].sort((a, b) =>
     b.effectiveFrom.localeCompare(a.effectiveFrom),
   );
   return (
@@ -1117,7 +1112,7 @@ function FilePayeModal({
             accept="application/pdf,image/*"
             maxSize={20 * 1024 * 1024}
             hint="PDF or photo, up to 20 MB"
-            onFiles={(fs) => fs[0] && setF({ ...f, ackFile: fs[0].name })}
+            onFiles={(fs) => fs[0] && setF({ ...f, ackFile: stageFile(fs[0]) })}
             onReject={() =>
               notify.error("Upload failed — file larger than 20 MB")
             }

@@ -55,6 +55,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { operationsApi, useQuery } from "@/data/api";
+import { useCursorList } from "@/hooks/use-cursor-list";
 import {
   canSeeAllRequisitions,
   type RequisitionScope,
@@ -64,7 +65,6 @@ import {
   categoryLabel,
   REQ_STAGES,
   REQUISITION_CATEGORIES,
-  requisitionKpis,
   type RequisitionRow,
 } from "@/data/selectors/requisitions";
 import { formatCompactRWF, formatDate, formatRWF } from "@/lib/format";
@@ -95,16 +95,13 @@ const SPEC = {
   with: { ...parseAsArrayOf(parseAsString), default: [] as string[] },
   req: { ...parseAsString, default: "", history: "push" as const },
 };
-/** Amount filter buckets (RWF, upper bound exclusive). */
+/** Amount filter buckets (RWF); the bounds live with the list query. */
 const AMOUNTS = [
-  { value: "lt500k", label: "Under 500,000", min: 0, max: 500_000 },
-  { value: "500k-2m", label: "500,000 – 2M", min: 500_000, max: 2_000_000 },
-  { value: "2m-5m", label: "2M – 5M", min: 2_000_000, max: 5_000_000 },
-  { value: "gte5m", label: "5M and above", min: 5_000_000, max: Infinity },
+  { value: "lt500k", label: "Under 500,000" },
+  { value: "500k-2m", label: "500,000 – 2M" },
+  { value: "2m-5m", label: "2M – 5M" },
+  { value: "gte5m", label: "5M and above" },
 ];
-const inAmount = (keys: string[], n: number) =>
-  !keys.length ||
-  AMOUNTS.some((a) => keys.includes(a.value) && n >= a.min && n < a.max);
 const col = createColumnHelper<typeof dataTableFeatures, RequisitionRow>();
 const short = (name?: string) =>
   name ? `${name.split(" ")[0]} ${name.split(" ")[1]?.[0] ?? ""}.` : "—";
@@ -135,28 +132,23 @@ export function RequisitionsList() {
         : allowDept
           ? "department"
           : "mine";
-  const data = useQuery(() => operationsApi.listRequisitions(scope), [scope]);
-  const rows = useMemo(() => data.data ?? [], [data.data]);
-  const needle = q.q.trim().toLowerCase();
-  const base = rows.filter(
-    (r) =>
-      (!q.dept.length || q.dept.includes(r.requisition.departmentId)) &&
-      (!q.cat.length || q.cat.includes(r.requisition.category)) &&
-      inAmount(q.amt, r.total) &&
-      (!q.with.length || q.with.includes(r.with?.user?.id ?? "")) &&
-      (!needle ||
-        [
-          r.requisition.ref,
-          r.requisition.title,
-          r.requisition.payee.name,
-          r.requester?.name ?? "",
-        ].some((x) => x.toLowerCase().includes(needle))),
+  const data = useCursorList(
+    operationsApi.pageRequisitions,
+    {
+      scope,
+      q: q.q.trim() || undefined,
+      stage: q.status === "all" ? undefined : q.status,
+      dept: q.dept.join(",") || undefined,
+      category: q.cat.join(",") || undefined,
+      amount: q.amt.join(",") || undefined,
+      with: q.with.join(",") || undefined,
+    },
+    12,
   );
-  const count = (t: Tab) =>
-    t === "all" ? base.length : base.filter((r) => r.stage === t).length;
-  const shown = base.filter((r) => q.status === "all" || r.stage === q.status);
-  const k = requisitionKpis(rows);
-  const needsMe = rows.filter((r) => r.needsMe).length;
+  const shown = data.table.data;
+  const count = (t: Tab) => data.data?.counts[t] ?? 0;
+  const k = data.data?.kpis;
+  const needsMe = data.data?.needsMe ?? 0;
   const scopeLabel =
     scope === "mine"
       ? "my requests"
@@ -166,7 +158,7 @@ export function RequisitionsList() {
           : "my department"
         : "all departments";
   const panelRow = q.req
-    ? rows.find((r) => r.requisition.ref === q.req)
+    ? shown.find((r) => r.requisition.ref === q.req)
     : undefined;
   const tab = (t: Tab) => setQ({ status: t });
 
@@ -221,6 +213,7 @@ export function RequisitionsList() {
         col.accessor((r) => r.with?.user?.name ?? "", {
           id: "with",
           header: "With",
+          enableSorting: false,
           cell: (c) =>
             c.row.original.with ? (
               <Tooltip>
@@ -327,7 +320,7 @@ export function RequisitionsList() {
   return (
     <ListPage
       title="Requisitions"
-      count={data.data ? rows.length : undefined}
+      count={data.data?.kpis.requested.count}
       description={
         data.data
           ? `${formatDate(today(), "long").replace(/^\d+ /, "")} · ${scopeLabel}${needsMe ? ` · ${needsMe} need you` : ""}`
@@ -406,7 +399,7 @@ export function RequisitionsList() {
         </>
       }
       kpis={
-        data.data ? (
+        k ? (
           <div className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 md:pb-0 xl:grid-cols-5 [&>*]:max-md:w-[44%] [&>*]:max-md:shrink-0 [&>*]:max-md:snap-start">
             {kpi("Requested", k.requested, <FileTextIcon />, "all")}
             {kpi("Pending approval", k.pending, <ClockIcon />, "in-approval")}
@@ -438,7 +431,7 @@ export function RequisitionsList() {
               value: t,
               label:
                 t === "all" ? "All" : REQ_STAGES.find((s) => s.id === t)!.label,
-              count: count(t),
+              count: data.data ? count(t) : undefined,
             })),
             value: q.status,
             onChange: (v) => setQ({ status: v }),
@@ -480,20 +473,15 @@ export function RequisitionsList() {
             {
               key: "with",
               label: "Current approver",
-              options: [
-                ...new Map(
-                  rows
-                    .filter((r) => r.with?.user)
-                    .map((r) => [r.with!.user!.id, r.with!.user!.name]),
-                ),
-              ]
-                .sort((a, b) => a[1].localeCompare(b[1]))
-                .map(([value, label]) => ({ value, label })),
+              options: (data.data?.holders ?? [])
+                .slice()
+                .sort((a, b) => a.name.localeCompare(b.name))
+                .map((h) => ({ value: h.id, label: h.name })),
               value: q.with,
               onChange: (v: string[]) => setQ({ with: v }),
             },
           ]}
-          resultCount={data.data ? shown.length : undefined}
+          resultCount={data.total}
           noun="requests"
         />
       }
@@ -518,10 +506,9 @@ export function RequisitionsList() {
       }
     >
       <DataTable
-        data={shown}
+        {...data.table}
         columns={columns}
         getRowId={(r) => r.requisition.id}
-        loading={data.loading && !data.data}
         activeRowId={panelRow?.requisition.id}
         onRowClick={(r) =>
           r.requisition.status === "draft"
@@ -534,15 +521,14 @@ export function RequisitionsList() {
             : undefined
         }
         mobileCard={(r) => <RequisitionCard row={r} />}
-        pageSize={12}
         caption="Requisitions"
         empty={
-          rows.length ? (
+          q.q || q.dept.length || q.cat.length || q.amt.length || q.with.length || q.status !== "all" ? (
             <NoResultsState
               icon={<ClipboardListIcon />}
               title="No requests match."
               description="Clear a filter or search for another payee."
-              onClear={() => setQ({ q: "", dept: [], cat: [], status: "all" })}
+              onClear={() => setQ({ q: "", dept: [], cat: [], amt: [], with: [], status: "all" })}
             />
           ) : (
             <EmptyState

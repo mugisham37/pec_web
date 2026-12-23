@@ -1,5 +1,11 @@
+import { ServerGuard } from "@/components/auth/server-guard";
 import { SessionProvider } from "@/components/auth/session";
 
 export default function PrintRootLayout({ children }: LayoutProps<"/print">) {
-  return <SessionProvider>{children}</SessionProvider>;
+  return (
+    <>
+      <ServerGuard />
+      <SessionProvider>{children}</SessionProvider>
+    </>
+  );
 }

@@ -49,7 +49,9 @@ import { MonoRef } from "@/components/ui/money";
 import { MoneyField } from "@/components/ui/money-field";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { KeyValueRow } from "@/components/ui/rows";
-import { financeApi, useDb, useQuery } from "@/data/api";
+import { financeApi, useQuery } from "@/data/api";
+import { IS_API } from "@/data/api/source";
+import { useCursorList } from "@/hooks/use-cursor-list";
 import type { SplitPart } from "@/data/api/finance";
 import { periodEnd, periodStart, today, periodOf } from "@/data/clock";
 import {
@@ -70,8 +72,7 @@ import {
   DEPT_OPTIONS,
   SimpleSelect,
   TxStatusChip,
-  usePhoneMoney,
-} from "./parts";
+  usePhoneMoney, useFinanceRefs } from "./parts";
 
 const VIEWS = [
   "all",
@@ -121,21 +122,28 @@ export function TransactionsPage() {
   const [q, setQ] = useQueryStates(SPEC);
   const { money } = usePhoneMoney();
   const [txDirty, setTxDirty] = useState(false);
-  const db = useDb();
-  const data = useQuery(
-    () =>
-      financeApi.getTransactions({
-        view: q.view,
-        from: q.from,
-        to: q.to,
-        account: q.account || undefined,
-        dept: q.dept || undefined,
-        category: q.category || undefined,
-        q: q.q,
-      }),
-    [q.view, q.from, q.to, q.account, q.dept, q.category, q.q],
+  const db = useFinanceRefs();
+  const list = useCursorList(
+    async (f: Parameters<typeof financeApi.getTransactions>[0]) => {
+      const r = await financeApi.getTransactions(f);
+      return { ...r, items: r.rows };
+    },
+    {
+      view: q.view,
+      from: q.from,
+      to: q.to,
+      account: q.account || undefined,
+      dept: q.dept || undefined,
+      category: q.category || undefined,
+      q: q.q,
+    },
+    40,
   );
-  const d = data.data;
+  const data = list;
+  // The hook types pages generically; this one also carries counts and totals.
+  const d = data.data as
+    | Awaited<ReturnType<typeof financeApi.getTransactions>>
+    | undefined;
   const rows = useMemo(() => d?.rows ?? [], [d]);
   const accountName = (id: string) =>
     db.accounts.find((a) => a.id === id)?.name ?? "";
@@ -181,6 +189,7 @@ export function TransactionsPage() {
           meta: { hideBelow: "lg" },
         }),
         col.accessor("description", {
+          enableSorting: false,
           header: "Description",
           cell: (c) => (
             <span className="block min-w-48">
@@ -193,6 +202,7 @@ export function TransactionsPage() {
           ),
         }),
         col.accessor("departmentId", {
+          enableSorting: false,
           header: "Department",
           cell: (c) =>
             c.row.original.ledgerCode ? (
@@ -212,6 +222,7 @@ export function TransactionsPage() {
           meta: { hideBelow: "xl" },
         }),
         col.accessor("ledgerCode", {
+          enableSorting: false,
           header: "Category",
           cell: (c) =>
             c.getValue() ? (
@@ -222,6 +233,7 @@ export function TransactionsPage() {
           meta: { hideBelow: "lg" },
         }),
         col.accessor("accountId", {
+          enableSorting: false,
           header: "Account",
           cell: (c) => (
             <span className="whitespace-nowrap text-ink-3">
@@ -230,7 +242,7 @@ export function TransactionsPage() {
           ),
           meta: { hideBelow: "xl" },
         }),
-        col.display({
+        col.accessor("amount", {
           id: "amount",
           header: "Amount",
           cell: (c) => <Amount t={c.row.original} />,
@@ -414,7 +426,8 @@ export function TransactionsPage() {
         onRowClick={(t) => guardPanel(() => setQ({ tx: t.ref }))}
         activeRowId={rows[openIdx]?.id}
         rowTone={(t) => (t.status === "pending" ? "warning" : undefined)}
-        pageSize={40}
+        pageSize={IS_API ? undefined : 40}
+        cursor={list.table.cursor}
         caption="Transactions"
         mobileCard={(t) => (
           <div className="flex flex-col gap-1.5">
@@ -488,7 +501,7 @@ export function TransactionBody({
   /** Unsaved manual categorisation, for the panel's "Discard changes?" guard. */
   onDirty?: (dirty: boolean) => void;
 }) {
-  const db = useDb();
+  const db = useFinanceRefs();
   const t = useQuery(() => financeApi.getTransaction(txRef), [txRef]);
   const canEdit = useCan("transactions", "edit");
   const [pick, setPick] = useState<string>();
@@ -909,7 +922,7 @@ function SplitModal({
   onClose: () => void;
   onDone: (token: string) => void;
 }) {
-  const db = useDb();
+  const db = useFinanceRefs();
   const half = Math.floor(tx.amount / 2);
   const [parts, setParts] = useState<SplitPart[]>([
     { amount: tx.amount - half, ledgerCode: "", departmentId: "admin" },
@@ -1014,7 +1027,7 @@ function TransferMarkModal({
   onClose: () => void;
   onDone: () => void;
 }) {
-  const db = useDb();
+  const db = useFinanceRefs();
   const [to, setTo] = useState("");
   const [busy, setBusy] = useState(false);
   const save = async () => {

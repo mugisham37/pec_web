@@ -31,7 +31,7 @@ import { FormField } from "@/components/ui/form-field";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { SearchInput } from "@/components/ui/search-input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { financeApi, useDb, useQuery } from "@/data/api";
+import { financeApi, useQuery } from "@/data/api";
 import { periodOf, today } from "@/data/clock";
 import { monthLabel, type reconList } from "@/data/selectors/finance-views";
 import type { DepartmentId } from "@/domain/common";
@@ -44,8 +44,7 @@ import {
   AccountIcon,
   categoryOptions,
   DEPT_OPTIONS,
-  SimpleSelect,
-} from "./parts";
+  SimpleSelect, useFinanceRefs } from "./parts";
 
 type ListRow = ReturnType<typeof reconList>[number];
 const col = createColumnHelper<typeof dataTableFeatures, ListRow>();
@@ -199,7 +198,7 @@ export function ReconciliationWorkspace({
   accountSlug: string;
   period: string;
 }) {
-  const db = useDb();
+  const db = useFinanceRefs();
   const [q, setQ] = useQueryStates(SPEC);
   const res = useQuery(
     () => financeApi.getReconciliation(accountSlug, period),
@@ -355,7 +354,7 @@ export function ReconciliationWorkspace({
               variant="ghost"
               onClick={(e) => (
                 e.stopPropagation(),
-                run(() => financeApi.unmatchStatementLine(r.id)).then(
+                run(() => financeApi.unmatchStatementLine(r.id, w.lines.find((l) => l.id === r.id)?.matchedTransactionId)).then(
                   (x) =>
                     x &&
                     toastUndo("Unmatched 1 line.", () =>
@@ -702,7 +701,7 @@ function CreateEntryModal({
   onClose,
 }: {
   line: BankStatementLine;
-  db: ReturnType<typeof useDb>;
+  db: ReturnType<typeof useFinanceRefs>;
   onClose: () => void;
 }) {
   const [kind, setKind] = useState<"income" | "expense">(

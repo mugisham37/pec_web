@@ -1,5 +1,6 @@
 "use client";
 
+import { useOrgDb } from "@/data/api/org-db";
 import { createColumnHelper } from "@tanstack/react-table";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -22,7 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { settingsApi, useDb } from "@/data/api";
+import { settingsApi } from "@/data/api";
 import {
   numberFormatErrors,
   numberingState,
@@ -43,7 +44,7 @@ const YEAR_TEXT = {
 
 /** S57-b `/settings/numbering`: one pattern per document type, live preview, never below the last number used. */
 export function NumberingPage() {
-  const db = useDb();
+  const db = useOrgDb();
   const canEdit = useCan("settings.company", "edit");
   const [editing, setEditing] = useState<string>();
   const rows: Row[] = db.numberFormats.map((f) => {
@@ -152,7 +153,7 @@ export function NumberingPage() {
 }
 
 function FormatPanel({ row, onClose }: { row: Row; onClose: () => void }) {
-  const db = useDb();
+  const db = useOrgDb();
   const initial: NumberFormatInput = {
     prefix: row.prefix,
     sep: row.sep,

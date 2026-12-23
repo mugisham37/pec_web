@@ -242,6 +242,7 @@ export function UnitPanel({
           aria-disabled={!online}
         >
           <RecordPaymentForm
+            autoAccount
             payer={d.tenant?.name ?? "the tenant"}
             items={items}
             allowCredit={false}
@@ -256,6 +257,7 @@ export function UnitPanel({
                 date: p.date,
                 phone: p.phone,
                 note,
+                accountId: p.accountId,
               });
               setDone({
                 ref: r.ref,

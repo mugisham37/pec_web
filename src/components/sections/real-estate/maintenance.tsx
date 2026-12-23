@@ -64,7 +64,6 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
   realEstateApi,
-  useDb,
   useMutation,
   useQuery,
   type ApiError,
@@ -882,7 +881,6 @@ function ReportIssueModal({
   people: { id: string; name: string }[];
   onClose: () => void;
 }) {
-  const db = useDb();
   const [v, setV] = useState<Partial<realEstateApi.IssueInput>>({
     priority: "medium",
     category: "plumbing",
@@ -891,8 +889,15 @@ function ReportIssueModal({
     ReturnType<typeof realEstateApi.issueErrors>
   >({});
   const run = useMutation(realEstateApi.reportIssue);
-  const props = db.properties.filter((p) => p.status === "active");
-  const units = db.units.filter((u) => u.propertyId === v.propertyId);
+  const list = useQuery(() => realEstateApi.listProperties(), []);
+  const props = (list.data ?? []).map((r) => r.property).filter((p) => p.status === "active");
+  const slug = props.find((p) => p.id === v.propertyId)?.slug;
+  const detail = useQuery(
+    () => (slug ? realEstateApi.getPropertyDetail(slug) : Promise.resolve(undefined)),
+    [slug],
+  );
+  // The query keeps the previous property's data while the next one loads.
+  const units = detail.data && detail.data.property.id === v.propertyId ? detail.data.rows.map((r) => r.unit) : [];
   const set = (patch: Partial<realEstateApi.IssueInput>) =>
     setV((x) => ({ ...x, ...patch }));
   const submit = async () => {

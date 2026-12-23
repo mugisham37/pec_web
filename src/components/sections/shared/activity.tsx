@@ -7,7 +7,7 @@ import {
   MessageSquareIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ListCard, Panel } from "@/components/blocks/cards";
 import { EmptyState } from "@/components/blocks/states";
 import { ActivityTimeline, DiffBlock } from "@/components/blocks/timeline";
@@ -16,7 +16,7 @@ import { MonoRef } from "@/components/ui/money";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Textarea } from "@/components/ui/textarea";
 import { now } from "@/data/clock";
-import { peopleApi, useDb, useMutation } from "@/data/api";
+import { auditApi, peopleApi, useQuery, useMutation } from "@/data/api";
 import { commentOf } from "@/data/api/people";
 import type { AuditEvent, EntityLink } from "@/domain/index";
 import { errorText, notify } from "@/lib/feedback";
@@ -41,19 +41,12 @@ export function ActivityPanel({
   title = "Activity",
   ...state
 }: AsyncProps & { entity: EntityLink; entityRef: string; title?: string }) {
-  const db = useDb();
   const [filter, setFilter] = useState<Filter>("all");
   const [text, setText] = useState("");
   const post = useMutation(peopleApi.addComment);
-  const events = useMemo(
-    () =>
-      db.auditEvents
-        .filter((e) => e.entity.id === entity.id && e.action !== "view")
-        .sort((a, b) => b.at.localeCompare(a.at)),
-    [db.auditEvents, entity.id],
-  );
-  const nameOf = (id: string) =>
-    db.users.find((u) => u.id === id)?.name ?? "Someone";
+  const activity = useQuery(() => auditApi.getEntityActivity(entity.id), [entity.id]);
+  const events = activity.data ?? [];
+  const nameOf = (id: string) => events.find((e) => e.actorId === id)?.who ?? "Someone";
   const shown = events.filter((e) =>
     filter === "all"
       ? true

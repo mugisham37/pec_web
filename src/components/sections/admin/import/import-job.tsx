@@ -16,12 +16,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { importsApi, useDb, useQuery } from "@/data/api";
+import { importsApi, useQuery } from "@/data/api";
 import { nowIso } from "@/data/clock";
 import { canImport } from "@/domain/import";
 import { IMPORT_TYPES } from "@/domain/import-rules";
-import type { DB } from "@/data/schema";
-import type { EntityLink } from "@/domain/index";
 import { useSession } from "@/components/auth/session";
 import { errorText } from "@/lib/feedback";
 import { formatDate } from "@/lib/format";
@@ -32,71 +30,16 @@ import {
   undoOpen,
 } from "./import-parts";
 
-/** Name + link for a created record, when it still exists. */
-function recordOf(
-  db: DB,
-  l: EntityLink,
-): { label: string; href?: string } | undefined {
-  switch (l.type) {
-    case "tenant": {
-      const t = db.tenants.find((x) => x.id === l.id);
-      return t && { label: t.name, href: `/real-estate/tenants/${t.slug}` };
-    }
-    case "lease": {
-      const x = db.leases.find((y) => y.id === l.id);
-      return (
-        x && { label: `Lease ${x.ref}`, href: `/real-estate/leases/${x.ref}` }
-      );
-    }
-    case "property": {
-      const p = db.properties.find((x) => x.id === l.id);
-      return p && { label: p.name, href: `/real-estate/properties/${p.slug}` };
-    }
-    case "unit": {
-      const u = db.units.find((x) => x.id === l.id);
-      return u && { label: `Unit ${u.label}` };
-    }
-    case "product": {
-      const p = db.products.find((x) => x.id === l.id);
-      return (
-        p && {
-          label: `${p.name} · ${p.sku}`,
-          href: `/ecommerce/products/${p.sku}`,
-        }
-      );
-    }
-    case "customer": {
-      const c = db.customers.find((x) => x.id === l.id);
-      return c && { label: c.name, href: `/ecommerce/customers/${c.slug}` };
-    }
-    case "supplier": {
-      const s = db.suppliers.find((x) => x.id === l.id);
-      return s && { label: s.name, href: `/ecommerce/suppliers/${s.slug}` };
-    }
-    case "account": {
-      const a = db.accounts.find((x) => x.id === l.id);
-      return (
-        a && { label: a.name, href: `/finance/accounts?account=${a.slug}` }
-      );
-    }
-    case "statement-line": {
-      const s = db.statementLines.find((x) => x.id === l.id);
-      return s && { label: `${s.date} · ${s.description}` };
-    }
-  }
-}
-
 /** S60-b `/settings/import/history/[jobId]`: what a job created, and undo within 24 h. */
 export function ImportJobDetail({ jobId }: { jobId: string }) {
-  const db = useDb();
   const { user } = useSession();
-  const q = useQuery(() => importsApi.getImportJob(jobId), [jobId]);
+  const q = useQuery(() => importsApi.getImportDetail(jobId), [jobId]);
   const preview = useQuery(() => importsApi.undoPreview(jobId), [jobId]);
   const [ask, setAsk] = useState(false);
   const [busy, setBusy] = useState(false);
   const [show, setShow] = useState(50);
   if (q.loading && !q.data) return <LinesSkeleton rows={6} />;
-  const job = q.data;
+  const job = q.data?.job;
   if (!job)
     return (
       <NotFoundState
@@ -109,8 +52,8 @@ export function ImportJobDetail({ jobId }: { jobId: string }) {
   const now = nowIso();
   const open = undoOpen(job, now);
   const allowed = !!user && canImport(user, job.type);
-  const by = db.users.find((u) => u.id === job.byId)?.name ?? "Someone";
-  const items = job.created.map((l) => ({ link: l, rec: recordOf(db, l) }));
+  const by = job.byName;
+  const items = q.data!.records;
   const undo = async () => {
     setBusy(true);
     try {

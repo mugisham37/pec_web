@@ -75,6 +75,7 @@ export function useEventActions(
 ): [ActionItem[], ReactNode] {
   const router = useRouter();
   const [kind, setKind] = useState<Kind>(null);
+  const [cancelReason, setCancelReason] = useState("");
   const canEdit = useCan("events", "edit", { department: "events" });
   const canCreate = useCan("events", "create", { department: "events" });
   const canSell = useCan("events", "sell", { department: "events" });
@@ -202,7 +203,7 @@ export function useEventActions(
         confirmLabel="Cancel event & refund all"
         confirmText={event.name}
         onConfirm={() => {
-          const p = eventsApi.cancelEvent(event.slug);
+          const p = eventsApi.cancelEvent(event.slug, cancelReason);
           notify.promise(p, {
             loading: "Cancelling and queuing refunds…",
             success: (r) =>
@@ -211,7 +212,15 @@ export function useEventActions(
           });
           close();
         }}
-      />
+      >
+        <FormField label="Reason" htmlFor="cancel-reason">
+          <Textarea
+            id="cancel-reason"
+            value={cancelReason}
+            onChange={(ev) => setCancelReason(ev.target.value)}
+          />
+        </FormField>
+      </ConfirmDialog>
     </>
   );
   return [items, modals];
@@ -381,7 +390,7 @@ function SendUpdateModal({
       notify.success(`Update sent to ${r.recipients} ticket holders.`);
     } catch (e) {
       notify.error(
-        "Couldn't send SMS — provider unavailable. Try again in a few minutes.",
+        `Couldn't send the ${channel === "sms" ? "SMS" : "email"}. Try again in a few minutes.`,
         { description: errorText(e), retry: send },
       );
     } finally {

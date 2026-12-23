@@ -28,6 +28,7 @@ export function PartyPicker({
   loading,
   id,
   invalid,
+  onSearch,
 }: {
   kind: PartyKind;
   parties: Party[] | undefined;
@@ -38,6 +39,8 @@ export function PartyPicker({
   loading?: boolean;
   id?: string;
   invalid?: boolean;
+  /** Remote search: `parties` is then the server's result for the typed text. */
+  onSearch?: (text: string) => void;
 }) {
   const fid = useId();
   const [draft, setDraft] = useState<NewParty | null>(null);
@@ -71,6 +74,7 @@ export function PartyPicker({
         className={invalid ? "border-danger ring-3 ring-danger/20" : undefined}
         value={value}
         onChange={onChange}
+        onSearch={onSearch}
         placeholder={`Choose ${kind}`}
         searchPlaceholder={`Search ${kind}s…`}
         empty={`No ${kind} with that name.`}

@@ -1,5 +1,7 @@
 "use client";
 
+import { IS_API } from "@/data/api/source";
+import { http } from "@/data/http/client";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -629,7 +631,15 @@ export function downloadDocument(doc: {
   name: string;
   version?: number;
   uploadedAt?: string;
+  id?: string;
 }) {
+  if (IS_API && doc.id) {
+    void http.get<{ url: string }>(`/documents/${doc.id}/download`).then(
+      ({ data }) => Object.assign(document.createElement("a"), { href: data.url, download: doc.name, rel: "noopener" }).click(),
+      (e) => notify.error("Couldn't download the file.", { description: errorText(e) }),
+    );
+    return;
+  }
   const body = `${doc.name}\nVersion ${doc.version ?? 1}${doc.uploadedAt ? `\nUploaded ${doc.uploadedAt}` : ""}\n`;
   const url = URL.createObjectURL(new Blob([body], { type: "text/plain" }));
   const a = Object.assign(document.createElement("a"), {

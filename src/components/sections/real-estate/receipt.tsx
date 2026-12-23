@@ -14,7 +14,7 @@ import { Chip } from "@/components/ui/chip";
 import { Logo } from "@/components/ui/identity";
 import { PrintLayout } from "@/components/shell/layouts";
 import { Textarea } from "@/components/ui/textarea";
-import { realEstateApi, useDb, useQuery, type ApiError } from "@/data/api";
+import { realEstateApi, useQuery, type ApiError } from "@/data/api";
 import type { Receipt } from "@/data/selectors";
 import { METHOD_LABEL } from "@/components/sections/shared/payments";
 import { errorText, notify } from "@/lib/feedback";
@@ -127,7 +127,7 @@ export function RentReceipt({
 
 /** /real-estate/rent/payments/[ref]: the receipt with Print and (Finance) Reverse. */
 export function ReceiptPage({ paymentRef }: { paymentRef: string }) {
-  const db = useDb();
+  const company = useQuery(() => realEstateApi.getLetterhead(), []).data;
   const router = useRouter();
   const q = useQuery(() => realEstateApi.getReceipt(paymentRef), [paymentRef]);
   const canReverse = useCan("transactions", "approve");
@@ -189,7 +189,7 @@ export function ReceiptPage({ paymentRef }: { paymentRef: string }) {
       </div>
       <div className="overflow-x-auto rounded-card bg-sunken p-3 md:p-8">
         <div className="md:min-w-[560px]">
-          <RentReceipt r={r} company={db.company} />
+          {company ? <RentReceipt r={r} company={company} /> : null}
         </div>
       </div>
       <ConfirmDialog
@@ -228,7 +228,7 @@ export function ReceiptPage({ paymentRef }: { paymentRef: string }) {
 
 /** Bare printable receipt for /print/receipts/[ref]. */
 export function PrintReceipt({ paymentRef }: { paymentRef: string }) {
-  const db = useDb();
+  const company = useQuery(() => realEstateApi.getLetterhead(), []).data;
   const q = useQuery(() => realEstateApi.getReceipt(paymentRef), [paymentRef]);
   if (q.error && !q.data)
     return <ErrorState title="Couldn't load the receipt" description={errorText(q.error)} onRetry={q.retry} />;
@@ -242,7 +242,7 @@ export function PrintReceipt({ paymentRef }: { paymentRef: string }) {
       }
     >
       <div className="mx-auto max-w-3xl">
-        <RentReceipt r={q.data} company={db.company} />
+        {company ? <RentReceipt r={q.data} company={company} /> : null}
       </div>
     </PrintLayout>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { useOrgDb } from "@/data/api/org-db";
 import {
   BellIcon,
   CalendarClockIcon,
@@ -12,7 +13,6 @@ import { useSession } from "@/components/auth/session";
 import type { SettingsNavEntry } from "@/components/blocks/settings";
 import { ProfileLayout } from "@/components/shell/layouts";
 import { Badge } from "@/components/ui/badge";
-import { useDb } from "@/data/api";
 import { preferencesOf } from "@/data/api/profile";
 import { today } from "@/data/clock";
 import { ROLE_LABELS, type User } from "@/domain/people";
@@ -30,7 +30,7 @@ export function departmentLabel(u: Pick<User, "department" | "role">) {
 /** My-profile layout (S58): identity card + page list, a Select on phones. */
 export function ProfileShell({ children }: { children: ReactNode }) {
   const { user } = useSession();
-  const db = useDb();
+  const db = useOrgDb();
   if (!user) return null;
   const ooo = preferencesOf(db, user).outOfOffice;
   const live = ooo && ooo.to >= today() ? ooo : undefined;

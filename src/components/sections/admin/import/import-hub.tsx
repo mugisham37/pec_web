@@ -20,8 +20,9 @@ import { Button } from "@/components/ui/button";
 import { RelativeTime } from "@/components/ui/date-text";
 import { Callout } from "@/components/ui/feedback";
 import { PersonCell } from "@/components/ui/rows";
-import { importsApi, useDb, useQuery } from "@/data/api";
+import { importsApi } from "@/data/api";
 import { nowIso } from "@/data/clock";
+import { useCursorList } from "@/hooks/use-cursor-list";
 import type { ImportJob, ImportType } from "@/domain/index";
 import { canImport } from "@/domain/import";
 import { IMPORT_TYPES } from "@/domain/import-rules";
@@ -40,15 +41,14 @@ const col = createColumnHelper<typeof dataTableFeatures, Row>();
 export function ImportHub() {
   const { user } = useSession();
   const router = useRouter();
-  const db = useDb();
-  const q = useQuery(() => importsApi.listImportJobs(), []);
+  const q = useCursorList(importsApi.listImportJobsPage, {});
   const now = nowIso();
   const types = (Object.keys(IMPORT_TYPES) as ImportType[]).filter(
     (t) => user && canImport(user, t),
   );
-  const rows: Row[] = (q.data ?? []).map((j) => ({
+  const rows: Row[] = q.table.data.map((j) => ({
     ...j,
-    by: db.users.find((u) => u.id === j.byId)?.name ?? "Someone",
+    by: j.byName,
     label: IMPORT_TYPES[j.type].label,
   }));
   const columns = [
@@ -64,8 +64,9 @@ export function ImportHub() {
         </span>
       ),
     }),
-    col.accessor("label", { header: "Type" }),
+    col.accessor("label", { header: "Type", enableSorting: false }),
     col.accessor("by", {
+      enableSorting: false,
       header: "By",
       cell: (c) => <PersonCell name={c.getValue()} />,
     }),
@@ -178,9 +179,9 @@ export function ImportHub() {
         </h2>
         <DataTable
           caption="Import history"
+          {...q.table}
           data={rows}
           columns={columns}
-          loading={q.loading && !q.data}
           getRowId={(r) => r.id}
           onRowClick={(r) =>
             router.push(`/settings/import/history/${r.id}`)

@@ -44,6 +44,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ecommerceApi, useQuery, type ApiError } from "@/data/api";
+import { useCursorList } from "@/hooks/use-cursor-list";
 import type { ProductInput } from "@/data/api/ecommerce";
 import {
   marginOf,
@@ -92,12 +93,10 @@ const SPEC = {
   q: { ...parseAsString, default: "" },
   stock: { ...parseAsArrayOf(parseAsString), default: [] as string[] },
   supplier: { ...parseAsArrayOf(parseAsString), default: [] as string[] },
-  sort: { ...parseAsEnum(SORTS), default: "best" as (typeof SORTS)[number] },
   view: {
     ...parseAsEnum(["grid", "table"] as const),
     default: "grid" as "grid" | "table",
   },
-  page: { ...parseAsString, default: "1" },
   product: { ...parseAsString, default: "", history: "push" as const },
   new: { ...parseAsString, default: "" },
 };
@@ -172,48 +171,25 @@ export function ProductCard({
 /** S29 products: category tabs, grid or table, paged; ?product= opens the 560 panel. */
 export function ProductsList() {
   const [q, setQ] = useQueryStates(SPEC);
-  const data = useQuery(() => ecommerceApi.listProducts(), []);
+  const csv = (v: string[]) => v.join(",") || undefined;
+  const data = useCursorList(
+    ecommerceApi.pageProducts,
+    {
+      q: q.q.trim() || undefined,
+      category: q.cat === "all" ? undefined : q.cat,
+      stock: csv(q.stock),
+      supplier: csv(q.supplier),
+    },
+    PAGE,
+  );
   const sup = useQuery(() => ecommerceApi.listSuppliers(), []);
   const canCreate = useCan("ecommerce", "create", { department: "ecommerce" });
-  const all = useMemo(() => data.data ?? [], [data.data]);
-  const needle = q.q.trim().toLowerCase();
-  const base = all.filter(
-    (r) =>
-      (!needle ||
-        [r.product.name, r.product.sku, r.product.barcode ?? ""].some((x) =>
-          x.toLowerCase().includes(needle),
-        )) &&
-      (!q.stock.length || q.stock.includes(r.state)) &&
-      (!q.supplier.length || q.supplier.includes(r.product.supplierId)),
-  );
-  const inCat = (r: Row, c: Cat) =>
-    c === "archived"
-      ? r.product.status === "archived"
-      : r.product.status !== "archived" &&
-        (c === "all" || r.product.category === c);
-  const rows = base
-    .filter((r) => inCat(r, q.cat))
-    .sort((a, b) => {
-      switch (q.sort) {
-        case "name":
-          return a.product.name.localeCompare(b.product.name);
-        case "price":
-          return b.product.price - a.product.price;
-        case "margin":
-          return marginOf(b.product).pct - marginOf(a.product).pct;
-        case "stock":
-          return a.available - b.available;
-        default:
-          return b.sold - a.sold;
-      }
-    });
-  const pages = Math.max(1, Math.ceil(rows.length / PAGE));
-  const page = Math.min(pages, Math.max(1, Number(q.page) || 1));
-  const shown = rows.slice((page - 1) * PAGE, page * PAGE);
-  const active = all.filter((r) => r.product.status !== "archived");
-  const low = active.filter((r) => r.state === "low").length;
-  const out = active.filter((r) => r.state === "out").length;
-  const seesCost = all.some((r) => r.cost !== undefined);
+  const rows = data.table.data;
+  const summary = data.data?.summary;
+  const counts = data.data?.counts ?? {};
+  const seesCost = data.data?.seesCost;
+  const sorted = data.table.sorting[0]?.id;
+  const sortValue = !sorted || sorted === "sold" ? "best" : sorted;
 
   const columns = useMemo(
     () =>
@@ -265,6 +241,7 @@ export function ProductsList() {
         }),
         col.accessor((r) => r.supplier, {
           id: "supplier",
+          enableSorting: false,
           header: "Supplier",
           meta: { hideBelow: "xl" },
         }),
@@ -276,10 +253,10 @@ export function ProductsList() {
   return (
     <ListPage
       title="Products"
-      count={data.data ? active.length : undefined}
+      count={summary?.active}
       description={
-        data.data
-          ? `${low} low on stock · ${out} out of stock · ${new Set(active.map((r) => r.product.category)).size} categories`
+        summary
+          ? `${summary.low} low on stock · ${summary.out} out of stock · ${summary.categories} categories`
           : "Catalogue, prices and stock"
       }
       error={data.error && !data.data ? data.error : undefined}
@@ -317,7 +294,7 @@ export function ProductsList() {
         <ListToolbar
           search={{
             value: q.q,
-            onChange: (v) => setQ({ q: v, page: "1" }),
+            onChange: (v) => setQ({ q: v }),
             placeholder: "Name, SKU or barcode",
           }}
           chips={{
@@ -329,10 +306,10 @@ export function ProductsList() {
                   : c === "archived"
                     ? "Archived"
                     : CATEGORY_LABEL[c],
-              count: base.filter((r) => inCat(r, c)).length,
+              count: counts[c] ?? 0,
             })),
             value: q.cat,
-            onChange: (v) => setQ({ cat: v, page: "1" }),
+            onChange: (v) => setQ({ cat: v }),
             label: "Category",
           }}
           filters={[
@@ -345,7 +322,7 @@ export function ProductsList() {
                 { value: "out", label: "Out of stock" },
               ],
               value: q.stock,
-              onChange: (v) => setQ({ stock: v, page: "1" }),
+              onChange: (v) => setQ({ stock: v }),
             },
             {
               key: "supplier",
@@ -355,7 +332,7 @@ export function ProductsList() {
                 label: s.supplier.name,
               })),
               value: q.supplier,
-              onChange: (v) => setQ({ supplier: v, page: "1" }),
+              onChange: (v) => setQ({ supplier: v }),
             },
           ]}
           sort={{
@@ -368,8 +345,14 @@ export function ProductsList() {
                 : []),
               { value: "stock", label: "Lowest stock" },
             ],
-            value: q.sort,
-            onChange: (v) => setQ({ sort: v }),
+            value: sortValue as (typeof SORTS)[number],
+            onChange: (v) =>
+              data.table.onSortingChange([
+                {
+                  id: v === "best" ? "sold" : v,
+                  desc: v !== "name" && v !== "stock",
+                },
+              ]),
           }}
           view={{
             options: [
@@ -379,7 +362,7 @@ export function ProductsList() {
             value: q.view,
             onChange: (v) => setQ({ view: v }),
           }}
-          resultCount={data.data ? rows.length : undefined}
+          resultCount={data.total}
           noun="products"
         />
       }
@@ -410,12 +393,11 @@ export function ProductsList() {
     >
       {q.view === "table" ? (
         <DataTable
-          data={rows}
+          {...data.table}
           columns={columns}
           getRowId={(r) => r.product.id}
-          loading={data.loading && !data.data}
           onRowClick={open}
-          activeRowId={all.find((r) => r.product.sku === q.product)?.product.id}
+          activeRowId={rows.find((r) => r.product.sku === q.product)?.product.id}
           isRowMuted={(r) => r.product.status === "archived"}
           mobileCard={(r) => (
             <div className="flex items-center gap-3">
@@ -431,7 +413,6 @@ export function ProductsList() {
               </span>
             </div>
           )}
-          pageSize={PAGE}
           caption="Products"
           empty={
             <NoResultsState
@@ -444,22 +425,21 @@ export function ProductsList() {
                   q: null,
                   stock: null,
                   supplier: null,
-                  page: null,
                 })
               }
             />
           }
         />
-      ) : data.loading && !data.data ? (
+      ) : data.table.loading ? (
         <CardGrid min={240}>
           {Array.from({ length: 8 }, (_, i) => (
             <Skeleton key={i} className="h-72 rounded-card" />
           ))}
         </CardGrid>
-      ) : shown.length ? (
+      ) : rows.length ? (
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-[repeat(auto-fill,minmax(240px,1fr))] md:gap-4">
-            {shown.map((r) => (
+            {rows.map((r) => (
               <ProductCard
                 key={r.product.id}
                 r={r}
@@ -468,28 +448,26 @@ export function ProductsList() {
               />
             ))}
           </div>
-          {pages > 1 ? (
+          {data.table.cursor.hasPrev || data.table.cursor.hasNext ? (
             <nav
               aria-label="Pages"
               className="flex items-center justify-between text-sm text-ink-3"
             >
-              <span>
-                Page {page} of {pages}
-              </span>
+              <span>{data.total} products</span>
               <span className="flex gap-2">
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={page <= 1}
-                  onClick={() => setQ({ page: String(page - 1) })}
+                  disabled={!data.table.cursor.hasPrev}
+                  onClick={data.table.cursor.onPrev}
                 >
                   Previous
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={page >= pages}
-                  onClick={() => setQ({ page: String(page + 1) })}
+                  disabled={!data.table.cursor.hasNext}
+                  onClick={data.table.cursor.onNext}
                 >
                   Next
                 </Button>
@@ -499,7 +477,7 @@ export function ProductsList() {
         </>
       ) : (
         <div className="rounded-card border border-line bg-surface">
-          {all.length ? (
+          {summary?.active ? (
             <NoResultsState
               icon={<PackageIcon />}
               what="products"
@@ -510,7 +488,6 @@ export function ProductsList() {
                   q: null,
                   stock: null,
                   supplier: null,
-                  page: null,
                 })
               }
             />
@@ -519,12 +496,10 @@ export function ProductsList() {
               icon={<PackageIcon />}
               title="No products yet"
               description={
-                all.length
-                  ? "Clear a filter or try another name."
-                  : "Add your first product to start selling."
+                "Add your first product to start selling."
               }
               action={
-                canCreate && !all.length ? (
+                canCreate ? (
                   <Button onClick={() => setQ({ new: "1" })}>
                     <PlusIcon /> Add product
                   </Button>
@@ -856,6 +831,10 @@ export function ProductFormModal({
     lowStockAt: product?.lowStockAt ?? 10,
     maxStock: product?.maxStock,
   });
+  // The version the form was opened on, so a change made meanwhile is refused, not overwritten.
+  const [version] = useState(
+    () => (product as { version?: number } | undefined)?.version,
+  );
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const m = f.price ? marginOf({ price: f.price, cost: f.cost }) : undefined;
@@ -863,14 +842,15 @@ export function ProductFormModal({
     const e: Record<string, string> = {};
     if (f.name.trim().length < 2) e.name = "Enter the product name.";
     if (!f.price) e.price = "Enter the selling price.";
-    if (!f.cost) e.cost = "Enter the cost.";
+    if (!f.cost && !(product && product.cost === undefined))
+      e.cost = "Enter the cost.";
     if (!f.supplierId) e.supplier = "Choose the supplier.";
     setErrs(e);
     if (Object.keys(e).length) return;
     setBusy(true);
     try {
       if (product) {
-        const r = await ecommerceApi.updateProduct(product.id, f);
+        const r = await ecommerceApi.updateProduct(product.id, f, version);
         if (r.pendingPrice)
           notify.warning("Saved. The new price waits for manager approval.");
         else

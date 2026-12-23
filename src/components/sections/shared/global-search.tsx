@@ -45,6 +45,8 @@ import { Kbd } from "@/components/ui/kbd";
 import { can } from "@/domain/permissions";
 import type { User } from "@/domain";
 import type { DB } from "@/data/schema";
+import { IS_API } from "@/data/api/source";
+import { useLiveBadges } from "@/hooks/use-live-badges";
 import { approvalsFor } from "@/data/selectors/operations";
 import {
   type SearchHit as Doc,
@@ -359,6 +361,7 @@ export function GlobalSearch({
   autoFocus?: boolean;
 }) {
   const { result, user, db } = useGlobalSearch(query, scope, quickActions);
+  const live = useLiveBadges(user?.id);
   const { recent, remember, clear } = useRecentSearches(user?.id);
   const inputRef = useRef<HTMLInputElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
@@ -543,7 +546,7 @@ export function GlobalSearch({
               recent={recent}
               onRecent={(r) => onQueryChange(r)}
               onClearRecent={clear}
-              waiting={user ? approvalsFor(db, user).length : 0}
+              waiting={live ? live.waiting : user ? approvalsFor(db, user).length : 0}
               quickActions={quickActions}
               onOpen={(href) => onOpen(href)}
             />
@@ -618,7 +621,8 @@ export function GlobalSearch({
             className="hidden w-[38%] shrink-0 overflow-y-auto lg:block"
           >
             <SearchPreview
-              data={previewFor(active, db)}
+              // Server ids aren't in the demo store: show the plain preview.
+              data={IS_API && active.kind !== "action" ? { kind: "page", title: active.title, description: active.subtitle } : previewFor(active, db)}
               actions={[
                 { label: "Open", primary: true, onClick: () => open(active) },
                 ...actions.map((a) => ({

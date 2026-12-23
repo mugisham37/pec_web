@@ -1,5 +1,6 @@
 "use client";
 
+import { IS_API } from "@/data/api/source";
 import { InfoIcon, SmartphoneIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -22,7 +23,7 @@ import {
 } from "@/components/ui/tooltip";
 import { authApi } from "@/data/api";
 import { pendingSignIn } from "@/data/api/auth";
-import { DEMO_BACKUP_CODES, DEMO_OTP, maskEmail } from "@/data/auth";
+import { DEMO_BACKUP_CODES, DEMO_OTP } from "@/data/auth";
 import { useOnline } from "@/hooks/use-online";
 import { errorText, notify } from "@/lib/feedback";
 import {
@@ -34,6 +35,7 @@ import {
   SecurityNote,
 } from "./auth-parts";
 
+const BACKUP_SHAPE = IS_API ? "XXXXX-XXXXX" : "XXXX-XXXX";
 const SLOT =
   "size-12 rounded-[10px] border border-line bg-surface text-lg font-semibold shadow-xs first:rounded-[10px] last:rounded-[10px] max-[380px]:size-10 data-[active=true]:border-brand data-[active=true]:ring-brand-ring";
 
@@ -53,20 +55,20 @@ export function VerifyForm() {
 
   // No password step pending → back to sign-in.
   useEffect(() => {
-    const p = pendingSignIn();
-    if (!p) router.replace("/sign-in");
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- read the pending sign-in from sessionStorage after hydration
-    else setEmail(p.email);
+    pendingSignIn().then(
+      (p) => (p ? setEmail(p.email) : router.replace("/sign-in")),
+      (e: unknown) => setError(errorText(e)),
+    );
   }, [router]);
 
   const submit = async (value = code) => {
     if (pending || !online) return;
     const valid = backup
-      ? /^[A-Z0-9]{4}-?[A-Z0-9]{4}$/i.test(value.trim())
+      ? /^[A-Z0-9]{4,5}-?[A-Z0-9]{4,5}$/i.test(value.trim())
       : value.length === 6;
     if (!valid)
       return setError(
-        backup ? "Enter a backup code like XXXX-XXXX." : "Enter all 6 digits.",
+        backup ? `Enter a backup code like ${BACKUP_SHAPE}.` : "Enter all 6 digits.",
       );
     setPending(true);
     setError(undefined);
@@ -91,7 +93,7 @@ export function VerifyForm() {
       setError(
         backup
           ? "That backup code is invalid or already used."
-          : `That code didn't work. Check your app and try the newest code. ${r.triesLeft} ${r.triesLeft === 1 ? "try" : "tries"} left.`,
+          : `That code didn't work. Check your app and try the newest code.${r.triesLeft === undefined ? "" : ` ${r.triesLeft} ${r.triesLeft === 1 ? "try" : "tries"} left.`}`,
       );
       otpRef.current?.focus();
     } catch (e) {
@@ -122,7 +124,7 @@ export function VerifyForm() {
           ? "Enter one of the backup codes you saved when you set up 2-step verification"
           : "Enter the 6-digit code for"}
         {email && !backup ? (
-          <strong className="font-medium text-ink"> {maskEmail(email)}</strong>
+          <strong className="font-medium text-ink"> {email}</strong>
         ) : null}
         .
       </AuthTitle>
@@ -154,7 +156,7 @@ export function VerifyForm() {
               id="code"
               autoFocus
               autoComplete="one-time-code"
-              placeholder="XXXX-XXXX"
+              placeholder={BACKUP_SHAPE}
               className="font-mono uppercase"
               value={code}
               aria-invalid={!!error}
@@ -271,7 +273,7 @@ export function VerifyForm() {
           Lost your device?{" "}
           <ContactAdmin>Contact your administrator</ContactAdmin>.
         </p>
-        {process.env.NODE_ENV !== "production" ? (
+        {!IS_API && process.env.NODE_ENV !== "production" ? (
           <Callout tone="info">
             Demo code <code className="font-mono">{DEMO_OTP}</code> · backup
             codes{" "}

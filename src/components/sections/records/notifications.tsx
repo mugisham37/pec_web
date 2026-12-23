@@ -50,9 +50,9 @@ import {
   peopleApi,
   realEstateApi,
   recordsApi,
-  useDb,
   useQuery,
 } from "@/data/api";
+import { useOpsDb } from "@/data/api/ops-db";
 import { addDays, now, nowIso, today, weekday } from "@/data/clock";
 import { openApprovals } from "@/data/selectors/operations";
 import {
@@ -306,7 +306,7 @@ const refFromHref = (href: string) =>
 /** S53 notifications inbox (?tab=unread|all|mentions|done &type=approvals|money|alerts|mentions|system). */
 export function NotificationsPage() {
   const { user } = useSession();
-  const db = useDb();
+  const db = useOpsDb();
   const online = useOnline();
   const [q, setQ] = useQueryStates(SPEC);
   const data = useQuery(() => peopleApi.listNotifications(), []);
@@ -387,15 +387,14 @@ export function NotificationsPage() {
   };
   const remind = (n: Notification) =>
     run(async () => {
-      const tenant = db.tenants.find((t) => t.slug === refFromHref(n.href));
-      const lease =
-        tenant &&
-        db.leases.find(
-          (l) => l.tenantId === tenant.id && l.status === "active",
-        );
-      if (!lease) throw new Error("This tenant has no active lease.");
+      const slug = refFromHref(n.href);
+      const arrears = (await realEstateApi.listArrears()).find(
+        (r) => r.tenant.slug === slug,
+      );
+      if (!arrears) throw new Error("This tenant has no overdue rent.");
+      const { tenant } = arrears;
       const r = await realEstateApi.sendRentReminders(
-        [lease.id],
+        [arrears.leaseId],
         "sms",
         `Hello ${tenant.name}, your rent is overdue. Please pay as soon as you can. PEC`,
       );

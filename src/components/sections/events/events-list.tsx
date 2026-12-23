@@ -15,10 +15,11 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 import { useCan } from "@/components/auth/session";
 import { CardGrid } from "@/components/blocks/cards";
 import {
+  CursorPager,
   DataTable,
   type dataTableFeatures,
 } from "@/components/blocks/data-table";
@@ -34,6 +35,7 @@ import { ProgressBar } from "@/components/ui/progress-bar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StockImage } from "@/components/ui/stock-image";
 import { eventsApi, useQuery } from "@/data/api";
+import { useCursorList } from "@/hooks/use-cursor-list";
 import type { EventRow } from "@/data/api/events";
 import { now, today } from "@/data/clock";
 import { imageFor } from "@/data/media";
@@ -60,7 +62,8 @@ const STATUSES = [
 type Tab = (typeof STATUSES)[number];
 const VIEWS = ["grid", "list", "calendar"] as const;
 type View = (typeof VIEWS)[number];
-const SORTS = ["date_asc", "date_desc", "name", "sold"] as const;
+/** Column ids, so the toolbar and the table headers share `?sort=`. */
+const SORTS = ["date", "-date", "event", "-sold"] as const;
 const SPEC = {
   status: { ...parseAsEnum(STATUSES), default: "upcoming" as Tab },
   view: { ...parseAsEnum<View | "">(["", ...VIEWS]), default: "" as View | "" },
@@ -68,34 +71,24 @@ const SPEC = {
   venue: { ...parseAsArrayOf(parseAsString), default: [] as string[] },
   type: { ...parseAsArrayOf(parseAsString), default: [] as string[] },
   alert: { ...parseAsString, default: "" },
-  sort: {
-    ...parseAsEnum(SORTS),
-    default: "date_asc" as (typeof SORTS)[number],
-  },
+  sort: { ...parseAsString, default: "" },
   month: { ...parseAsString, default: today().slice(0, 7) },
 };
 const VIEW_KEY = "pec:events:view";
 const col = createColumnHelper<typeof dataTableFeatures, EventRow>();
-
-const inTab = (r: EventRow, tab: Tab) => {
-  const s = r.event.status;
-  if (tab === "all") return true;
-  if (tab === "upcoming")
-    return (
-      (s === "on-sale" || s === "postponed") &&
-      r.event.endsAt >= now().toISOString()
-    );
-  if (tab === "completed") return s === "completed" || s === "closed";
-  return s === tab;
-};
 
 /** S20 all events: summary strip, status tabs, filters and grid / list / calendar views. */
 export function EventsList() {
   const router = useRouter();
   const [q, setQ] = useQueryStates(SPEC);
   const canCreate = useCan("events", "create", { department: "events" });
-  const list = useQuery(() => eventsApi.listEvents(), []);
-  const all = useMemo(() => list.data ?? [], [list.data]);
+  const filters = {
+    q: q.q.trim() || undefined,
+    venue: q.venue.join(",") || undefined,
+    type: q.type.join(",") || undefined,
+    alert: q.alert || undefined,
+  };
+  const list = useCursorList(eventsApi.pageEvents, { ...filters, tab: q.status }, 24);
   // View persists on this device when the URL doesn't say.
   useEffect(() => {
     if (q.view) localStorage.setItem(VIEW_KEY, q.view);
@@ -107,33 +100,17 @@ export function EventsList() {
   }, [q.view, setQ]);
   const view: View = q.view || "grid";
 
-  const upcoming = all.filter((r) => inTab(r, "upcoming"));
-  const below = all.filter((r) => r.alert?.kind === "slow-sales");
-  const rows = useMemo(() => {
-    const n = q.q.trim().toLowerCase();
-    const out = all.filter(
-      (r) =>
-        inTab(r, q.status) &&
-        (!n || `${r.event.name} ${r.event.venue}`.toLowerCase().includes(n)) &&
-        (!q.venue.length || q.venue.includes(r.event.venue)) &&
-        (!q.type.length || q.type.includes(r.event.type)) &&
-        (q.alert !== "below_target" || r.alert?.kind === "slow-sales"),
-    );
-    const by = {
-      date_asc: (a: EventRow, b: EventRow) =>
-        a.event.startsAt.localeCompare(b.event.startsAt),
-      date_desc: (a: EventRow, b: EventRow) =>
-        b.event.startsAt.localeCompare(a.event.startsAt),
-      name: (a: EventRow, b: EventRow) =>
-        a.event.name.localeCompare(b.event.name),
-      sold: (a: EventRow, b: EventRow) =>
-        b.summary.sellThrough - a.summary.sellThrough,
-    }[q.sort];
-    return [...out].sort(by);
-  }, [all, q]);
+  const month = useQuery(
+    async () =>
+      q.view === "calendar"
+        ? // shortcut: one page of 100 per month.
+          (await eventsApi.pageEvents({ ...filters, tab: q.status, from: `${q.month}-01`, to: new Date(Date.UTC(Number(q.month.slice(0, 4)), Number(q.month.slice(5)), 0)).toISOString().slice(0, 10), limit: 100 })).items
+        : [],
+    [q.view, q.month, q.status, JSON.stringify(filters)],
+  );
+  const rows = list.table.data;
+  const stats = list.data?.summary;
   const filtered = Boolean(q.q || q.venue.length || q.type.length || q.alert);
-  const count = (t: Tab) => all.filter((r) => inTab(r, t)).length;
-  const year = today().slice(0, 4);
 
   const columns = col.columns([
     col.accessor((r) => r.event.name, {
@@ -242,17 +219,14 @@ export function EventsList() {
       <ChevronRightIcon className="size-4 text-ink-5 transition-transform group-hover:translate-x-0.5 max-sm:hidden" />
     </button>
   );
-  const upSold = upcoming.reduce((n, r) => n + r.summary.sold, 0);
-  const upCap = upcoming.reduce((n, r) => n + r.summary.capacity, 0);
-
   const monthDate = new Date(`${q.month}-15T12:00:00Z`);
   return (
     <ListPage
       title="Events"
-      count={list.data ? all.length : undefined}
+      count={stats?.events}
       description={
-        list.data
-          ? `${upcoming.length} upcoming · ${count("planning")} in planning · ${all.filter((r) => (r.event.status === "completed" || r.event.status === "closed") && r.event.startsAt.startsWith(year)).length} completed this year`
+        stats
+          ? `${stats.upcoming} upcoming · ${stats.planning} in planning · ${stats.completedThisYear} completed this year`
           : "Loading…"
       }
       actions={
@@ -292,35 +266,31 @@ export function EventsList() {
         </>
       }
       kpis={
-        list.data ? (
+        stats ? (
           <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
             {tile({
               icon: <TicketIcon />,
               label: "On sale",
-              value: all.filter(
-                (r) =>
-                  r.event.status === "on-sale" &&
-                  r.event.endsAt >= now().toISOString(),
-              ).length,
+              value: stats.onSale,
               onClick: () => setQ({ status: "upcoming", alert: null }),
             })}
             {tile({
               icon: <CalendarCheck2Icon />,
               label: "Tickets sold (upcoming)",
-              value: `${upSold.toLocaleString("en-US")} / ${upCap.toLocaleString("en-US")}`,
-              onClick: () => setQ({ status: "upcoming", sort: "sold" }),
+              value: `${stats.sold.toLocaleString("en-US")} / ${stats.capacity.toLocaleString("en-US")}`,
+              onClick: () => setQ({ status: "upcoming", sort: "-sold" }),
             })}
             {tile({
               icon: <WalletIcon />,
               label: "Revenue (upcoming)",
-              value: `${formatCompactRWF(upcoming.reduce((n, r) => n + r.summary.revenue, 0))} RWF`,
+              value: `${formatCompactRWF(stats.revenue)} RWF`,
               onClick: () => setQ({ status: "upcoming" }),
             })}
             {tile({
               icon: <TrendingDownIcon />,
               label: "Below sales target",
-              value: below.length,
-              tone: below.length ? "warning" : undefined,
+              value: stats.belowTarget,
+              tone: stats.belowTarget ? "warning" : undefined,
               onClick: () => setQ({ status: "all", alert: "below_target" }),
             })}
           </div>
@@ -341,7 +311,7 @@ export function EventsList() {
             options: STATUSES.map((s) => ({
               value: s,
               label: s === "all" ? "All" : s[0]!.toUpperCase() + s.slice(1),
-              count: list.data ? count(s) : undefined,
+              count: list.data?.counts[s],
             })),
           }}
           search={{
@@ -355,9 +325,7 @@ export function EventsList() {
               label: "Venue",
               value: q.venue,
               onChange: (venue) => setQ({ venue }),
-              options: [...new Set(all.map((r) => r.event.venue))]
-                .sort()
-                .map((v) => ({ value: v, label: v })),
+              options: (stats?.venues ?? []).map((v) => ({ value: v, label: v })),
             },
             {
               key: "type",
@@ -383,13 +351,13 @@ export function EventsList() {
               : []),
           ]}
           sort={{
-            value: q.sort,
+            value: (SORTS as readonly string[]).includes(q.sort) ? (q.sort as (typeof SORTS)[number]) : "date",
             onChange: (sort) => setQ({ sort }),
             options: [
-              { value: "date_asc", label: "Date ↑" },
-              { value: "date_desc", label: "Date ↓" },
-              { value: "name", label: "Name" },
-              { value: "sold", label: "% sold" },
+              { value: "date", label: "Date ↑" },
+              { value: "-date", label: "Date ↓" },
+              { value: "event", label: "Name" },
+              { value: "-sold", label: "% sold" },
             ],
           }}
           view={{
@@ -422,7 +390,7 @@ export function EventsList() {
               },
             ],
           }}
-          resultCount={list.data ? rows.length : undefined}
+          resultCount={list.total}
           noun="events"
         />
       }
@@ -435,7 +403,7 @@ export function EventsList() {
             <EventCardSkeleton key={i} />
           ))}
         </CardGrid>
-      ) : !all.length ? (
+      ) : !stats?.events ? (
         <EmptyState
           icon={<CalendarDaysIcon />}
           title="No events yet"
@@ -468,14 +436,17 @@ export function EventsList() {
           }
         />
       ) : view === "grid" ? (
+        <>
         <CardGrid min={300}>
           {rows.map((r) => (
             <EventCard key={r.event.id} row={r} />
           ))}
         </CardGrid>
+        <CursorPager {...list.table.cursor} />
+        </>
       ) : view === "list" ? (
         <DataTable
-          data={rows}
+          {...list.table}
           columns={columns}
           getRowId={(r) => r.event.id}
           onRowClick={(r) => router.push(`/events/${r.event.slug}`)}
@@ -519,7 +490,7 @@ export function EventsList() {
                 setQ({ month: m.toISOString().slice(0, 7) })
               }
               today={now()}
-              events={rows.map((r, i) => ({
+              events={(month.data ?? []).map((r, i) => ({
                 id: r.event.slug,
                 date: new Date(r.event.startsAt),
                 title: r.event.name,
@@ -530,7 +501,7 @@ export function EventsList() {
           </div>
           {/* Phones: agenda list instead of a month grid. */}
           <ul className="divide-y divide-divider rounded-card border border-line bg-surface md:hidden">
-            {rows
+            {(month.data ?? [])
               .filter((r) => r.event.startsAt >= now().toISOString())
               .map((r) => (
                 <li key={r.event.id}>

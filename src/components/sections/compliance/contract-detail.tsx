@@ -41,6 +41,7 @@ import { KeyValueRow } from "@/components/ui/rows";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { complianceApi, useQuery } from "@/data/api";
+import { stageFile } from "@/data/remote/upload";
 import { renewalErrors, type RenewalInput } from "@/data/api/compliance";
 import { addDays, addMonths, daysBetween, today } from "@/data/clock";
 import {
@@ -627,7 +628,7 @@ export function ContractDetail({
         onUpload={async (f) => {
           const v = await complianceApi.uploadContractDocument(
             c.id,
-            f.name,
+            stageFile(f),
             f.size,
           );
           notify.info(`New version v${v} saved`);

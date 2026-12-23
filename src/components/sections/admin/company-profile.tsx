@@ -1,5 +1,6 @@
 "use client";
 
+import { useOrgDb } from "@/data/api/org-db";
 import { Building2Icon, MapPinIcon, SlidersHorizontalIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -20,7 +21,7 @@ import { Callout } from "@/components/ui/feedback";
 import { LockedInput } from "@/components/ui/field-state";
 import { FormField } from "@/components/ui/form-field";
 import { Switch } from "@/components/ui/switch";
-import { settingsApi, useDb, useQuery } from "@/data/api";
+import { settingsApi, useQuery } from "@/data/api";
 import type { CompanyProfileInput } from "@/data/api/settings";
 import { today } from "@/data/clock";
 import { formatDocNumber } from "@/domain/settings";
@@ -81,7 +82,7 @@ export function CompanyProfile() {
 
 function CompanyForm({ company }: { company: Company }) {
   const canEdit = useCan("settings.company", "edit");
-  const db = useDb();
+  const db = useOrgDb();
   const form = useDirtyForm<Form>(toForm(company), LABELS);
   const v = form.values;
   const [tried, setTried] = useState(false);

@@ -46,6 +46,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { complianceApi, useQuery } from "@/data/api";
+import { useCursorList } from "@/hooks/use-cursor-list";
 import { contractErrors, type ContractInput } from "@/data/api/compliance";
 import { addDays, daysBetween, today } from "@/data/clock";
 import {
@@ -236,6 +237,17 @@ export function ContractsRegister() {
       notify.error(`Couldn't archive ${c.ref}.`, { description: errorText(e) });
     }
   };
+  const list = useCursorList(
+    complianceApi.listContractsPage,
+    {
+      q: q.q || undefined,
+      status: q.status || undefined,
+      tab: q.type === "all" ? undefined : q.type,
+      departmentId: q.dept || undefined,
+      ownerId: q.owner || undefined,
+    },
+    PAGE,
+  );
   const columns = col.columns([
     col.accessor((r) => r.contract.ref, {
       id: "ref",
@@ -375,8 +387,6 @@ export function ContractsRegister() {
       },
     }),
   ]);
-  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE));
-  const page = Math.min(q.page, pageCount);
   return (
     <ListPage
       title="Contracts"
@@ -528,15 +538,10 @@ export function ContractsRegister() {
               noun="contracts"
             />
             <DataTable
-              data={rows}
+              {...list.table}
               columns={columns}
               getRowId={(r) => r.contract.id}
-              loading={data.loading && !d}
               skeletonRows={8}
-              pageSize={PAGE}
-              page={page - 1}
-              pageCount={pageCount}
-              onPageChange={(p) => setQ({ page: p + 1 })}
               rowTone={(r) =>
                 r.state === "expired" && !r.contract.archivedAt
                   ? "danger"

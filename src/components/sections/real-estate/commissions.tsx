@@ -1,5 +1,6 @@
 "use client";
 
+import { AccountPicker } from "@/components/sections/shared/account-picker";
 import { createColumnHelper } from "@tanstack/react-table";
 import {
   CheckCircle2Icon,
@@ -44,7 +45,7 @@ import { MonoRef } from "@/components/ui/money";
 import { KeyValueRow, PersonCell } from "@/components/ui/rows";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
-import { realEstateApi, useDb, useMutation, useQuery } from "@/data/api";
+import { realEstateApi, useMutation, useQuery } from "@/data/api";
 import { PrintLayout } from "@/components/shell/layouts";
 import { periodOf, today } from "@/data/clock";
 import { monthName, type CommissionRow } from "@/data/selectors";
@@ -718,13 +719,14 @@ function MarkReceivedModal({
 }) {
   const [date, setDate] = useState(today());
   const [method, setMethod] = useState<"bank" | "momo">("bank");
+  const [accountId, setAccountId] = useState<string>();
   const [reference, setReference] = useState("");
   const [err, setErr] = useState<string>();
   const run = useMutation(realEstateApi.markCommissionReceived);
   const submit = async () => {
     if (!reference.trim()) return setErr("Enter the bank or MoMo reference.");
     try {
-      await run.run(row.commissionId!, { date, method, reference });
+      await run.run(row.commissionId!, { date, method, reference, accountId });
       notify.success(
         `Commission marked received · ${formatRWF(row.amount, true)}`,
         row.party,
@@ -759,13 +761,17 @@ function MarkReceivedModal({
           <SegmentedControl
             aria-label="Received into"
             value={method}
-            onChange={setMethod}
+            onChange={(m) => {
+              setMethod(m);
+              setAccountId(undefined);
+            }}
             segments={[
               { value: "bank", label: "BK Main" },
               { value: "momo", label: "MTN MoMo" },
             ]}
           />
         </FormField>
+        <AccountPicker method={method} value={accountId} onChange={setAccountId} />
         <FormField label="Reference" htmlFor="rc-ref" required error={err}>
           <Input
             id="rc-ref"
@@ -804,11 +810,8 @@ function CommissionPanel({
   onAdjust?: (r: CommissionRow) => void;
   onClose: () => void;
 }) {
-  const db = useDb();
   const rent = r?.source === "rent";
-  const pending = r?.commissionId
-    ? db.commissions.find((c) => c.id === r.commissionId)?.pendingAdjustment
-    : undefined;
+  const pending = r?.pendingAdjustment;
   return (
     <SidePanel
       open
@@ -925,7 +928,7 @@ function CommissionPanel({
 /** S16 monthly report (`/print/commissions?period=&range=`): printable ledger with totals. */
 export function CommissionReport() {
   const [q] = useQueryStates(SPEC);
-  const db = useDb();
+  const company = useQuery(() => realEstateApi.getLetterhead(), []).data;
   const pv: PeriodValue = { grain: q.range, anchor: q.period };
   const periods = monthsOf(pv);
   const data = useQuery(
@@ -940,7 +943,7 @@ export function CommissionReport() {
         onRetry={data.retry}
       />
     );
-  if (!data.data) return <Skeleton className="m-8 h-96" />;
+  if (!data.data || !company) return <Skeleton className="m-8 h-96" />;
   const rows = data.data.rows;
   const total = (f: (r: CommissionRow) => boolean) =>
     rows.filter(f).reduce((s, r) => s + r.amount, 0);
@@ -972,8 +975,8 @@ export function CommissionReport() {
             <p className="text-sm text-ink-3">{periodLabel(pv)}</p>
           </div>
           <div className="text-right text-xs text-ink-3">
-            <div className="font-medium text-ink">{db.company.name}</div>
-            TIN {db.company.tin}
+            <div className="font-medium text-ink">{company.name}</div>
+            TIN {company.tin}
           </div>
         </header>
         <dl className="mb-6 grid grid-cols-3 gap-4 text-sm">

@@ -5,8 +5,6 @@ import {
   ArchiveIcon,
   ArchiveRestoreIcon,
   Building2Icon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
   EyeIcon,
   FileUpIcon,
   LayoutGridIcon,
@@ -17,10 +15,11 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useCan, useCheck } from "@/components/auth/session";
 import { CardGrid } from "@/components/blocks/cards";
 import {
+  CursorPager,
   DataTable,
   type dataTableFeatures,
 } from "@/components/blocks/data-table";
@@ -38,6 +37,7 @@ import { PersonAvatar } from "@/components/ui/identity";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { StockImage } from "@/components/ui/stock-image";
 import { draftsApi, realEstateApi, useQuery } from "@/data/api";
+import { everyPage, useCursorList } from "@/hooks/use-cursor-list";
 import { imageFor } from "@/data/media";
 import { PROPERTY_TYPE_LABEL } from "@/data/selectors";
 import { errorText, notify, toastUndo } from "@/lib/feedback";
@@ -46,7 +46,6 @@ import { toneText } from "@/lib/tones";
 import {
   parseAsArrayOf,
   parseAsEnum,
-  parseAsInteger,
   parseAsString,
   useQueryStates,
 } from "@/lib/url-state";
@@ -79,7 +78,6 @@ const SPEC = {
     ...parseAsEnum(["grid", "table"] as const),
     default: "grid" as "grid" | "table",
   },
-  page: { ...parseAsInteger, default: 1 },
 };
 const PER_PAGE = 9;
 
@@ -90,7 +88,15 @@ const col = createColumnHelper<typeof dataTableFeatures, Row>();
 export function PropertiesList() {
   const router = useRouter();
   const [q, setQ] = useQueryStates(SPEC);
-  const list = useQuery(() => realEstateApi.listPropertyCards(), []);
+  const filters = {
+    tab: q.type,
+    q: q.q.trim() || undefined,
+    location: q.location.join(",") || undefined,
+    landlord: q.landlord.join(",") || undefined,
+    vacancy: q.vacancy.join(",") || undefined,
+  };
+  // The hook reads `?sort=` itself, the same URL key the sort menu writes.
+  const list = useCursorList(realEstateApi.pagePropertyCards, filters, q.view === "grid" ? PER_PAGE : 20);
   const drafts = useQuery(
     () => draftsApi.listDrafts<PropertyDraft>("property"),
     [],
@@ -102,74 +108,11 @@ export function PropertiesList() {
     department: "real-estate",
   });
   const [archiving, setArchiving] = useState<Row | null>(null);
-  const rows = list.data;
 
-  const live = useMemo(
-    () =>
-      (rows ?? []).filter((r) =>
-        q.type === "archived"
-          ? r.property.status === "archived"
-          : r.property.status === "active" &&
-            (q.type === "all" || r.property.type === q.type),
-      ),
-    [rows, q.type],
-  );
-  const filtered = useMemo(() => {
-    const needle = q.q.trim().toLowerCase();
-    const out = live.filter(
-      (r) =>
-        (!needle ||
-          [
-            r.property.name,
-            r.property.neighbourhood,
-            r.property.address,
-            r.landlord?.name,
-            r.property.upi,
-          ].some((x) => x?.toLowerCase().includes(needle))) &&
-        (!q.location.length || q.location.includes(r.property.neighbourhood)) &&
-        (!q.landlord.length || q.landlord.includes(r.property.landlordId)) &&
-        (!q.vacancy.length ||
-          q.vacancy.some((v) =>
-            v === "vacant"
-              ? r.stats.occupancy.vacant > 0
-              : v === "full"
-                ? r.stats.occupancy.total > 0 &&
-                  r.stats.occupancy.occupied === r.stats.occupancy.total
-                : v === "maintenance"
-                  ? r.stats.occupancy.maintenance > 0
-                  : r.stats.occupancy.reserved > 0,
-          )),
-    );
-    const rate = (r: Row) =>
-      r.stats.month.due ? r.stats.month.collected / r.stats.month.due : 0;
-    const by: Record<(typeof SORTS)[number], (a: Row, b: Row) => number> = {
-      occupancy: (a, b) => b.stats.occupancy.rate - a.stats.occupancy.rate,
-      name: (a, b) => a.property.name.localeCompare(b.property.name),
-      rent: (a, b) => b.stats.rentRoll - a.stats.rentRoll,
-      collected: (a, b) => rate(b) - rate(a),
-      overdue: (a, b) => b.stats.overdueAmount - a.stats.overdueAmount,
-    };
-    return out.sort(by[q.sort]);
-  }, [live, q.q, q.location, q.landlord, q.vacancy, q.sort]);
-
-  const pages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
-  const page = Math.min(q.page, pages);
-  const shown =
-    q.view === "grid"
-      ? filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE)
-      : filtered;
-  const active = (rows ?? []).filter((r) => r.property.status === "active");
-  const units = active.reduce((s, r) => s + r.stats.occupancy.total, 0);
-  const occupied = active.reduce((s, r) => s + r.stats.occupancy.occupied, 0);
-  const vacant = active.reduce((s, r) => s + r.stats.occupancy.vacant, 0);
-  const overdue = active.reduce((s, r) => s + r.stats.overdueAmount, 0);
-  const tabCount = (t: (typeof TABS)[number]) =>
-    (rows ?? []).filter((r) =>
-      t === "archived"
-        ? r.property.status === "archived"
-        : r.property.status === "active" &&
-          (t === "all" || r.property.type === t),
-    ).length;
+  const data = list.data;
+  const shown = list.table.data;
+  const summary = data?.summary;
+  const tabCount = (t: (typeof TABS)[number]) => data?.counts[t] ?? 0;
 
   const archive = async (r: Row, archived: boolean) => {
     try {
@@ -245,6 +188,7 @@ export function PropertiesList() {
     col.accessor((r) => r.property.name, {
       id: "name",
       header: "Property",
+      enableSorting: false,
       cell: (c) => (
         <span className="flex items-center gap-3">
           <span className="w-14 shrink-0 overflow-hidden rounded-[6px]">
@@ -274,11 +218,13 @@ export function PropertiesList() {
     col.accessor((r) => PROPERTY_TYPE_LABEL[r.property.type], {
       id: "type",
       header: "Type",
+      enableSorting: false,
       meta: { hideBelow: "lg" },
     }),
     col.accessor((r) => r.stats.occupancy.rate, {
       id: "occupancy",
       header: "Occupancy",
+      enableSorting: false,
       cell: (c) => (
         <span className="flex min-w-32 items-center gap-2">
           <ProgressBar
@@ -302,10 +248,11 @@ export function PropertiesList() {
     col.accessor((r) => r.stats.rentRoll, {
       id: "rent",
       header: "Rent / month",
+      enableSorting: false,
       cell: (c) => formatRWF(c.getValue()),
       meta: {
         numeric: true,
-        footer: formatRWF(filtered.reduce((s, r) => s + r.stats.rentRoll, 0)),
+        footer: formatRWF(data?.totals.rent ?? 0),
       },
     }),
     col.accessor(
@@ -314,6 +261,7 @@ export function PropertiesList() {
       {
         id: "collected",
         header: "Collected",
+        enableSorting: false,
         cell: (c) => formatPercent(c.getValue()),
         meta: { numeric: true, hideBelow: "md" },
       },
@@ -321,6 +269,7 @@ export function PropertiesList() {
     col.accessor((r) => r.stats.overdueAmount, {
       id: "overdue",
       header: "Overdue",
+      enableSorting: false,
       cell: (c) =>
         c.getValue() ? (
           <span className="font-medium text-danger tabular-nums">
@@ -331,14 +280,13 @@ export function PropertiesList() {
         ),
       meta: {
         numeric: true,
-        footer: formatRWF(
-          filtered.reduce((s, r) => s + r.stats.overdueAmount, 0),
-        ),
+        footer: formatRWF(data?.totals.overdue ?? 0),
       },
     }),
     col.accessor((r) => r.landlord?.name ?? "", {
       id: "landlord",
       header: "Landlord",
+      enableSorting: false,
       cell: (c) => (
         <span className="flex items-center gap-2">
           <PersonAvatar name={c.getValue() || "?"} size="xs" />
@@ -354,10 +302,10 @@ export function PropertiesList() {
     <>
       <ListPage
         title="Properties"
-        count={rows ? active.length : undefined}
+        count={summary?.active}
         description={
-          rows
-            ? `${units} units · ${formatPercent(units ? occupied / units : 0)} occupied · ${vacant} vacant · ${formatCompactRWF(overdue)} RWF overdue`
+          summary
+            ? `${summary.units} units · ${formatPercent(summary.units ? summary.occupied / summary.units : 0)} occupied · ${summary.vacant} vacant · ${formatCompactRWF(summary.overdue)} RWF overdue`
             : "Loading…"
         }
         actions={
@@ -366,7 +314,8 @@ export function PropertiesList() {
               title="Properties"
               module="real-estate"
               noun="properties"
-              rows={filtered}
+              rows={() => everyPage(realEstateApi.pagePropertyCards, { ...filters, sort: q.sort })}
+              count={list.total}
               columns={[
                 { header: "Property", value: (r) => r.property.name },
                 {
@@ -428,12 +377,12 @@ export function PropertiesList() {
           <ListToolbar
             search={{
               value: q.q,
-              onChange: (v) => setQ({ q: v, page: 1 }),
+              onChange: (v) => setQ({ q: v }),
               placeholder: "Search name, area, landlord or UPI",
             }}
             chips={{
               value: q.type,
-              onChange: (type) => setQ({ type, page: 1 }),
+              onChange: (type) => setQ({ type }),
               options: TABS.map((t) => ({
                 value: t,
                 label:
@@ -450,31 +399,21 @@ export function PropertiesList() {
                 key: "location",
                 label: "Location",
                 value: q.location,
-                onChange: (location) => setQ({ location, page: 1 }),
-                options: [
-                  ...new Set(active.map((r) => r.property.neighbourhood)),
-                ]
-                  .sort()
-                  .map((n) => ({ value: n, label: n })),
+                onChange: (location) => setQ({ location }),
+                options: (summary?.locations ?? []).map((n) => ({ value: n, label: n })),
               },
               {
                 key: "landlord",
                 label: "Landlord",
                 value: q.landlord,
-                onChange: (landlord) => setQ({ landlord, page: 1 }),
-                options: [
-                  ...new Map(
-                    active
-                      .filter((r) => r.landlord)
-                      .map((r) => [r.landlord!.id, r.landlord!.name]),
-                  ).entries(),
-                ].map(([value, label]) => ({ value, label })),
+                onChange: (landlord) => setQ({ landlord }),
+                options: (summary?.landlords ?? []).map((l) => ({ value: l.id, label: l.name })),
               },
               {
                 key: "vacancy",
                 label: "Units (any of)",
                 value: q.vacancy,
-                onChange: (vacancy) => setQ({ vacancy, page: 1 }),
+                onChange: (vacancy) => setQ({ vacancy }),
                 options: VACANCY.map((v) => ({
                   value: v,
                   label:
@@ -523,22 +462,22 @@ export function PropertiesList() {
                 },
               ],
             }}
-            resultCount={rows ? filtered.length : undefined}
-            noun={filtered.length === 1 ? "property" : "properties"}
+            resultCount={list.total}
+            noun={list.total === 1 ? "property" : "properties"}
           />
         }
-        error={list.error && !rows ? list.error : undefined}
+        error={list.error && !data ? list.error : undefined}
         onRetry={list.retry}
       >
-        {!rows ? (
+        {!data ? (
           <CardGrid min={300}>
             {Array.from({ length: 6 }, (_, i) => (
               <PropertyCardSkeleton key={i} />
             ))}
           </CardGrid>
-        ) : !filtered.length ? (
+        ) : !list.total ? (
           <div className="rounded-card border border-line bg-surface">
-            {active.length === 0 && q.type !== "archived" ? (
+            {summary?.active === 0 && q.type !== "archived" ? (
               <EmptyState
                 icon={<Building2Icon />}
                 title="No properties yet"
@@ -567,7 +506,6 @@ export function PropertiesList() {
                     location: null,
                     landlord: null,
                     vacancy: null,
-                    page: null,
                   })
                 }
               />
@@ -586,40 +524,12 @@ export function PropertiesList() {
                 />
               ))}
             </CardGrid>
-            {pages > 1 ? (
-              <nav
-                aria-label="Pages"
-                className="flex items-center justify-between gap-3 text-sm text-ink-4"
-              >
-                <span className="tabular-nums">
-                  {(page - 1) * PER_PAGE + 1}–
-                  {Math.min(page * PER_PAGE, filtered.length)} of{" "}
-                  {filtered.length}
-                </span>
-                <span className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={page <= 1}
-                    onClick={() => setQ({ page: page - 1 })}
-                  >
-                    <ChevronLeftIcon /> Previous
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={page >= pages}
-                    onClick={() => setQ({ page: page + 1 })}
-                  >
-                    Next <ChevronRightIcon />
-                  </Button>
-                </span>
-              </nav>
-            ) : null}
+            <CursorPager {...list.table.cursor} />
           </>
         ) : (
           <DataTable
             data={shown}
+            cursor={list.table.cursor}
             columns={columns}
             getRowId={(r) => r.property.id}
             onRowClick={(r) =>
@@ -627,7 +537,6 @@ export function PropertiesList() {
             }
             showFooter
             stickyFirstColumn
-            pageSize={20}
             caption="Properties"
             mobileCard={(r) => (
               <PropertyCard

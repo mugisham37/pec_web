@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { useMemo } from "react";
 import { Chip } from "@/components/ui/chip";
 import { LegendItem } from "@/components/ui/rows";
 import {
@@ -26,6 +27,7 @@ import {
 import { Sparkline } from "@/components/ui/sparkline";
 import type { Account, Bill } from "@/domain/finance";
 import type { DepartmentId } from "@/domain/common";
+import { financeApi, useQuery } from "@/data/api";
 import type { DB } from "@/data/schema";
 import type { InvoiceState } from "@/data/selectors/finance";
 import {
@@ -108,6 +110,20 @@ export function SimpleSelect<T extends string>({
       </SelectContent>
     </Select>
   );
+}
+
+/** Accounts, balances and the chart of accounts for labels and pickers (empty while loading). */
+export function useFinanceRefs() {
+  const q = useQuery(() => financeApi.getFinanceRefs(), []);
+  return useMemo(() => {
+    const rows = q.data?.rows ?? [];
+    return {
+      rows,
+      accounts: rows.map((r) => r.account),
+      ledgerAccounts: q.data?.ledgerAccounts ?? [],
+      balanceOf: (id: string) => rows.find((r) => r.account.id === id)?.balance ?? 0,
+    };
+  }, [q.data]);
 }
 
 /** Ledger categories grouped Income / Expense (optionally only one side). */

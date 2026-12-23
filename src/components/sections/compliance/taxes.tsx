@@ -50,7 +50,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { complianceApi, useDb, useQuery } from "@/data/api";
+import { complianceApi, useQuery } from "@/data/api";
 import { addMonths, daysBetween, periodOf, today } from "@/data/clock";
 import {
   TAX_GROUP,
@@ -127,7 +127,6 @@ function useReminders(): [boolean, (v: boolean) => void] {
 
 /** S48 Taxes hub: KPIs, deadlines calendar/list, register with filing and payment proof (?year&type&q&due&cal&month). */
 export function TaxesHub() {
-  const db = useDb();
   const router = useRouter();
   const [q, setQ] = useQueryStates(SPEC);
   const data = useQuery(() => complianceApi.getTaxesHub(), []);
@@ -163,16 +162,13 @@ export function TaxesHub() {
   const open = (d?.rows ?? [])
     .filter((r) => r.taxReturn.status !== "paid")
     .sort((a, b) => a.taxReturn.dueDate.localeCompare(b.taxReturn.dueDate));
-  const docsOf = (id: string) =>
-    db.documents.filter(
-      (x) => x.link?.type === "tax-return" && x.link.id === id,
-    );
+  const docsOf = (id: string) => (d?.documents ?? []).filter((x) => x.link?.id === id);
   const proofFile = proof && {
     id: proof.id,
     name: proof.name,
     sizeBytes: proof.sizeBytes,
     uploadedAt: proof.uploadedAt,
-    uploader: db.users.find((u) => u.id === proof.uploaderId)?.name,
+    uploader: docsOf(proof.link?.id ?? "").find((x) => x.id === proof.id)?.uploaderName,
     version: proof.version,
     locked: proof.locked,
     linkedTo: "Tax return",

@@ -1,5 +1,6 @@
 "use client";
 
+import { AccountPicker } from "@/components/sections/shared/account-picker";
 import { createColumnHelper } from "@tanstack/react-table";
 import {
   BanknoteIcon,
@@ -22,7 +23,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useCan, useSession } from "@/components/auth/session";
 import { ListCard, Panel, SummaryStrip } from "@/components/blocks/cards";
 import {
@@ -55,11 +56,12 @@ import { StockImage } from "@/components/ui/stock-image";
 import { Switch } from "@/components/ui/switch";
 import {
   realEstateApi,
-  useDb,
   useMutation,
   useQuery,
   type ApiError,
 } from "@/data/api";
+import { everyPage, useCursorList } from "@/hooks/use-cursor-list";
+import { IS_API } from "@/data/api/source";
 import { daysBetween, periodOf, today } from "@/data/clock";
 import { imageFor } from "@/data/media";
 import {
@@ -70,7 +72,7 @@ import {
 } from "@/data/selectors";
 import type { Payout } from "@/domain/real-estate";
 import { check } from "@/domain/permissions";
-import { resolveApprovalRoute, withinLimit } from "@/domain/rules";
+import { withinLimit } from "@/domain/rules";
 import { ROLE_LABELS } from "@/domain/people";
 import { errorText, notify } from "@/lib/feedback";
 import {
@@ -123,13 +125,11 @@ export function PayoutChip({
 export function LandlordsList() {
   const router = useRouter();
   const [q, setQ] = useQueryStates({ q: { ...parseAsString, default: "" } });
-  const data = useQuery(() => realEstateApi.listLandlordSummaries(), []);
-  const all = useMemo(() => data.data ?? [], [data.data]);
-  const rows = all.filter(
-    (r) => !q.q || r.landlord.name.toLowerCase().includes(q.q.toLowerCase()),
-  );
+  const filters = { q: q.q.trim() || undefined };
+  const data = useCursorList(realEstateApi.pageLandlordSummaries, filters, 25);
+  const rows = data.table.data;
   const period = periodOf(today());
-  const prev = all[0]?.last.period;
+  const prev = rows[0]?.last.period;
   const columns = col.columns([
     col.accessor((r) => r.landlord.name, {
       id: "name",
@@ -148,6 +148,7 @@ export function LandlordsList() {
     col.accessor((r) => r.properties.length, {
       id: "props",
       header: "Properties",
+      enableSorting: !IS_API,
       cell: (c) =>
         c.row.original.properties.map((p) => p.name).join(", ") || "–",
       meta: { hideBelow: "lg" },
@@ -155,6 +156,7 @@ export function LandlordsList() {
     col.accessor((r) => r.occupied / Math.max(1, r.units), {
       id: "units",
       header: "Units",
+      enableSorting: !IS_API,
       cell: (c) => (
         <span className="tabular-nums">
           {c.row.original.occupied}/{c.row.original.units} ·{" "}
@@ -166,6 +168,7 @@ export function LandlordsList() {
     col.accessor((r) => r.current.collected, {
       id: "collected",
       header: `Collected ${monthName(period).slice(0, 3)}`,
+      enableSorting: !IS_API,
       cell: (c) => (
         <span className="tabular-nums">{formatRWF(c.getValue())}</span>
       ),
@@ -174,6 +177,7 @@ export function LandlordsList() {
     col.accessor((r) => r.last.remaining, {
       id: "owed",
       header: `${prev ? monthName(prev).slice(0, 3) : "Last"} payout`,
+      enableSorting: !IS_API,
       cell: (c) => {
         const r = c.row.original;
         const p = r.state.payout;
@@ -197,6 +201,7 @@ export function LandlordsList() {
     col.accessor((r) => r.landlord.paymentDay, {
       id: "day",
       header: "Pays on",
+      enableSorting: !IS_API,
       cell: (c) => `Day ${c.getValue()}`,
       meta: { hideBelow: "xl" },
     }),
@@ -204,14 +209,15 @@ export function LandlordsList() {
   return (
     <ListPage
       title="Landlords"
-      count={data.data ? all.length : undefined}
+      count={data.total}
       description="Owners we manage property for. Open one for the monthly statement and payout."
       actions={
         <ExportMenu
           title="Landlords"
           module="real-estate"
           noun="landlords"
-          rows={rows}
+          rows={() => everyPage(realEstateApi.pageLandlordSummaries, filters)}
+          count={data.total}
           columns={[
             { header: "Landlord", value: (r) => r.landlord.name },
             { header: "TIN", value: (r) => r.landlord.tin ?? "" },
@@ -232,7 +238,7 @@ export function LandlordsList() {
             onChange: (v) => setQ({ q: v }),
             placeholder: "Search landlords",
           }}
-          resultCount={data.data ? rows.length : undefined}
+          resultCount={data.total}
           noun="landlords"
         />
       }
@@ -240,10 +246,9 @@ export function LandlordsList() {
       onRetry={data.retry}
     >
       <DataTable
-        data={rows}
+        {...data.table}
         columns={columns}
         getRowId={(r) => r.landlord.id}
-        loading={data.loading && !data.data}
         onRowClick={(r) =>
           router.push(`/real-estate/landlords/${r.landlord.slug}`)
         }
@@ -483,7 +488,6 @@ type StatementData = Awaited<
 /** "Ready to pay" card: one primary action whose label follows the state and the user's limit. */
 export function PayoutActionCard({ d }: { d: StatementData }) {
   const { user } = useSession();
-  const db = useDb();
   const s = d.statement;
   const canRaise = useCan("real-estate", "create", {
     department: "real-estate",
@@ -492,6 +496,7 @@ export function PayoutActionCard({ d }: { d: StatementData }) {
   const [method, setMethod] = useState<"bank" | "momo">("bank");
   const [partial, setPartial] = useState(false);
   const [confirm, setConfirm] = useState<Payout>();
+  const [accountId, setAccountId] = useState<string>();
   const raise = useMutation(realEstateApi.requestPayout);
   const pay = useMutation(realEstateApi.payPayout);
   const state: PayoutState = d.card.state;
@@ -500,18 +505,7 @@ export function PayoutActionCard({ d }: { d: StatementData }) {
     !!user &&
     check(user, "transactions", "approve", { amount }).ok &&
     withinLimit(user.role, amount, user.approvalLimit);
-  const route =
-    user && !direct
-      ? resolveApprovalRoute(
-          {
-            subject: "payout",
-            amount,
-            department: "real-estate",
-            requesterRole: user.role,
-          },
-          db.approvalRules,
-        )
-      : [];
+  const route = user && !direct ? d.route : [];
   const firstApprover = route[0]
     ? route[0] === "finance-manager"
       ? "Finance"
@@ -559,7 +553,7 @@ export function PayoutActionCard({ d }: { d: StatementData }) {
   const doPay = async (p: Payout) => {
     setConfirm(undefined);
     await notify
-      .promise(pay.run(p.id), {
+      .promise(pay.run(p.id, accountId), {
         loading: `Paying ${formatRWF(p.net, true)} to ${d.landlord.name}…`,
         success: (r) =>
           `${formatRWF(r.amount, true)} paid to ${r.landlord} · ${r.ref}`,
@@ -763,10 +757,7 @@ export function PayoutActionCard({ d }: { d: StatementData }) {
       {state === "paid" && d.card.payout?.transactionId ? (
         <p className="text-xs text-ink-4">
           Booked to Landlord payouts (5100) ·{" "}
-          {
-            db.transactions.find((t) => t.id === d.card.payout!.transactionId)
-              ?.ref
-          }
+          {d.transactionRef}
         </p>
       ) : null}
       {partial ? (
@@ -787,12 +778,14 @@ export function PayoutActionCard({ d }: { d: StatementData }) {
       ) : null}
       <ConfirmDialog
         open={!!confirm}
-        onOpenChange={(o) => !o && setConfirm(undefined)}
+        onOpenChange={(o) => !o && (setConfirm(undefined), setAccountId(undefined))}
         title={`Pay ${confirm ? formatRWF(confirm.net, true) : ""} to ${d.landlord.name}?`}
         description={`From ${confirm?.method === "momo" ? "MTN MoMo float" : "BK Main"} to ${confirm?.method === "momo" ? `MoMo ${maskPhone(d.landlord.contact.phone) ?? ""}` : `${d.landlord.bank.name} ${d.landlord.bank.accountMasked}`}. This can't be undone here.`}
         confirmLabel="Pay landlord"
         onConfirm={() => confirm && doPay(confirm)}
-      />
+      >
+        {confirm ? <AccountPicker method={confirm.method ?? "bank"} value={accountId} onChange={setAccountId} /> : null}
+      </ConfirmDialog>
     </section>
   );
 }
@@ -1040,7 +1033,7 @@ export function LandlordDetail({ slug }: { slug: string }) {
 
 /** /real-estate/landlords/[slug]/statement?period=: the statement as a paper document. */
 export function LandlordStatementDoc({ slug }: { slug: string }) {
-  const db = useDb();
+  const company = useQuery(() => realEstateApi.getLetterhead(), []).data;
   const [q] = useQueryStates({
     period: { ...parseAsString, default: periodOf(today()) },
   });
@@ -1056,7 +1049,7 @@ export function LandlordStatementDoc({ slug }: { slug: string }) {
         onRetry={data.retry}
       />
     );
-  if (!data.data) return <LinesSkeleton rows={10} />;
+  if (!data.data || !company) return <LinesSkeleton rows={10} />;
   const { statement: s, landlord: l } = data.data;
   const row = (label: string, amount: number, strong?: boolean) => (
     <tr
@@ -1087,9 +1080,9 @@ export function LandlordStatementDoc({ slug }: { slug: string }) {
           <div>
             <Logo />
             <div className="mt-2 text-xs text-ink-4">
-              {db.company.name} · TIN {db.company.tin}
+              {company.name} · TIN {company.tin}
               <br />
-              {db.company.address}
+              {company.address}
             </div>
           </div>
           <div className="text-right">
@@ -1149,7 +1142,7 @@ export function LandlordStatementDoc({ slug }: { slug: string }) {
         </table>
         <footer className="text-xs text-ink-4">
           Payout due {formatDate(s.dueDate, "long")}. Questions:{" "}
-          {db.company.name} real estate desk.
+          {company.name} real estate desk.
         </footer>
       </PaperDocument>
     </div>

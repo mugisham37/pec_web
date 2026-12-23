@@ -9,7 +9,7 @@ import {
   WalletIcon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useCan } from "@/components/auth/session";
 import { KpiCard, KpiRow } from "@/components/blocks/cards";
 import {
@@ -31,6 +31,7 @@ import { MonoRef } from "@/components/ui/money";
 import { PersonCell } from "@/components/ui/rows";
 import { Skeleton } from "@/components/ui/skeleton";
 import { realEstateApi, useQuery } from "@/data/api";
+import { everyPage, useCursorList } from "@/hooks/use-cursor-list";
 import { monthName, type ReceiptRow } from "@/data/selectors";
 import { formatCompactRWF, formatDate, formatRWF } from "@/lib/format";
 import {
@@ -39,7 +40,7 @@ import {
   parseAsString,
   useQueryStates,
 } from "@/lib/url-state";
-import { ArrearsTable } from "./arrears-table";
+import { ArrearsTable, type ArrearsBucket } from "./arrears-table";
 import { MonthStepper } from "./overview";
 import { UnitPanel } from "./unit-panel";
 
@@ -63,8 +64,17 @@ export function RentList() {
   const router = useRouter();
   const [q, setQ] = useQueryStates(SPEC);
   const allMonths = q.month === "all";
-  const receipts = useQuery(() => realEstateApi.listReceipts(), []);
-  const arrears = useQuery(() => realEstateApi.listArrears(), []);
+  const receipts = useCursorList(
+    realEstateApi.pageReceipts,
+    { month: allMonths ? undefined : q.month, q: q.q.trim() || undefined, property: q.property.join(",") || undefined, method: q.method.join(",") || undefined },
+    25,
+  );
+  const [bucket, setBucket] = useState<ArrearsBucket>("all");
+  const [lateIn, setLateIn] = useState<string[]>([]);
+  const lateFilters = { bucket: bucket === "all" ? undefined : bucket, property: lateIn.join(",") || undefined };
+  const arrears = useCursorList(realEstateApi.pageArrears, lateFilters, 25);
+  // The KPI and tab count ignore the table's filters.
+  const late = useQuery(() => realEstateApi.pageArrears({ limit: 1 }), []);
   const canRecord = useCan("real-estate", "create", {
     department: "real-estate",
   });
@@ -75,27 +85,10 @@ export function RentList() {
   );
   const [pick, setPick] = useState<string>();
 
-  const all = useMemo(() => receipts.data ?? [], [receipts.data]);
-  const rows = useMemo(() => {
-    const needle = q.q.trim().toLowerCase();
-    return all.filter(
-      (r) =>
-        (allMonths || r.paidAt.startsWith(q.month)) &&
-        (!q.property.length || q.property.includes(r.property.slug)) &&
-        (!q.method.length || q.method.includes(r.method)) &&
-        (!needle ||
-          [
-            r.ref,
-            r.tenant.name,
-            r.unit.label,
-            r.property.name,
-            r.reference,
-          ].some((x) => x.toLowerCase().includes(needle))),
-    );
-  }, [all, q.month, allMonths, q.property, q.method, q.q]);
+  const rows = receipts.table.data;
+  const stats = receipts.data?.summary;
   const curMonth = allMonths ? today().slice(0, 7) : q.month;
-  const monthRows = all.filter((r) => r.paidAt.startsWith(curMonth));
-  const overdueTotal = (arrears.data ?? []).reduce((s, r) => s + r.balance, 0);
+  const overdueTotal = late.data?.amount ?? 0;
 
   const columns = col.columns([
     col.accessor("ref", {
@@ -140,7 +133,7 @@ export function RentList() {
       ),
       meta: {
         numeric: true,
-        footer: formatRWF(rows.reduce((s, r) => s + r.amount, 0)),
+        footer: formatRWF(stats?.total ?? 0),
       },
     }),
   ]);
@@ -188,16 +181,14 @@ export function RentList() {
           </>
         }
         kpis={
-          receipts.data && arrears.data ? (
+          stats && late.data ? (
             <KpiRow className="xl:grid-cols-3">
               <KpiCard
                 label={`Received in ${monthName(curMonth)}`}
                 icon={<WalletIcon />}
-                value={formatCompactRWF(
-                  monthRows.reduce((s, r) => s + r.amount, 0),
-                )}
+                value={formatCompactRWF(stats.month.amount)}
                 unit="RWF"
-                sub={`${monthRows.length} payments`}
+                sub={`${stats.month.count} payments`}
               />
               <KpiCard
                 label="Overdue now"
@@ -205,17 +196,14 @@ export function RentList() {
                 tone={overdueTotal ? "danger" : undefined}
                 value={formatCompactRWF(overdueTotal)}
                 unit="RWF"
-                sub={`${arrears.data.length} tenants`}
+                sub={`${late.data.total} tenants`}
                 href="/real-estate/rent?tab=overdue"
               />
               <KpiCard
                 label="Receipts shown"
                 icon={<ReceiptIcon />}
-                value={rows.length}
-                sub={formatRWF(
-                  rows.reduce((s, r) => s + r.amount, 0),
-                  true,
-                )}
+                value={receipts.total ?? 0}
+                sub={formatRWF(stats.total, true)}
               />
             </KpiRow>
           ) : (
@@ -235,13 +223,13 @@ export function RentList() {
                 {
                   value: "payments",
                   label: "Payments",
-                  count: allMonths ? all.length : monthRows.length,
+                  count: allMonths ? stats?.receipts : stats?.month.count,
                 },
                 {
                   value: "overdue",
                   label: "Overdue",
-                  count: arrears.data?.length,
-                  tone: arrears.data?.length ? "warning" : undefined,
+                  count: late.data?.total,
+                  tone: late.data?.total ? "warning" : undefined,
                 },
               ],
             }}
@@ -262,11 +250,7 @@ export function RentList() {
                       label: "Property",
                       value: q.property,
                       onChange: (property) => setQ({ property }),
-                      options: [
-                        ...new Map(
-                          all.map((r) => [r.property.slug, r.property.name]),
-                        ).entries(),
-                      ].map(([value, label]) => ({ value, label })),
+                      options: (stats?.properties ?? []).map((p) => ({ value: p.slug, label: p.name })),
                     },
                     {
                       key: "method",
@@ -281,7 +265,7 @@ export function RentList() {
                 : []
             }
             resultCount={
-              q.tab === "payments" && receipts.data ? rows.length : undefined
+              q.tab === "payments" ? receipts.total : undefined
             }
             noun="payments"
           />
@@ -314,14 +298,12 @@ export function RentList() {
               ) : null}
             </div>
             <DataTable
-              data={rows}
+              {...receipts.table}
               columns={columns}
               getRowId={(r) => r.ref}
-              loading={receipts.loading && !receipts.data}
               onRowClick={(r) =>
                 router.push(`/real-estate/rent/payments/${r.ref}`)
               }
-              pageSize={25}
               showFooter
               caption="Rent payments"
               empty={
@@ -350,8 +332,19 @@ export function RentList() {
         ) : (
           <div className="rounded-card border border-line bg-surface p-4 shadow-xs">
             <ArrearsTable
-              rows={arrears.data}
-              loading={arrears.loading && !arrears.data}
+              rows={arrears.data?.items}
+              loading={arrears.table.loading}
+              server={{
+                table: arrears.table,
+                bucket,
+                setBucket,
+                property: lateIn,
+                setProperty: setLateIn,
+                counts: arrears.data?.counts,
+                properties: arrears.data?.properties ?? [],
+                total: arrears.total ?? 0,
+                everyRow: () => everyPage(realEstateApi.pageArrears, lateFilters),
+              }}
               error={arrears.data ? undefined : arrears.error}
               onRetry={arrears.retry}
               onOpen={(r) => openPanel(r.property.slug, r.unit.label)}

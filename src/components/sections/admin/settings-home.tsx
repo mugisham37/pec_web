@@ -1,5 +1,6 @@
 "use client";
 
+import { OrgGate } from "@/data/api/org-db";
 import { ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
 import { useCan } from "@/components/auth/session";
@@ -81,7 +82,9 @@ export function SettingsHome() {
         </div>
         <div className="min-w-0">
           {company ? (
-            <CompanyProfile />
+            <OrgGate part="org">
+              <CompanyProfile />
+            </OrgGate>
           ) : (
             <div className="flex flex-col gap-6">
               <PageHeader

@@ -55,6 +55,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ecommerceApi, useQuery, type ApiError } from "@/data/api";
+import { useCursorList } from "@/hooks/use-cursor-list";
 import { addDays, today } from "@/data/clock";
 import {
   receiptBill,
@@ -96,35 +97,25 @@ const SPEC = {
 };
 const col = createColumnHelper<typeof dataTableFeatures, PoView>();
 type BillRow = Awaited<
-  ReturnType<typeof ecommerceApi.listPurchases>
+  ReturnType<typeof ecommerceApi.pagePurchases>
 >["bills"][number];
 const bcol = createColumnHelper<typeof dataTableFeatures, BillRow>();
 
 /** S31 purchases: KPIs, status chips, PO table and supplier bills; ?po= opens the 560 panel. */
 export function PurchasesList() {
   const [q, setQ] = useQueryStates(SPEC);
-  const data = useQuery(() => ecommerceApi.listPurchases(), []);
+  const data = useCursorList(
+    ecommerceApi.pagePurchases,
+    {
+      q: q.q.trim() || undefined,
+      status: q.status === "all" ? undefined : q.status,
+      supplier: q.supplier.join(",") || undefined,
+    },
+    15,
+  );
   const canCreate = useCan("ecommerce", "create", { department: "ecommerce" });
   const d = data.data;
-  const all = useMemo(
-    () =>
-      [...(d?.orders ?? [])].sort((a, b) => b.po.ref.localeCompare(a.po.ref)),
-    [d],
-  );
-  const needle = q.q.trim().toLowerCase();
-  const base = all.filter(
-    (v) =>
-      (!q.supplier.length || q.supplier.includes(v.po.supplierId)) &&
-      (!needle ||
-        [
-          v.po.ref,
-          v.supplier?.name ?? "",
-          ...v.items.map((i) => i.product.name),
-        ].some((x) => x.toLowerCase().includes(needle))),
-  );
-  const rows = base.filter(
-    (v) => q.status === "all" || v.po.status === q.status,
-  );
+  const rows = data.table.data;
   const columns = useMemo(
     () =>
       col.columns([
@@ -151,6 +142,7 @@ export function PurchasesList() {
         }),
         col.accessor((v) => v.items.length, {
           id: "items",
+          enableSorting: false,
           header: "Items",
           meta: { numeric: true, hideBelow: "lg" },
         }),
@@ -185,6 +177,7 @@ export function PurchasesList() {
         }),
         col.accessor((v) => v.receivedPct, {
           id: "received",
+          enableSorting: false,
           header: "Received",
           cell: (c) => (
             <span className="flex w-24 flex-col gap-1">
@@ -201,6 +194,7 @@ export function PurchasesList() {
         }),
         col.accessor((v) => v.lastReceived ?? "", {
           id: "last",
+          enableSorting: false,
           header: "Last received",
           cell: (c) =>
             c.getValue() ? (
@@ -276,7 +270,7 @@ export function PurchasesList() {
   return (
     <ListPage
       title="Purchases"
-      count={d ? all.length : undefined}
+      count={d?.counts.all}
       description={
         k
           ? `${d.suppliers.length} suppliers · ${k.open} open purchase orders · ${formatCompactRWF(k.openValue)} RWF on order`
@@ -360,8 +354,7 @@ export function PurchasesList() {
                   options: STATUSES.map((s) => ({
                     value: s,
                     label: s === "all" ? "All" : poStatusLabel(s),
-                    count: base.filter((v) => s === "all" || v.po.status === s)
-                      .length,
+                    count: d?.counts[s] ?? 0,
                   })),
                   value: q.status,
                   onChange: (v) => setQ({ status: v }),
@@ -390,7 +383,7 @@ export function PurchasesList() {
             onChange: (v) => setQ({ view: v }),
           }}
           resultCount={
-            d ? (q.view === "orders" ? rows.length : d.bills.length) : undefined
+            d ? (q.view === "orders" ? data.total : d.bills.length) : undefined
           }
           noun={q.view === "orders" ? "purchase orders" : "bills"}
         />
@@ -411,10 +404,7 @@ export function PurchasesList() {
     >
       {q.view === "bills" ? (
         <DataTable
-          data={(d?.bills ?? []).filter(
-            (b) =>
-              !q.supplier.length || q.supplier.includes(b.po?.supplierId ?? ""),
-          )}
+          data={d?.bills ?? []}
           columns={bcolumns}
           getRowId={(b) => b.bill.id}
           loading={data.loading && !d}
@@ -443,14 +433,12 @@ export function PurchasesList() {
         />
       ) : (
         <DataTable
-          data={rows}
+          {...data.table}
           columns={columns}
           getRowId={(v) => v.po.id}
-          loading={data.loading && !d}
           onRowClick={(v) => setQ({ po: v.po.ref })}
-          activeRowId={all.find((v) => v.po.ref === q.po)?.po.id}
+          activeRowId={rows.find((v) => v.po.ref === q.po)?.po.id}
           rowTone={(v) => (v.overdue ? "danger" : undefined)}
-          pageSize={15}
           caption="Purchase orders"
           mobileCard={(v) => (
             <div className="flex flex-col gap-1.5">
@@ -471,7 +459,7 @@ export function PurchasesList() {
             </div>
           )}
           empty={
-            all.length ? (
+            q.q || q.supplier.length || q.status !== "all" ? (
               <NoResultsState
                 icon={<ClipboardListIcon />}
                 what="purchase orders"
@@ -1144,7 +1132,7 @@ export function NewPurchaseOrder() {
         .map((r) => ({
           variantId: r.variantId,
           qty: reorderQty(r),
-          unitCost: r.product.cost,
+          unitCost: r.product.cost ?? 0,
         })),
     );
   };
@@ -1288,7 +1276,7 @@ export function NewPurchaseOrder() {
                   {
                     variantId: vid,
                     qty: reorderQty(r),
-                    unitCost: r.product.cost,
+                    unitCost: r.product.cost ?? 0,
                   },
                 ]);
               }}

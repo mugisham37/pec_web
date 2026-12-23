@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useSession } from "@/components/auth/session";
 import { Panel } from "@/components/blocks/cards";
 import {
@@ -48,6 +48,7 @@ import { ProgressBar } from "@/components/ui/progress-bar";
 import { MoneyRow, PersonCell, TotalRow } from "@/components/ui/rows";
 import { Textarea } from "@/components/ui/textarea";
 import { eventsApi, useQuery } from "@/data/api";
+import { everyPage, useCursorList } from "@/hooks/use-cursor-list";
 import type { AttendeeRow, EventDetail, SaleRow } from "@/data/api/events";
 import { addDays, today } from "@/data/clock";
 import { CHANNEL_LABEL } from "@/data/selectors";
@@ -65,6 +66,9 @@ import { parseAsArrayOf, parseAsString, useQueryStates } from "@/lib/url-state";
 import { useEventDetail } from "./event-detail";
 import { BudgetVsActualList, categoryColor, DocumentIcon } from "./parts";
 import { ReceiptReminderModal } from "./report";
+import { SimpleSelect } from "@/components/sections/finance/parts";
+import { IS_API } from "@/data/api/source";
+import { linkEventBill, listLinkableBills, resendTicketSms, unlinkEventBill } from "@/data/remote/events";
 
 const shortDate = (d: string) =>
   new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-GB", {
@@ -732,24 +736,11 @@ export function EventSalesTab() {
   const { d, canEdit } = useEventDetail();
   const router = useRouter();
   const [q, setQ] = useQueryStates(SALES_SPEC);
-  const sales = useQuery(
-    () => eventsApi.listEventSales(d.event.slug),
-    [d.event.slug],
-  );
+  const filters = { q: q.q.trim() || undefined, channel: q.channel.join(",") || undefined, status: q.status.join(",") || undefined };
+  const fetchSales = (p: Parameters<typeof eventsApi.pageEventSales>[1]) => eventsApi.pageEventSales(d.event.slug, p);
+  const sales = useCursorList(fetchSales, filters, 25);
   const [refund, setRefund] = useState<SaleRow>();
   const [paid, setPaid] = useState<SaleRow>();
-  const rows = useMemo(() => {
-    const n = q.q.trim().toLowerCase();
-    return (sales.data ?? []).filter(
-      (r) =>
-        (!n ||
-          `${r.sale.ref} ${r.sale.buyerName} ${r.sale.buyerPhone ?? ""} ${r.sale.reference ?? ""}`
-            .toLowerCase()
-            .includes(n)) &&
-        (!q.channel.length || q.channel.includes(r.sale.channel)) &&
-        (!q.status.length || q.status.includes(r.sale.status)),
-    );
-  }, [sales.data, q]);
   const columns = saleCol.columns([
     saleCol.accessor((r) => r.sale.orderRef ?? r.sale.ref, {
       id: "ref",
@@ -766,17 +757,20 @@ export function EventSalesTab() {
     saleCol.accessor((r) => r.ticketType.name, {
       id: "cat",
       header: "Category",
+      enableSorting: false,
       cell: (c) => `${c.row.original.sale.qty} × ${c.getValue()}`,
     }),
     saleCol.accessor((r) => r.sale.channel, {
       id: "channel",
       header: "Channel",
+      enableSorting: false,
       cell: (c) => CHANNEL_LABEL[c.getValue()],
       meta: { hideBelow: "lg" },
     }),
     saleCol.accessor((r) => r.sale.method, {
       id: "method",
       header: "Paid by",
+      enableSorting: false,
       cell: (c) =>
         c.row.original.sale.channel === "comp"
           ? "—"
@@ -786,11 +780,12 @@ export function EventSalesTab() {
     saleCol.accessor((r) => r.seller, {
       id: "seller",
       header: "Sold by",
+      enableSorting: false,
       cell: (c) => c.getValue() ?? "Online",
       meta: { hideBelow: "xl" },
     }),
     saleCol.accessor((r) => r.sale.soldAt, {
-      id: "at",
+      id: "soldAt",
       header: "When",
       cell: (c) => formatDate(c.getValue(), "medium"),
       meta: { hideBelow: "md" },
@@ -798,6 +793,7 @@ export function EventSalesTab() {
     saleCol.accessor((r) => r.sale.status, {
       id: "status",
       header: "Status",
+      enableSorting: false,
       cell: (c) => (
         <Chip
           tone={
@@ -824,11 +820,7 @@ export function EventSalesTab() {
       ),
       meta: {
         numeric: true,
-        footer: formatRWF(
-          rows
-            .filter((r) => r.sale.status === "paid")
-            .reduce((s, r) => s + r.sale.total, 0),
-        ),
+        footer: formatRWF(sales.data?.paidTotal ?? 0),
       },
     }),
     saleCol.display({
@@ -912,7 +904,8 @@ export function EventSalesTab() {
             title={`${d.event.name} sales`}
             module="events"
             noun="orders"
-            rows={rows}
+            rows={() => everyPage(fetchSales, filters)}
+            count={sales.total}
             columns={[
               { header: "Order", value: (r) => r.sale.orderRef ?? r.sale.ref },
               { header: "Buyer", value: (r) => r.sale.buyerName },
@@ -928,15 +921,13 @@ export function EventSalesTab() {
             ]}
           />
         }
-        resultCount={sales.data ? rows.length : undefined}
+        resultCount={sales.total}
         noun="orders"
       />
       <DataTable
-        data={rows}
+        {...sales.table}
         columns={columns}
         getRowId={(r) => r.sale.id}
-        loading={sales.loading && !sales.data}
-        pageSize={25}
         showFooter
         caption="Ticket orders"
         empty={
@@ -997,10 +988,8 @@ const ATT_SPEC = {
 export function EventAttendeesTab() {
   const { d } = useEventDetail();
   const [q, setQ] = useQueryStates(ATT_SPEC);
-  const list = useQuery(
-    () => eventsApi.listAttendees(d.event.slug),
-    [d.event.slug],
-  );
+  const filters = { q: q.q.trim() || undefined, state: q.state.join(",") || undefined };
+  const list = useCursorList((p: Parameters<typeof eventsApi.pageAttendees>[1]) => eventsApi.pageAttendees(d.event.slug, p), filters, 25);
   const stateOf = (r: AttendeeRow) =>
     r.checkIn
       ? "in"
@@ -1009,17 +998,6 @@ export function EventAttendeesTab() {
         : r.ticket.status === "valid"
           ? "not-in"
           : r.ticket.status;
-  const rows = useMemo(() => {
-    const n = q.q.trim().toLowerCase();
-    return (list.data ?? []).filter(
-      (r) =>
-        (!n ||
-          `${r.ticket.code} ${r.ticket.holder} ${r.sale.buyerPhone ?? ""}`
-            .toLowerCase()
-            .includes(n)) &&
-        (!q.state.length || q.state.includes(stateOf(r))),
-    );
-  }, [list.data, q]);
   const label: Record<
     string,
     [string, "success" | "neutral" | "warning" | "danger"]
@@ -1030,6 +1008,15 @@ export function EventAttendeesTab() {
     refunded: ["Refunded", "danger"],
     cancelled: ["Cancelled", "danger"],
     used: ["Checked in", "success"],
+  };
+  // Api mode queues a real SMS for the whole order; demo only says so.
+  const resend = async (r: AttendeeRow) => {
+    try {
+      if (IS_API) await resendTicketSms(r.sale.orderRef ?? r.sale.ref);
+      notify.success(`Ticket ${r.ticket.code} sent to ${r.sale.buyerPhone}`);
+    } catch (e) {
+      notify.error("Couldn't resend the SMS.", { description: errorText(e) });
+    }
   };
   const columns = attCol.columns([
     attCol.accessor((r) => r.ticket.holder, {
@@ -1046,11 +1033,13 @@ export function EventAttendeesTab() {
     }),
     attCol.accessor((r) => r.ticketType.name, {
       id: "cat",
+      enableSorting: false,
       header: "Category",
       meta: { hideBelow: "md" },
     }),
     attCol.accessor((r) => stateOf(r), {
       id: "state",
+      enableSorting: false,
       header: "Status",
       cell: (c) => (
         <Chip tone={label[c.getValue()]![1]}>{label[c.getValue()]![0]}</Chip>
@@ -1058,6 +1047,7 @@ export function EventAttendeesTab() {
     }),
     attCol.accessor((r) => r.checkIn?.at ?? "", {
       id: "at",
+      enableSorting: false,
       header: "Checked in",
       cell: (c) =>
         c.row.original.checkIn
@@ -1076,10 +1066,7 @@ export function EventAttendeesTab() {
               label: "Resend ticket SMS",
               icon: <SendIcon />,
               disabled: !c.row.original.sale.buyerPhone,
-              onSelect: () =>
-                notify.success(
-                  `Ticket ${c.row.original.ticket.code} sent to ${c.row.original.sale.buyerPhone}`,
-                ),
+              onSelect: () => void resend(c.row.original),
             },
           ]}
         />
@@ -1087,7 +1074,6 @@ export function EventAttendeesTab() {
       meta: { className: "w-10" },
     }),
   ]);
-  const inCount = (list.data ?? []).filter((r) => r.checkIn).length;
   return (
     <div className="flex flex-col gap-4">
       <ListToolbar
@@ -1111,15 +1097,13 @@ export function EventAttendeesTab() {
             ],
           },
         ]}
-        resultCount={list.data ? rows.length : undefined}
-        noun={`tickets · ${inCount} checked in`}
+        resultCount={list.total}
+        noun={`tickets · ${list.data?.checkedIn ?? 0} checked in`}
       />
       <DataTable
-        data={rows}
+        {...list.table}
         columns={columns}
         getRowId={(r) => r.ticket.id}
-        loading={list.loading && !list.data}
-        pageSize={25}
         caption="Attendees"
         empty="No tickets match."
         mobileCard={(r) => (
@@ -1135,6 +1119,73 @@ export function EventAttendeesTab() {
         )}
       />
     </div>
+  );
+}
+
+function UnlinkBill({ slug, billId, billRef }: { slug: string; billId: string; billRef: string }) {
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      aria-label={`Unlink bill ${billRef}`}
+      onClick={() =>
+        void unlinkEventBill(slug, billId).then(
+          () => notify.success(`${billRef} unlinked.`),
+          (e) => notify.error("Couldn't unlink.", { description: errorText(e) }),
+        )
+      }
+    >
+      Unlink
+    </Button>
+  );
+}
+
+/** Api mode: tie an Events-department bill to this event so it counts in the budget actuals. */
+function LinkBill({ slug }: { slug: string }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [category, setCategory] = useState("");
+  const bills = useQuery(() => (open ? listLinkableBills(slug, q) : Promise.resolve([])), [open, slug, q]);
+  const link = async (id: string, ref: string) => {
+    try {
+      await linkEventBill(slug, id, category || undefined);
+      notify.success(`${ref} linked.`);
+    } catch (e) {
+      notify.error("Couldn't link the bill.", { description: errorText(e) });
+    }
+  };
+  return (
+    <>
+      <Button size="sm" variant="outline" className="mt-2" onClick={() => setOpen(true)}>
+        Link a bill
+      </Button>
+      {open ? (
+        <Modal open onOpenChange={setOpen} title="Link a supplier bill">
+          <div className="flex flex-col gap-3">
+            <Input aria-label="Search bills" placeholder="Search supplier, ref or description" value={q} onChange={(e) => setQ(e.target.value)} />
+            <SimpleSelect
+              aria-label="Budget category"
+              value={category || "auto"}
+              onChange={(v) => setCategory(v === "auto" ? "" : v)}
+              options={[{ value: "auto", label: "Budget category: auto" }, ...eventsApi.BUDGET_CATEGORIES.map((c) => ({ value: c as string, label: eventsApi.BUDGET_LABEL[c] }))]}
+            />
+            <ul className="divide-y divide-divider">
+              {bills.data?.map((b) => (
+                <li key={b.id} className="flex items-center gap-3 py-2 text-sm">
+                  <MonoRef value={b.ref} />
+                  <span className="min-w-0 flex-1 truncate">{b.supplierName}</span>
+                  <span className="tabular-nums">{formatRWF(b.net)}</span>
+                  <Button size="sm" variant="outline" onClick={() => void link(b.id, b.ref)}>
+                    Link
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            {bills.data?.length === 0 ? <p className="text-sm text-ink-4">No unlinked event bills found.</p> : null}
+          </div>
+        </Modal>
+      ) : null}
+    </>
   );
 }
 
@@ -1225,6 +1276,7 @@ export function EventBudgetTab() {
                   <span className="w-28 text-right font-semibold tabular-nums">
                     {formatRWF(b.net)}
                   </span>
+                  {IS_API && canEdit ? <UnlinkBill slug={d.event.slug} billId={b.id} billRef={b.ref} /> : null}
                 </li>
               ))}
             </ul>
@@ -1234,6 +1286,7 @@ export function EventBudgetTab() {
               supplier bills for this event.
             </p>
           )}
+          {IS_API && canEdit ? <LinkBill slug={d.event.slug} /> : null}
         </Panel>
       </div>
       <div className="flex min-w-0 flex-col gap-6">
@@ -1328,7 +1381,7 @@ export function EventBudgetTab() {
         title="Upload receipt"
         accept="application/pdf,image/*"
         onUpload={async (f) => {
-          await eventsApi.attachReceipt(upload!, f.name, f.size);
+          await eventsApi.attachReceipt(upload!, f.name, f.size, f);
           notify.success("Receipt attached.");
           setUpload(undefined);
         }}

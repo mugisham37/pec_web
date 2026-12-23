@@ -27,9 +27,9 @@ import { FormField } from "@/components/ui/form-field";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { Textarea } from "@/components/ui/textarea";
 import { MoneyField } from "@/components/ui/money-field";
-import { financeApi, useDb, useQuery } from "@/data/api";
-import { periodEnd, today } from "@/data/clock";
-import { accountBalance } from "@/data/selectors/finance";
+import { useFinanceRefs } from "./parts";
+import { financeApi, useQuery } from "@/data/api";
+import { periodEnd, today, lastPeriods } from "@/data/clock";
 import {
   monthLabel,
   monthOfPeriod,
@@ -503,10 +503,12 @@ function PettyCountModal({
   period: string;
   onClose: () => void;
 }) {
-  const db = useDb();
+  const db = useFinanceRefs();
   const box = db.accounts.find((a) => a.kind === "cash");
   const asOf = periodEnd(period) < today() ? periodEnd(period) : today();
-  const expected = box ? accountBalance(db, box.id, asOf) : 0;
+  // Month ends come from the account's six-month trend; the current month is today's balance.
+  const back = lastPeriods(6, today()).indexOf(period);
+  const expected = (box && db.rows.find((r) => r.account.id === box.id)?.trend[back]) || 0;
   const [counted, setCounted] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const diff = counted === null ? 0 : counted - expected;

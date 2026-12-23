@@ -1,5 +1,7 @@
 "use client";
 
+import { IS_API } from "@/data/api/source";
+import { useOrgDb } from "@/data/api/org-db";
 import { createColumnHelper } from "@tanstack/react-table";
 import { ArchiveIcon, ArchiveRestoreIcon, PencilIcon } from "lucide-react";
 import { useState } from "react";
@@ -25,7 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { settingsApi, useDb } from "@/data/api";
+import { settingsApi } from "@/data/api";
 import { departmentUsage, type DepartmentInput } from "@/data/api/settings";
 import type { Department } from "@/domain/index";
 import { ROLE_LABELS } from "@/domain/people";
@@ -44,7 +46,7 @@ const swatch = (d: Department) => deptTones[d.id]?.color ?? "var(--ink-4)";
 
 /** S57-a `/settings/departments`: names, codes, managers; archive only when nothing is open. */
 export function DepartmentsPage() {
-  const db = useDb();
+  const db = useOrgDb();
   const canEdit = useCan("settings.company", "edit");
   const [editing, setEditing] = useState<Row>();
   const [archive, setArchive] = useState<Row>();
@@ -56,7 +58,7 @@ export function DepartmentsPage() {
       ...d,
       manager: m?.name,
       managerRole: m ? ROLE_LABELS[m.role] : undefined,
-      ...departmentUsage(db, d.id),
+      ...(IS_API ? (d as typeof d & ReturnType<typeof departmentUsage>) : departmentUsage(db, d.id)),
     };
   });
 
@@ -250,7 +252,7 @@ function DepartmentPanel({
   dept: Row;
   onClose: () => void;
 }) {
-  const db = useDb();
+  const db = useOrgDb();
   const initial: DepartmentInput = {
     name: dept.name,
     code: dept.code ?? "",

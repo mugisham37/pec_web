@@ -1,5 +1,6 @@
 "use client";
 
+import { IS_API } from "@/data/api/source";
 import { ClockIcon, KeyRoundIcon, MailIcon, SendIcon } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -108,7 +109,7 @@ export function ForgotPasswordForm() {
           <Button variant="ghost" asChild className="w-full">
             <Link href="/sign-in">Back to sign in</Link>
           </Button>
-          {process.env.NODE_ENV !== "production" ? (
+          {!IS_API && process.env.NODE_ENV !== "production" ? (
             <Callout tone="info">
               Demo:{" "}
               <Link

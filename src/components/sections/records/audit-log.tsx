@@ -50,6 +50,10 @@ import { PersonAvatar } from "@/components/ui/identity";
 import { SearchInput } from "@/components/ui/search-input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { auditApi, useDb, useQuery } from "@/data/api";
+import type { AuditRow as Entry } from "@/data/api/audit";
+import { serverDb } from "@/data/api/org-db";
+import { IS_API } from "@/data/api/source";
+import { useCursorList } from "@/hooks/use-cursor-list";
 import { now, today } from "@/data/clock";
 import {
   AUDIT_ACTION_LABEL,
@@ -58,7 +62,6 @@ import {
   auditGroup,
   auditRecordLink,
   auditSpan,
-  filterAuditEvents,
   maskIp,
   type AuditGroup,
   type AuditRange,
@@ -140,7 +143,8 @@ const timeOf = (iso: string) =>
     timeZone: "Africa/Kigali",
   });
 
-type Row = AuditEvent & { who: string; role?: string; group: AuditGroup };
+type Row = Entry & { group: AuditGroup };
+type AuditPage = Awaited<ReturnType<typeof auditApi.listAuditPage>>;
 const col = createColumnHelper<typeof dataTableFeatures, Row>();
 
 /** ≥1024 px: the detail docks beside the table; below it slides over. */
@@ -181,8 +185,6 @@ function Actor({ row, compact }: { row: Row; compact?: boolean }) {
 export function AuditLogPage() {
   const router = useRouter();
   const { user } = useSession();
-  const db = useDb();
-  const data = useQuery(() => auditApi.listAuditEvents(), []);
   const chain = useQuery(() => auditApi.verifyAuditChain(), []);
   const [q, setQ] = useQueryStates(SPEC);
   const [eventId, openEvent, closeEvent] = usePanelParam("event");
@@ -195,12 +197,6 @@ export function AuditLogPage() {
     if (user) setMine(readViews(user.id));
   }, [user]);
 
-  const d = data.data;
-  const nameOf = useMemo(() => {
-    const m = new Map(db.users.map((u) => [u.id, u]));
-    return (id: string) =>
-      id === "system" ? "system" : (m.get(id)?.name ?? "Former user");
-  }, [db.users]);
   const t = today();
   const span = auditSpan(q.range, t, q.from || undefined, q.to || undefined);
   const filter = {
@@ -211,62 +207,22 @@ export function AuditLogPage() {
     risk: q.risk,
     q: q.q,
   };
-  const filterKey = JSON.stringify(filter);
-  const rows: Row[] = useMemo(
-    () =>
-      d
-        ? filterAuditEvents(d.events, filter, nameOf).map((e) => {
-            const u = db.users.find((x) => x.id === e.actorId);
-            return {
-              ...e,
-              who: nameOf(e.actorId),
-              role: u
-                ? ROLE_LABELS[u.role]
-                : e.actorId === "system"
-                  ? "Automated job"
-                  : undefined,
-              group: auditGroup(e),
-            };
-          })
-        : [],
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- filter is derived from q
-    [d, db.users, nameOf, filterKey],
+  const list = useCursorList(auditApi.listAuditPage, filter, 50);
+  const d = list.data as AuditPage | undefined;
+  const nameOf = (id: string) => d?.actors.find((a) => a.value === id)?.label ?? (id === "system" ? "system" : "Former user");
+  const rows: Row[] = list.table.data.map((e) => ({ ...(e as Entry), group: auditGroup(e as Entry) }));
+  const recent = useQuery(
+    () => auditApi.listAuditPage({ ...auditSpan("30d", t), person: [], module: [], action: [], risk: [], limit: 1 }),
+    [t],
   );
-  const last30 = useMemo(
-    () =>
-      d
-        ? filterAuditEvents(d.events, {
-            ...auditSpan("30d", t),
-            person: [],
-            module: [],
-            action: [],
-            risk: [],
-            q: "",
-          }).length
-        : 0,
-    [d, t],
-  );
+  const last30 = recent.data?.total ?? 0;
 
-  const options = useMemo(() => {
-    const evs = d?.events ?? [];
-    const people = [...new Set(evs.map((e) => e.actorId))]
-      .map((id) => ({ value: id, label: nameOf(id) }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-    const groups = [...new Set(evs.map(auditGroup))].map((g) => ({
-      value: g,
-      label: AUDIT_GROUP_LABEL[g],
-    }));
-    const actions = [...new Set(evs.map((e) => e.action))].map((a) => ({
-      value: a,
-      label: AUDIT_ACTION_LABEL[a].replace(/^./, (c) => c.toUpperCase()),
-    }));
-    return {
-      person: people,
-      module: groups,
-      action: actions,
-      risk: RISK_OPTIONS,
-    };
-  }, [d, nameOf]);
+  const options = {
+    person: [...(d?.actors ?? [])].sort((a, b) => a.label.localeCompare(b.label)),
+    module: (d?.groups ?? []).map((g) => ({ value: g, label: AUDIT_GROUP_LABEL[g] })),
+    action: (d?.actions ?? []).map((a) => ({ value: a, label: AUDIT_ACTION_LABEL[a].replace(/^./, (c) => c.toUpperCase()) })),
+    risk: RISK_OPTIONS,
+  };
 
   const views: StoredView[] = [...BUILT_IN, ...mine];
   const value: AuditFilters = {
@@ -333,10 +289,7 @@ export function AuditLogPage() {
     const label = `${AUDIT_RANGE_LABEL[q.range]}${activeCount || q.q ? ", filtered" : ""}`;
     void notify.promise(
       auditApi
-        .exportAuditCsv(
-          rows.map((r) => r.id),
-          label,
-        )
+        .exportAuditCsv(filter, label)
         .then((r) => {
           if (r.emailed) {
             notify.info(`Large export — we'll email it to ${r.to}`);
@@ -362,13 +315,18 @@ export function AuditLogPage() {
   const own = d?.scope === "own";
   const title = own ? "My activity" : "Audit log";
   const fromList = rows.find((r) => r.id === eventId);
-  const outside =
-    !fromList && eventId && d ? d.events.find((e) => e.id === eventId) : undefined;
+  const outside = useQuery(
+    async () => (eventId && d && !fromList ? await auditApi.getAuditEvent(eventId) : null),
+    [eventId, !!d, !!fromList],
+  );
   const selRow: Row | undefined =
     fromList ??
-    (outside
-      ? { ...outside, who: nameOf(outside.actorId), group: auditGroup(outside) }
+    (outside.data && outside.data.id === eventId
+      ? { ...outside.data, group: auditGroup(outside.data) }
       : undefined);
+  // Api mode has no store to look ids up in: record links fall back to the reference.
+  const demoDb = useDb();
+  const db = IS_API ? serverDb() : demoDb;
   const detail = (r: Row): AuditEventView => {
     const sessionStart = r.sessionId
       ? db.sessions?.find((s) => s.id === r.sessionId)?.startedAt
@@ -454,6 +412,7 @@ export function AuditLogPage() {
       ),
     }),
     col.accessor("who", {
+      enableSorting: false,
       header: "Person",
       cell: (c) => <Actor row={c.row.original} />,
     }),
@@ -483,6 +442,7 @@ export function AuditLogPage() {
       ),
     }),
     col.accessor("group", {
+      enableSorting: false,
       header: "Module",
       cell: (c) => (
         <ModuleBadge
@@ -498,13 +458,13 @@ export function AuditLogPage() {
     }),
   ]);
 
-  if (data.error && !d)
+  if (list.error && !d)
     return (
       <ErrorState
         size="page"
         title="Couldn't load the audit log"
-        description={errorText(data.error)}
-        onRetry={data.retry}
+        description={errorText(list.error)}
+        onRetry={list.retry}
       />
     );
 
@@ -720,6 +680,7 @@ export function AuditLogPage() {
           ) : (
             <>
               <DataTable
+                {...list.table}
                 data={rows}
                 columns={columns}
                 getRowId={(r) => r.id}
@@ -728,7 +689,6 @@ export function AuditLogPage() {
                 activeRowId={selRow?.id}
                 onRowClick={(r) => openEvent(r.id)}
                 caption={title}
-                pageSize={50}
                 empty={empty}
                 className="md:[&>div]:max-h-[calc(100dvh-17rem)] md:[&>div]:overflow-y-auto"
                 mobileCard={(r) => (

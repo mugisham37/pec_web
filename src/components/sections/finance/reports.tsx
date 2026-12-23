@@ -17,6 +17,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useCan } from "@/components/auth/session";
+import { IS_API } from "@/data/api/source";
 import { KpiCard, Panel } from "@/components/blocks/cards";
 import { PageHeader } from "@/components/blocks/entity-header";
 import {
@@ -377,20 +378,23 @@ export function ReportsGallery() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{e.name}</span>
                     <span className="text-xs text-ink-4">
-                      {e.sizeBytes >= 1e6
-                        ? `${(e.sizeBytes / 1e6).toFixed(1)} MB`
-                        : `${Math.round(e.sizeBytes / 1e3)} KB`}{" "}
-                      · {formatDate(e.at, "short")}
+                      {/* Printed files have no known size (api mode). */}
+                      {e.sizeBytes
+                        ? `${e.sizeBytes >= 1e6 ? `${(e.sizeBytes / 1e6).toFixed(1)} MB` : `${Math.round(e.sizeBytes / 1e3)} KB`} · `
+                        : ""}
+                      {formatDate(e.at, "short")}
                     </span>
                   </span>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    aria-label={`Download ${e.name}`}
-                    onClick={() => downloadDocument({ name: e.name, uploadedAt: e.at })}
-                  >
-                    <DownloadIcon />
-                  </Button>
+                  {IS_API ? null : (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label={`Download ${e.name}`}
+                      onClick={() => downloadDocument({ name: e.name, uploadedAt: e.at })}
+                    >
+                      <DownloadIcon />
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -925,7 +929,7 @@ function DrillPanel({
             {d.rows.map((t) => (
               <li key={t.id}>
                 <Link
-                  href={`/finance/transactions/${t.ref}`}
+                  href={t.ref ? `/finance/transactions/${t.ref}` : "/finance/transactions"}
                   className="flex gap-3 py-2.5 text-sm hover:bg-sunken"
                 >
                   <span className="w-12 shrink-0 text-ink-4">

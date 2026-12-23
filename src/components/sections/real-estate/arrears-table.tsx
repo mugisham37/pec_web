@@ -4,7 +4,7 @@ import { createColumnHelper, type RowSelectionState } from "@tanstack/react-tabl
 import { BellIcon, CheckIcon, PhoneIcon, ReceiptIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ComponentProps } from "react";
 import { useCan } from "@/components/auth/session";
 import {
   DataTable,
@@ -17,13 +17,14 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { FilterChipGroup, FilterDropdown } from "@/components/ui/filters";
 import { PersonCell } from "@/components/ui/rows";
-import { realEstateApi, useDb } from "@/data/api";
+import { realEstateApi, useQuery } from "@/data/api";
 import type { AgingBucket, ArrearsRow } from "@/data/selectors";
-import { errorText } from "@/lib/feedback";
+import { errorText, notify } from "@/lib/feedback";
 import { formatDate, formatRWF } from "@/lib/format";
 import { DaysOverdueChip } from "./status";
 
-type Bucket = "all" | AgingBucket;
+export type ArrearsBucket = "all" | AgingBucket;
+type Bucket = ArrearsBucket;
 const col = createColumnHelper<
   typeof dataTableFeatures,
   ArrearsRow & { reminded: boolean }
@@ -43,6 +44,7 @@ export function ArrearsTable({
   showPropertyFilter = true,
   limit,
   viewAllHref,
+  server,
 }: {
   rows: ArrearsRow[] | undefined;
   loading?: boolean;
@@ -55,8 +57,20 @@ export function ArrearsTable({
   /** Show only the first N rows (overview); the rest is behind "View all". */
   limit?: number;
   viewAllHref?: string;
+  /** Server-paged: `rows` is one page and the filters, counts and sort are the server's. */
+  server?: {
+    table: Pick<ComponentProps<typeof DataTable>, "sorting" | "onSortingChange" | "cursor">;
+    bucket: Bucket;
+    setBucket: (b: Bucket) => void;
+    property: string[];
+    setProperty: (v: string[]) => void;
+    counts?: Record<string, number>;
+    properties: { id: string; name: string }[];
+    total: number;
+    /** Every row behind the current filters. */
+    everyRow: () => Promise<ArrearsRow[]>;
+  };
 }) {
-  const db = useDb();
   const router = useRouter();
   const canRecord = useCan("real-estate", "create", {
     department: "real-estate",
@@ -64,28 +78,40 @@ export function ArrearsTable({
   const canRemind = useCan("real-estate", "edit", {
     department: "real-estate",
   });
-  const [bucket, setBucket] = useState<Bucket>("all");
-  const [props, setProps] = useState<string[]>([]);
+  const [localBucket, setLocalBucket] = useState<Bucket>("all");
+  const [localProps, setLocalProps] = useState<string[]>([]);
+  const bucket = server?.bucket ?? localBucket;
+  const setBucket = server?.setBucket ?? setLocalBucket;
+  const props = server?.property ?? localProps;
+  const setProps = server?.setProperty ?? setLocalProps;
   const [selection, setSelection] = useState<RowSelectionState>({});
-  const [remindIds, setRemindIds] = useState<string[] | null>(null);
-  const reminded = useMemo(() => realEstateApi.remindedLeases(db), [db]);
+  const [remind, setRemind] = useState<{ ids: string[]; pool: ArrearsRow[] } | null>(null);
+  const reminded = useQuery(() => realEstateApi.getRemindedLeases(), []).data;
 
   const all = useMemo(
     () =>
-      (rows ?? []).map((r) => ({ ...r, reminded: reminded.has(r.leaseId) })),
+      (rows ?? []).map((r) => ({ ...r, reminded: reminded?.has(r.leaseId) ?? false })),
     [rows, reminded],
   );
-  const byProp = props.length
+  const byProp = !server && props.length
     ? all.filter((r) => props.includes(r.property.id))
     : all;
   const shown =
-    bucket === "all" ? byProp : byProp.filter((r) => r.bucket === bucket);
+    server || bucket === "all" ? byProp : byProp.filter((r) => r.bucket === bucket);
   const visible = limit ? shown.slice(0, limit) : shown;
-  const count = (b: AgingBucket) => byProp.filter((r) => r.bucket === b).length;
+  const count = (b: AgingBucket) => server ? (server.counts?.[b] ?? 0) : byProp.filter((r) => r.bucket === b).length;
   const picked = Object.keys(selection).filter((k) => selection[k]);
-
-  const recipients = (remindIds ?? [])
-    .map((id) => all.find((r) => r.leaseId === id)!)
+  // Picked rows may sit on another server page, so fetch the whole selection first.
+  const remindMany = async () => {
+    try {
+      const pool = server ? await server.everyRow() : all;
+      setRemind({ ids: picked.length ? picked : (server ? pool : shown).map((r) => r.leaseId), pool });
+    } catch (e) {
+      notify.error("Couldn't load the tenants.", { description: errorText(e) });
+    }
+  };
+  const recipients = (remind?.ids ?? [])
+    .map((id) => remind!.pool.find((r) => r.leaseId === id)!)
     .filter(Boolean)
     .map((r) => ({
       id: r.leaseId,
@@ -107,6 +133,7 @@ export function ArrearsTable({
     col.accessor((r) => `${r.property.name} · ${r.unit.label}`, {
       id: "unit",
       header: "Property · unit",
+      enableSorting: !server,
       cell: (c) => (
         <Link
           href={`/real-estate/properties/${c.row.original.property.slug}?unit=${encodeURIComponent(c.row.original.unit.label)}`}
@@ -119,6 +146,7 @@ export function ArrearsTable({
     }),
     col.accessor("rent", {
       header: "Monthly rent",
+      enableSorting: !server,
       cell: (c) => formatRWF(c.getValue()),
       meta: { numeric: true, hideBelow: "xl" },
     }),
@@ -142,12 +170,14 @@ export function ArrearsTable({
     }),
     col.accessor("lastPaidAt", {
       header: "Last payment",
+      enableSorting: !server,
       cell: (c) =>
         c.getValue() ? formatDate(c.getValue()!, "medium") : "Never",
       meta: { hideBelow: "xl" },
     }),
     col.accessor("reminded", {
       header: "Status",
+      enableSorting: !server,
       cell: (c) =>
         c.getValue() ? (
           <Chip tone="info" className="[&_svg]:size-3">
@@ -199,7 +229,7 @@ export function ArrearsTable({
                     {
                       label: "Send reminder",
                       icon: <BellIcon />,
-                      onSelect: () => setRemindIds([c.row.original.leaseId]),
+                      onSelect: () => setRemind({ ids: [c.row.original.leaseId], pool: [c.row.original] }),
                     },
                   ]
                 : []),
@@ -234,7 +264,7 @@ export function ArrearsTable({
             value={bucket}
             onChange={setBucket}
             options={[
-              { value: "all", label: "All", count: byProp.length },
+              { value: "all", label: "All", count: server ? (server.counts?.all ?? 0) : byProp.length },
               { value: "1-15", label: "1–15 days", count: count("1-15") },
               { value: "16-30", label: "16–30 days", count: count("16-30") },
               {
@@ -251,11 +281,10 @@ export function ArrearsTable({
             label="Property"
             value={props}
             onChange={setProps}
-            options={[
-              ...new Map(
-                all.map((r) => [r.property.id, r.property.name]),
-              ).entries(),
-            ].map(([value, label]) => ({ value, label }))}
+            options={(server
+              ? server.properties.map((p) => [p.id, p.name] as const)
+              : [...new Map(all.map((r) => [r.property.id, r.property.name])).entries()]
+            ).map(([value, label]) => ({ value, label }))}
           />
         ) : null}
         {canRemind ? (
@@ -263,9 +292,7 @@ export function ArrearsTable({
             variant="outline"
             size="sm"
             disabled={!shown.length}
-            onClick={() =>
-              setRemindIds(picked.length ? picked : shown.map((r) => r.leaseId))
-            }
+            onClick={() => void remindMany()}
           >
             <BellIcon />{" "}
             {picked.length ? `Remind ${picked.length}` : "Send reminders"}
@@ -273,6 +300,7 @@ export function ArrearsTable({
         ) : null}
       </div>
       <DataTable
+        {...server?.table}
         data={visible}
         columns={columns}
         getRowId={(r) => r.leaseId}
@@ -329,10 +357,10 @@ export function ArrearsTable({
           View all {shown.length} overdue tenants
         </Link>
       ) : null}
-      {remindIds ? (
+      {remind ? (
         <SendRemindersModal
           open
-          onOpenChange={(o) => !o && setRemindIds(null)}
+          onOpenChange={(o) => !o && setRemind(null)}
           recipients={recipients}
           onSend={async (ids, channel, message) => {
             await realEstateApi.sendRentReminders(ids, channel, message);

@@ -1,5 +1,7 @@
 "use client";
 
+import { IS_API } from "@/data/api/source";
+import { useOrgDb } from "@/data/api/org-db";
 import Link from "next/link";
 import { useCan, useSession } from "@/components/auth/session";
 import { PageHeader } from "@/components/blocks/entity-header";
@@ -7,7 +9,6 @@ import { EmptyState, NoResultsState } from "@/components/blocks/states";
 import { ModuleBadge, type ModuleKey } from "@/components/ui/indicators";
 import { SearchInput } from "@/components/ui/search-input";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { useDb } from "@/data/api";
 import { myActivity } from "@/data/api/profile";
 import { addDays, now, today } from "@/data/clock";
 import { auditModule } from "@/domain/audit";
@@ -41,7 +42,7 @@ const PAGE = 120;
 /** S58 `/profile/activity`: my own audit trail (visibleAuditEvents ∩ me), grouped by day. */
 export function MyActivityPage() {
   const { user } = useSession();
-  const db = useDb();
+  const db = useOrgDb();
   const fullLog =
     useCan("audit-log", "view") &&
     user &&
@@ -57,7 +58,8 @@ export function MyActivityPage() {
   if (!user) return null;
   const from =
     range === "all" ? "" : addDays(today(), range === "7d" ? -7 : -30);
-  const all = myActivity(db, user);
+  // The server already returns only my events.
+  const all = IS_API ? db.auditEvents : myActivity(db, user);
   const needle = q.trim().toLowerCase();
   const rows = all.filter(
     (e) =>

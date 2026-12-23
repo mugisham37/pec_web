@@ -44,8 +44,8 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { UploadDropzone } from "@/components/ui/upload-dropzone";
-import { importsApi, useDb } from "@/data/api";
-import { importContext } from "@/data/selectors/import";
+import { importsApi, useQuery } from "@/data/api";
+import { IS_API } from "@/data/api/source";
 import type { ImportJob, ImportType } from "@/domain/index";
 import {
   autoMatch,
@@ -74,7 +74,8 @@ const STEP_LABEL: Record<StepId, string> = {
   run: "Import",
 };
 const MAX_ROWS = 5000;
-const CHUNK = 50;
+// The server takes the whole file as one job; demo mode sends it in chunks to show progress.
+const CHUNK = IS_API ? MAX_ROWS : 50;
 
 type FileInfo = { name: string; size: number; at: string; grid: string[][] };
 type Filter = "all" | "errors" | "warnings" | "ready" | "duplicates";
@@ -106,7 +107,6 @@ export function ImportFlow({ type }: { type: ImportType }) {
   const def = IMPORT_TYPES[type];
   const router = useRouter();
   const params = useSearchParams();
-  const db = useDb();
   const online = useOnline();
   const [stepParam, setStep] = useQueryState("step", {
     ...parseAsString,
@@ -156,10 +156,11 @@ export function ImportFlow({ type }: { type: ImportType }) {
         : [],
     [file, headerRow],
   );
-  const ctx = useMemo(() => importContext(db), [db]);
+  const context = useQuery(() => importsApi.getImportContext(type), [type]);
+  const ctx = context.data;
   const checked = useMemo(
     () =>
-      step === "check" || step === "run" ? checkRows(type, rows, ctx) : [],
+      ctx && (step === "check" || step === "run") ? checkRows(type, rows, ctx) : [],
     [step, type, rows, ctx],
   );
   const counts = importCounts(checked);

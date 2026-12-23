@@ -1,5 +1,10 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
+import { serverDb } from "@/data/api/org-db";
+import { loadOrg } from "@/data/remote/settings";
+import { OrgGate } from "@/data/api/org-db";
+import { IS_API } from "@/data/api/source";
 import {
   Building2Icon,
   HashIcon,
@@ -153,7 +158,10 @@ export function useSettingsPages() {
 
 /** Same pages as SettingsNav groups with live sub-lines ("18 people", "VAT 18%…"). */
 export function useSettingsGroups(): SettingsNavGroup[] {
-  const db = useDb();
+  const demo = useDb();
+  // Api mode: the same org slice the settings screens load feeds the sub-lines; hidden until it arrives.
+  const server = useQuery({ queryKey: ["org-hints"], queryFn: loadOrg, enabled: IS_API });
+  const db = IS_API ? (server.data ? serverDb(server.data) : undefined) : demo;
   const pages = useSettingsPages();
   return GROUPS.map((title) => ({
     title,
@@ -163,7 +171,7 @@ export function useSettingsGroups(): SettingsNavGroup[] {
         href: p.href,
         label: p.label,
         icon: p.icon,
-        hint: p.hint?.(db),
+        hint: db && p.hint?.(db),
       })),
   })).filter((g) => g.items.length);
 }
@@ -171,6 +179,8 @@ export function useSettingsGroups(): SettingsNavGroup[] {
 /** Settings shell: grouped index card at lg+, a page Select below (S57). Every settings page uses it. */
 export function AdminSettingsLayout({ children }: { children: ReactNode }) {
   return (
-    <SettingsLayout groups={useSettingsGroups()}>{children}</SettingsLayout>
+    <SettingsLayout groups={useSettingsGroups()}>
+      <OrgGate part="org">{children}</OrgGate>
+    </SettingsLayout>
   );
 }

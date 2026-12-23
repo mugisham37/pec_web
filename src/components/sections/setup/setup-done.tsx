@@ -2,6 +2,8 @@
 
 /** S59 Done ("PEC is ready"), the /setup entry redirect, and the Home resume card + guard. */
 
+import { IS_API } from "@/data/api/source";
+import { OrgGate, useOrgDb } from "@/data/api/org-db";
 import { ArrowRightIcon, CheckIcon, MinusIcon, RocketIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,13 +14,12 @@ import { FocusTopBar } from "@/components/shell/focus-layout";
 import { Button } from "@/components/ui/button";
 import { Banner } from "@/components/ui/feedback";
 import { ProgressBar } from "@/components/ui/progress-bar";
-import { useDb } from "@/data/api";
 import { needsSetup, nextSetupStep, SETUP_STEPS } from "@/domain/settings";
 import { formatDate } from "@/lib/format";
 import { SETUP_DEFERRED_KEY, STEP_META, stepSummary } from "./setup-frame";
 
 export function SetupDone() {
-  const db = useDb();
+  const db = useOrgDb();
   const { user } = useSession();
   const router = useRouter();
   const s = db.company.setup;
@@ -109,7 +110,7 @@ export function SetupDone() {
 
 /** `/setup`: first unfinished step, or Done when complete. */
 export function SetupEntry() {
-  const db = useDb();
+  const db = useOrgDb();
   const router = useRouter();
   const s = db.company.setup;
   useEffect(() => {
@@ -127,7 +128,18 @@ export function SetupEntry() {
  * stops it), then shows a resume card. Everyone else sees who is setting PEC up.
  */
 export function SetupResumeCard() {
-  const db = useDb();
+  const { user } = useSession();
+  if (!IS_API) return <ResumeCard />;
+  // Only admins and the CEO may read setup state; this card sits outside the settings screens.
+  return user && (user.role === "system-admin" || user.role === "ceo") ? (
+    <OrgGate part="org" fallback={null}>
+      <ResumeCard />
+    </OrgGate>
+  ) : null;
+}
+
+function ResumeCard() {
+  const db = useOrgDb();
   const { user } = useSession();
   const router = useRouter();
   const s = db.company.setup;

@@ -5,6 +5,7 @@
  * Save & finish later, Ctrl/⌘+Enter, focus on the H1 at each step. Each step renders its body inside.
  */
 
+import { useOrgDb } from "@/data/api/org-db";
 import { ArrowLeftIcon, ArrowRightIcon, PhoneIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -14,7 +15,7 @@ import { StepHeading, type RailStep } from "@/components/blocks/steps";
 import { SetupLayout } from "@/components/shell/focus-layout";
 import { Button } from "@/components/ui/button";
 import { Banner } from "@/components/ui/feedback";
-import { setupApi, useDb } from "@/data/api";
+import { setupApi } from "@/data/api";
 import type { DB } from "@/data/schema";
 import { SETUP_STEPS, type SetupStepId } from "@/domain/settings";
 import { useOnline } from "@/hooks/use-online";
@@ -156,7 +157,7 @@ export function SetupFrame({
   busy?: boolean;
   children: ReactNode;
 }) {
-  const db = useDb();
+  const db = useOrgDb();
   const { user } = useSession();
   const router = useRouter();
   const online = useOnline();

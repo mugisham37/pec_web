@@ -2,6 +2,9 @@
 
 /** S59 steps 1, 2, 4, 5: company, departments, taxes, approvals. Every write goes through the same APIs as /settings. */
 
+import { applyApprovalPreset } from "@/data/remote/setup";
+import { IS_API } from "@/data/api/source";
+import { useOrgDb } from "@/data/api/org-db";
 import { Building2Icon, CrownIcon, UsersIcon, ClockIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -28,7 +31,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { settingsApi, setupApi, useDb } from "@/data/api";
+import { settingsApi, setupApi } from "@/data/api";
 import { publishApprovalRules } from "@/data/api/operations";
 import {
   taxSetupErrors,
@@ -58,7 +61,7 @@ const MONTHS = [
 /* ------------------------------------------------------------------ 1 Company */
 
 export function CompanyStep() {
-  const db = useDb();
+  const db = useOrgDb();
   const c = db.company;
   const [v, setV] = useState({
     legalName: c.legalName ?? c.name,
@@ -237,7 +240,7 @@ export function CompanyStep() {
 const FIXED: Department["id"][] = ["finance", "admin"];
 
 export function DepartmentsStep() {
-  const db = useDb();
+  const db = useOrgDb();
   const [rows, setRows] = useState(() =>
     db.departments.map((d) => ({
       id: d.id,
@@ -348,7 +351,7 @@ export function DepartmentsStep() {
 /* ------------------------------------------------------------------ 4 Taxes */
 
 export function TaxesStep() {
-  const db = useDb();
+  const db = useOrgDb();
   const c = db.company;
   const [v, setV] = useState({
     vatRegistered: !!c.vatRegistered,
@@ -479,6 +482,7 @@ export function ApprovalsStep() {
         }));
   const save = async () => {
     if (preset === "later") return;
+    if (IS_API) return applyApprovalPreset(preset);
     await publishApprovalRules(
       "requisition",
       approvalPresetRules(preset),

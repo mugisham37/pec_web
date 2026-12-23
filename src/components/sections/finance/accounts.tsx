@@ -28,10 +28,9 @@ import { Input } from "@/components/ui/input";
 import { MoneyField } from "@/components/ui/money-field";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
-import { financeApi, useDb, useQuery } from "@/data/api";
+import { financeApi, useQuery } from "@/data/api";
 import type { NewAccount } from "@/data/api/finance";
 import { periodOf, today } from "@/data/clock";
-import { accountBalance } from "@/data/selectors/finance";
 import {
   ledgerName,
   transferFee,
@@ -42,7 +41,7 @@ import { errorText, notify, toastUndo } from "@/lib/feedback";
 import { formatDate, formatRWF, formatSignedRWF } from "@/lib/format";
 import { parseAsBoolean, parseAsString, useQueryStates } from "@/lib/url-state";
 import { cn } from "@/lib/utils";
-import { AccountCard, AccountIcon, SimpleSelect, TxStatusChip } from "./parts";
+import { AccountCard, AccountIcon, SimpleSelect, TxStatusChip, useFinanceRefs } from "./parts";
 
 const SPEC = {
   account: { ...parseAsString, default: "" },
@@ -54,7 +53,7 @@ const col = createColumnHelper<typeof dataTableFeatures, Transaction>();
 
 /** S42 accounts: balances per bank/MoMo/cash account, recent activity, transfer modal (?transfer=1). */
 export function AccountsPage() {
-  const db = useDb();
+  const db = useFinanceRefs();
   const router = useRouter();
   const [q, setQ] = useQueryStates(SPEC);
   const res = useQuery(() => financeApi.getAccounts(), []);
@@ -62,21 +61,15 @@ export function AccountsPage() {
   const d = res.data;
   const selected =
     d?.rows.find((r) => r.account.slug === q.account) ?? d?.rows[0];
-  const recent = useMemo(
-    () =>
-      selected
-        ? db.transactions
-            .filter(
-              (t) => t.accountId === selected.account.id && t.status !== "void",
-            )
-            .sort(
-              (a, b) =>
-                b.date.localeCompare(a.date) || b.ref.localeCompare(a.ref),
-            )
-            .slice(0, 12)
+  const selectedId = selected?.account.id;
+  const history = useQuery(
+    async () =>
+      selectedId
+        ? (await financeApi.getTransactions({ view: "all", from: "2000-01-01", to: today(), account: selectedId, limit: 12 })).rows.slice(0, 12)
         : [],
-    [db.transactions, selected],
+    [selectedId],
   );
+  const recent = history.data ?? [];
   const columns = useMemo(
     () =>
       col.columns([
@@ -301,7 +294,7 @@ export function TransferModal({
   fromSlug?: string;
   onClose: () => void;
 }) {
-  const db = useDb();
+  const db = useFinanceRefs();
   const first = accounts.find((a) => a.slug === fromSlug) ?? accounts[0]!;
   const [fromId, setFrom] = useState(first.id);
   const [toId, setTo] = useState(
@@ -317,8 +310,8 @@ export function TransferModal({
   const from = accounts.find((a) => a.id === fromId)!;
   const to = accounts.find((a) => a.id === toId)!;
   const fee = transferFee(from, to);
-  const fromBal = accountBalance(db, fromId);
-  const toBal = accountBalance(db, toId);
+  const fromBal = db.balanceOf(fromId);
+  const toBal = db.balanceOf(toId);
   const max = Math.max(0, fromBal - fee);
   const amt = amount ?? 0;
   const errors = {
@@ -367,7 +360,7 @@ export function TransferModal({
         <AccountIcon kind={a.kind} className="size-6" />
         <span className="truncate">{a.name}</span>
         <span className="ml-auto pl-2 text-ink-4 tabular-nums">
-          {formatRWF(accountBalance(db, a.id))}
+          {formatRWF(db.balanceOf(a.id))}
         </span>
       </span>
     ),

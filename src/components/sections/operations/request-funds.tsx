@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpsDb } from "@/data/api/ops-db";
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -49,7 +50,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { UploadDropzone } from "@/components/ui/upload-dropzone";
-import { operationsApi, useDb, useQuery } from "@/data/api";
+import { operationsApi, useQuery } from "@/data/api";
 import type { DraftPatch } from "@/data/api/operations";
 import { daysBetween, today } from "@/data/clock";
 import { imageFor } from "@/data/media";
@@ -147,7 +148,7 @@ function payeeOptions(db: DB) {
 /** S34: request funds. Autosaved draft; live budget impact and approval path; one step per screen on phones. */
 export function RequisitionDraftForm({ reqRef }: { reqRef: string }) {
   const router = useRouter();
-  const db = useDb();
+  const db = useOpsDb();
   const { user } = useSession();
   const online = useOnline();
   const canSeeBudget = useCan("budgets", "view");

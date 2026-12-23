@@ -1,5 +1,6 @@
 "use client";
 
+import { useOrgDb } from "@/data/api/org-db";
 import { createColumnHelper } from "@tanstack/react-table";
 import {
   CheckCircle2Icon,
@@ -56,7 +57,6 @@ import {
   type InviteErrors,
   type InviteInput,
 } from "@/data/api/people";
-import { useDb } from "@/data/api/use-query";
 import { daysBetween, today } from "@/data/clock";
 import type { OperatingDepartment } from "@/domain/common";
 import { ROLE_LABELS, type RoleSlug, type User } from "@/domain/people";
@@ -665,7 +665,7 @@ function RoleAndScopeFields({
 }
 
 function useManagers(excludeId?: string) {
-  const db = useDb();
+  const db = useOrgDb();
   return db.users.filter(
     (u) =>
       u.status === "active" &&
@@ -686,7 +686,7 @@ function InvitePanel({
   onClose: () => void;
   prefillName: string;
 }) {
-  const db = useDb();
+  const db = useOrgDb();
   const managers = useManagers();
   const empty: Draft = {
     name: prefillName,
@@ -790,7 +790,7 @@ function InvitePanel({
             type="email"
             value={draft.email}
             onChange={(e) => set({ email: e.target.value })}
-            placeholder="name@pec.rw"
+            placeholder={`name@${db.company.email?.split("@")[1] ?? "company.rw"}`}
             aria-invalid={!!errors.email}
           />
         </FormField>
@@ -855,7 +855,7 @@ function EditUserPanel({
     next: Partial<Pick<User, "role" | "status">>,
   ) => string | undefined;
 }) {
-  const db = useDb();
+  const db = useOrgDb();
   const managers = useManagers(user.id);
   const [draft, setDraft] = useState<Draft>({
     name: user.name,

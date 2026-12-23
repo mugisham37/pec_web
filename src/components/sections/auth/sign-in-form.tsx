@@ -1,5 +1,7 @@
 "use client";
 
+import { loadMe } from "@/data/remote/me";
+import { IS_API } from "@/data/api/source";
 import { ArrowRightIcon, MailIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -74,7 +76,7 @@ export function SignInForm() {
   // Prefill the last email and show an active lock (also after 5 wrong 2-step codes: ?reason=locked).
   useEffect(() => {
     const last = params.get("email") ?? localStorage.getItem(LAST_EMAIL) ?? "";
-    const until = last ? lockedUntil(getAttempts(last), Date.now()) : undefined;
+    const until = last && !IS_API ? lockedUntil(getAttempts(last), Date.now()) : undefined;
     /* eslint-disable react-hooks/set-state-in-effect -- one-time read of browser storage after hydration */
     if (last) setEmail(last);
     if (until) setOutcome({ status: "locked", until });
@@ -83,6 +85,13 @@ export function SignInForm() {
 
   // Signed-in users never see the form.
   useEffect(() => {
+    if (IS_API) {
+      loadMe().then(
+        (u) => u && router.replace(next ?? "/"),
+        () => {},
+      );
+      return;
+    }
     const id = getSessionUserId();
     const u = id ? db.users.find((x) => x.id === id) : undefined;
     if (u) router.replace(next ?? startPageFor(db, u));
@@ -181,14 +190,17 @@ export function SignInForm() {
             onKeyDown={onKey}
           />
         </FormField>
-        <label className="flex items-center gap-2.5 text-sm text-ink-2">
-          <Checkbox
-            checked={keep}
-            onCheckedChange={(v) => setKeep(v === true)}
-            disabled={pending}
-          />
-          Keep me signed in for 7 days
-        </label>
+        {/* The server's sessions have one fixed length. */}
+        {IS_API ? null : (
+          <label className="flex items-center gap-2.5 text-sm text-ink-2">
+            <Checkbox
+              checked={keep}
+              onCheckedChange={(v) => setKeep(v === true)}
+              disabled={pending}
+            />
+            Keep me signed in for 7 days
+          </label>
+        )}
         <div aria-live="polite">
           {outcome?.status === "invalid" ? (
             <Banner tone="danger">
@@ -242,7 +254,7 @@ export function SignInForm() {
         <div className="border-t border-divider pt-5 text-sm text-ink-3">
           Don&apos;t have access? <ContactAdmin />
         </div>
-        {process.env.NODE_ENV !== "production" ? (
+        {!IS_API && process.env.NODE_ENV !== "production" ? (
           <Callout tone="info">
             Demo: any seeded email (for example aline.mukamana@pec.rw) with
             password <code className="font-mono">{DEMO_PASSWORD}</code>.

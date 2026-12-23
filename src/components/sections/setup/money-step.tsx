@@ -2,6 +2,7 @@
 
 /** S59 step 3 Money: account type tiles, the accounts list and the inline add/edit row. */
 
+import { useOrgDb } from "@/data/api/org-db";
 import {
   BanknoteIcon,
   LandmarkIcon,
@@ -26,7 +27,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { setupApi, useDb } from "@/data/api";
+import { setupApi } from "@/data/api";
 import { accountErrors, type AccountInput } from "@/data/api/setup";
 import type { Account } from "@/domain/index";
 import { errorText, notify, toastUndo } from "@/lib/feedback";
@@ -94,7 +95,7 @@ const blank = (kind: Kind) => ({
 });
 
 export function MoneyStep() {
-  const db = useDb();
+  const db = useOrgDb();
   const accounts = db.accounts;
   const booksStart = db.company.booksStart ?? "";
   const [form, setForm] = useState(blank("bank"));

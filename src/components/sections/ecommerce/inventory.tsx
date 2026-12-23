@@ -28,6 +28,8 @@ import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
 import { MonoRef } from "@/components/ui/money";
 import { ecommerceApi, useQuery } from "@/data/api";
+import { everyPage, useCursorList } from "@/hooks/use-cursor-list";
+import { IS_API } from "@/data/api/source";
 import { reorderQty } from "@/data/selectors/ecommerce";
 import { formatCompactRWF, formatDate, formatRWF } from "@/lib/format";
 import {
@@ -63,42 +65,19 @@ const maxOf = (r: Row) => r.product.maxStock ?? r.product.lowStockAt * 4;
 export function InventoryPage() {
   const router = useRouter();
   const [q, setQ] = useQueryStates(SPEC);
-  const data = useQuery(() => ecommerceApi.getInventory(), []);
+  const filters = {
+    tab: q.tab === "movements" ? "all" : q.tab,
+    q: q.q.trim() || undefined,
+    category: q.category.join(",") || undefined,
+    supplier: q.supplier.join(",") || undefined,
+  };
+  const data = useCursorList(ecommerceApi.pageInventory, filters, 25);
   const sup = useQuery(() => ecommerceApi.listSuppliers(), []);
   const canEdit = useCan("ecommerce", "edit", { department: "ecommerce" });
   const [adjust, setAdjust] = useState<AdjustTarget>();
   const [reorder, setReorder] = useState<ReorderTarget>();
   const d = data.data;
-  const all = useMemo(
-    () => (d?.rows ?? []).filter((r) => r.product.status === "active"),
-    [d],
-  );
-  const needle = q.q.trim().toLowerCase();
-  const base = all.filter(
-    (r) =>
-      (!needle ||
-        [r.product.name, r.product.sku, r.product.barcode ?? ""].some((x) =>
-          x.toLowerCase().includes(needle),
-        )) &&
-      (!q.category.length || q.category.includes(r.product.category)) &&
-      (!q.supplier.length || q.supplier.includes(r.product.supplierId)),
-  );
-  const inTab = (r: Row, t: (typeof TABS)[number]) =>
-    t === "low"
-      ? r.state === "low"
-      : t === "out"
-        ? r.state === "out"
-        : t === "overstock"
-          ? r.onHand > maxOf(r)
-          : true;
-  const rows = base
-    .filter((r) => inTab(r, q.tab))
-    .sort(
-      (a, b) =>
-        a.available -
-        a.product.lowStockAt -
-        (b.available - b.product.lowStockAt),
-    );
+  const rows = data.table.data;
   const toAdjust = (r: Row): AdjustTarget => ({
     product: r.product,
     variantId: r.variantId,
@@ -116,7 +95,7 @@ export function InventoryPage() {
     () =>
       col.columns([
         col.accessor((r) => r.product.name, {
-          id: "product",
+          id: "name",
           header: "Product",
           cell: (c) => (
             <span className="block min-w-52"><ProductCell
@@ -128,15 +107,17 @@ export function InventoryPage() {
         col.accessor((r) => r.onHand, {
           id: "onHand",
           header: "On hand",
+          enableSorting: !IS_API,
           meta: { numeric: true },
         }),
         col.accessor((r) => r.reserved, {
           id: "reserved",
           header: "Reserved",
+          enableSorting: !IS_API,
           meta: { numeric: true, hideBelow: "lg" },
         }),
         col.accessor((r) => r.available, {
-          id: "available",
+          id: "stock",
           header: "Available",
           cell: (c) => (
             <span
@@ -191,6 +172,7 @@ export function InventoryPage() {
         col.accessor((r) => r.incoming, {
           id: "incoming",
           header: "Incoming",
+          enableSorting: !IS_API,
           cell: (c) =>
             c.getValue() ? (
               <span className="text-[13px]">
@@ -217,6 +199,7 @@ export function InventoryPage() {
               col.accessor((r) => r.value, {
                 id: "value",
                 header: "Value (at cost)",
+                enableSorting: !IS_API,
                 cell: (c) => (
                   <span className="tabular-nums">
                     {formatRWF(c.getValue())}
@@ -340,10 +323,10 @@ export function InventoryPage() {
   return (
     <ListPage
       title="Inventory"
-      count={d ? all.length : undefined}
+      count={d?.active}
       description={
         d
-          ? `${all.length} products · Main store, Kicukiro`
+          ? `${d.active} products · Main store, Kicukiro`
           : "Stock on hand, reserved and incoming"
       }
       error={data.error && !d ? data.error : undefined}
@@ -354,7 +337,8 @@ export function InventoryPage() {
             title="Inventory"
             module="ecommerce"
             noun="products"
-            rows={rows}
+            rows={() => everyPage(ecommerceApi.pageInventory, filters)}
+            count={data.total}
             columns={[
               { header: "SKU", value: (r) => r.product.sku },
               { header: "Product", value: (r) => r.product.name },
@@ -450,10 +434,7 @@ export function InventoryPage() {
                 overstock: "Overstock",
                 movements: "Recent movements",
               }[t],
-              count:
-                t === "movements"
-                  ? undefined
-                  : base.filter((r) => inTab(r, t)).length,
+              count: t === "movements" ? undefined : d?.counts[t],
               tone:
                 t === "low" || t === "out" ? ("warning" as const) : undefined,
             })),
@@ -486,7 +467,7 @@ export function InventoryPage() {
                   },
                 ]
           }
-          resultCount={d && q.tab !== "movements" ? rows.length : undefined}
+          resultCount={q.tab !== "movements" ? data.total : undefined}
           noun="products"
         />
       }
@@ -498,7 +479,7 @@ export function InventoryPage() {
               showCost={d?.seesCost}
               onClose={() => setAdjust(undefined)}
               onReorder={() => {
-                const r = all.find((x) => x.variantId === adjust.variantId);
+                const r = rows.find((x) => x.variantId === adjust.variantId);
                 setAdjust(undefined);
                 if (r) setReorder(toReorder(r));
               }}

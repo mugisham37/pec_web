@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpsDb } from "@/data/api/ops-db";
 import {
   AlertTriangleIcon,
   ArrowRightIcon,
@@ -44,7 +45,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { operationsApi, useDb, useMutation, useQuery } from "@/data/api";
+import { operationsApi, useMutation, useQuery } from "@/data/api";
 import type { RequisitionDetail } from "@/data/api/operations";
 import { today } from "@/data/clock";
 import {
@@ -67,7 +68,7 @@ const checkState = (s: CheckState) =>
 export function ReconcilePage({ reqRef }: { reqRef: string }) {
   const q = useQuery(() => operationsApi.getRequisition(reqRef), [reqRef]);
   const { user } = useSession();
-  const db = useDb();
+  const db = useOpsDb();
   if (q.error && !q.data)
     return (
       <ErrorState
@@ -174,7 +175,7 @@ function LinesTable({
   const accept = useMutation(operationsApi.acceptReceipt);
   const [reason, setReason] = useState("");
   const [reasonTouched, setReasonTouched] = useState(false);
-  const db = useDb();
+  const db = useOpsDb();
   return (
     <div className="overflow-x-auto rounded-card border border-line">
       <table className="w-full sm:min-w-[34rem] text-sm">
@@ -406,7 +407,7 @@ function CashReturnCard({
   d: RequisitionDetail;
   editable: boolean;
 }) {
-  const db = useDb();
+  const db = useOpsDb();
   const v = d.reconcile;
   const [open, setOpen] = useState(false);
   const requester = d.row.requester?.name.split(" ")[0] ?? "the requester";
@@ -488,7 +489,7 @@ function CashReturnModal({
   d: RequisitionDetail;
   onClose: () => void;
 }) {
-  const db = useDb();
+  const db = useOpsDb();
   const v = d.reconcile;
   const [accountId, setAccountId] = useState(
     db.accounts.find((a) => a.kind === "momo")?.id ?? "",
@@ -609,7 +610,7 @@ function CashReturnModal({
 }
 
 function ExpenseCard({ d }: { d: RequisitionDetail }) {
-  const db = useDb();
+  const db = useOpsDb();
   const r = d.requisition;
   const v = d.reconcile;
   const link =
@@ -950,7 +951,7 @@ function RequestReceiptModal({
 function ReconcileReadOnly({ d }: { d: RequisitionDetail }) {
   const v = d.reconcile;
   const [idx, setIdx] = useState(0);
-  const db = useDb();
+  const db = useOpsDb();
   const r = d.requisition;
   return (
     <>

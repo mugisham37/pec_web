@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { Module } from "@/domain/permissions";
 import { csvFileName, downloadCsv, toCsv, type CsvColumn } from "@/lib/csv";
-import { notify } from "@/lib/feedback";
+import { errorText, notify } from "@/lib/feedback";
 
 /**
  * Export the rows currently shown (after filters) as CSV, or print the page.
@@ -27,10 +27,13 @@ export function ExportMenu<T>({
   module,
   noun = "rows",
   compact,
+  count,
 }: {
   /** File name base, e.g. "Invoices Dec 2026". */
   title: string;
-  rows: T[];
+  /** A function fetches every matching row of a server-paged list; pass `count` with it. */
+  rows: T[] | (() => Promise<T[]>);
+  count?: number;
   columns: CsvColumn<T>[];
   module?: Module;
   noun?: string;
@@ -39,9 +42,15 @@ export function ExportMenu<T>({
 }) {
   const allowed = useCan(module ?? "reports", "export");
   if (module && !allowed) return null;
-  const exportCsv = () => {
-    downloadCsv(csvFileName(title), toCsv(rows, columns));
-    notify.success(`Exported ${rows.length} ${noun} to CSV`, csvFileName(title));
+  const total = typeof rows === "function" ? (count ?? 0) : rows.length;
+  const exportCsv = async () => {
+    try {
+      const all = typeof rows === "function" ? await rows() : rows;
+      downloadCsv(csvFileName(title), toCsv(all, columns));
+      notify.success(`Exported ${all.length} ${noun} to CSV`, csvFileName(title));
+    } catch (e) {
+      notify.error("Couldn't export.", { description: errorText(e) });
+    }
   };
   return (
     <DropdownMenu>
@@ -53,10 +62,10 @@ export function ExportMenu<T>({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-56">
         <DropdownMenuLabel className="text-xs font-normal text-ink-4">
-          {rows.length} {noun} in the current view
+          {total} {noun} in the current view
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem disabled={rows.length === 0} onSelect={exportCsv}>
+        <DropdownMenuItem disabled={total === 0} onSelect={() => void exportCsv()}>
           <FileSpreadsheetIcon /> Download CSV
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => window.print()}>

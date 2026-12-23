@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpsDb } from "@/data/api/ops-db";
 import {
   ArrowRightIcon,
   BarChart3Icon,
@@ -36,7 +37,6 @@ import {
 import { PersonAvatar } from "@/components/ui/identity";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { StockImage } from "@/components/ui/stock-image";
-import { useDb } from "@/data/api";
 import { getOnboarding, setOnboarding } from "@/data/auth";
 import { nowIso } from "@/data/clock";
 import { STOCK } from "@/data/media";
@@ -396,7 +396,7 @@ export function WelcomeModal({
   onTour: () => void;
 }) {
   const { user } = useSession();
-  const db = useDb();
+  const db = useOpsDb();
   const [twoStep, setTwoStep] = useState(false);
   const [, bump] = useState(0);
   if (!user) return null;
