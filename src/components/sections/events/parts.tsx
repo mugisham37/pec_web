@@ -372,6 +372,7 @@ const CHANNEL_ICON: Record<ChannelRow["channel"], ReactNode> = {
   "box-office": <StoreIcon />,
   online: <WifiIcon />,
   "momo-link": <SmartphoneIcon />,
+  agent: <SmartphoneIcon />,
   corporate: <Building2Icon />,
   imported: <DownloadIcon />,
   comp: <TicketIcon />,

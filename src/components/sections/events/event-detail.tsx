@@ -527,6 +527,7 @@ export function EventDetailShell({
             count: d.documents.length || undefined,
           },
           { href: `${base}/history`, label: "History" },
+          { href: `/events/manage/dashboard?event=${slug}`, label: "Plan, sell & run" },
         ]}
         banner={<StatusBanner d={d} />}
       >

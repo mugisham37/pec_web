@@ -7,7 +7,6 @@ export const {
   payeFileErrors,
   canPayDirect,
   getPayeReturn,
-  postPayroll,
   sendPayeForApproval,
   markPayeFiled,
   payPayeReturn,

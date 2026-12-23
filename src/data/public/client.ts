@@ -2,6 +2,7 @@
 import axios, { AxiosError, type AxiosInstance } from "axios";
 import { newKey, toMoney } from "../http/client.ts";
 import { ApiError, problemToError } from "../http/errors.ts";
+import { botToken } from "../../lib/turnstile.ts";
 
 export { newKey, toMoney, ApiError };
 export type { Page } from "../http/client.ts";
@@ -33,6 +34,15 @@ export function surface(baseURL: string, opts: { csrfCookie?: string; on401?: ()
 }
 
 export const publicHttp = surface("/api/public/v1");
+
+/** The waiting room, seat holds and orders carry a Turnstile token (no-op without a site key). */
+publicHttp.interceptors.request.use(async (config) => {
+  if (config.method === "post" && /^\/(queue\/|checkout\/(hold|orders)$)/.test(config.url ?? "")) {
+    const token = await botToken();
+    if (token) config.headers.set("x-turnstile-token", token);
+  }
+  return config;
+});
 
 /** GET returning the body. */
 export const read = async <T>(client: AxiosInstance, url: string, params?: object) => (await client.get<T>(url, { params })).data;

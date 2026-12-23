@@ -940,7 +940,7 @@ export declare const createLease: (input: LeaseInput) => Promise<{
         period: string;
         amount: number;
         dueDate: string;
-        kind: "rent" | "deposit" | "late-fee";
+        kind: "rent" | "deposit" | "late-fee" | "service-charge" | "utility" | "extra";
         createdBy?: string | undefined;
     }[];
 }>;
@@ -1060,7 +1060,7 @@ export declare const getLease: (ref: string) => Promise<{
             period: string;
             amount: number;
             dueDate: string;
-            kind: "rent" | "deposit" | "late-fee";
+            kind: "rent" | "deposit" | "late-fee" | "service-charge" | "utility" | "extra";
             createdBy?: string | undefined;
         };
         label: string;

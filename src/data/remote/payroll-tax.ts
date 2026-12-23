@@ -76,9 +76,6 @@ export const getPayeReturn: typeof contract.getPayeReturn = async (period) => {
 
 const payAccount = async (id: string) => (await getPayAccounts()).find((a) => a.id === id)?.name ?? "the account";
 
-export const postPayroll: typeof contract.postPayroll = async (period, accountId) =>
-  toMoney(await post<{ gross: string; net: string }>(`/payroll/${enc(period)}/post`, { accountId: accountId ?? (await getPayAccounts())[0]?.id }), "gross", "net");
-
 export const sendPayeForApproval: typeof contract.sendPayeForApproval = async (period, note) => {
   const { route } = await post<{ route: User["role"][] }>(`/taxes/paye/${enc(period)}/approval`, { note: note?.trim() || undefined });
   return { approver: ROLE_LABELS[route[0]!], route };

@@ -15,6 +15,8 @@ import { VerticalPath, type Step } from "@/components/blocks/timeline";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { FormField } from "@/components/ui/form-field";
+import { Input } from "@/components/ui/input";
+import { http, newKey } from "@/data/http/client";
 import { PersonAvatar } from "@/components/ui/identity";
 import { Money, MonoRef } from "@/components/ui/money";
 import { ProgressBar } from "@/components/ui/progress-bar";
@@ -26,7 +28,7 @@ import {
 } from "@/components/ui/tooltip";
 import { kigaliDate, today } from "@/data/clock";
 import { dueState } from "@/lib/due";
-import { operationsApi, realEstateApi, useMutation } from "@/data/api";
+import { operationsApi, useMutation } from "@/data/api";
 import { Checkbox } from "@/components/ui/checkbox";
 import { accountBalance } from "@/data/selectors/finance";
 import { can } from "@/domain/permissions";
@@ -566,40 +568,33 @@ export function useDecisionRights(a: Approval) {
 /**
  * S63-c "Pay now from <account>": only on the final approve step of something payable
  * (requisition, landlord payout) when the approver may also move money. Default off: no
- * approval rule auto-pays yet. Requisitions pay from the first account of the request's
- * method that covers the amount; payouts from the account `payPayout` uses for the method.
+ * approval rule auto-pays yet. Pays from the first account of the request's method that covers
+ * the amount. MoMo is sent to the provider; bank and cash are prepared and wait for the reference.
  */
 export function payNowOption(
   db: DB,
   user: User | null,
   a: Approval,
-): { label: string; run: () => Promise<unknown> } | undefined {
+): { label: string; method: string; needsPhone: boolean; run: (phone?: string) => Promise<unknown> } | undefined {
   if (!user || nextStep(db, a)) return undefined;
   const pick = (kind: "bank" | "momo" | "cash" | undefined, amount: number) => {
     const ok = db.accounts.filter((x) => accountBalance(db, x.id) >= amount);
     return ok.find((x) => x.kind === (kind ?? "bank")) ?? ok.find((x) => x.kind === "bank");
   };
+  const run = (path: string, ref: string, method: string, accountId: string) => (phone?: string) =>
+    http.post(`/${path}/${encodeURIComponent(ref)}/pay-now`, { method, accountId, phone }, { idempotencyKey: newKey() });
   if (a.subject.type === "requisition" && can(user, "transactions", "edit")) {
     const r = db.requisitions.find((x) => x.id === a.subject.id);
     const acc = r && pick(r.payMethod, a.amount);
     if (!r || !acc) return undefined;
-    return {
-      label: `${acc.institution} – ${acc.name}`,
-      run: () =>
-        operationsApi.recordRequisitionPayment(r.ref, {
-          accountId: acc.id,
-          method: acc.kind,
-          date: today(),
-          // shortcut: generated reference until the bank/MoMo API returns a real one.
-          reference: `PAYNOW-${r.ref}`,
-        }),
-    };
+    return { label: `${acc.institution} – ${acc.name}`, method: acc.kind, needsPhone: acc.kind === "momo", run: run("requisitions", r.ref, acc.kind, acc.id) };
   }
   if (a.subject.type === "payout" && can(user, "transactions", "create")) {
     const p = db.payouts.find((x) => x.id === a.subject.id);
     const acc = p && pick(p.method === "momo" ? "momo" : "bank", 0);
     if (!p || !acc) return undefined;
-    return { label: `${acc.institution} – ${acc.name}`, run: () => realEstateApi.payPayout(p.id) };
+    const method = p.method === "momo" ? "momo" : "bank";
+    return { label: `${acc.institution} – ${acc.name}`, method, needsPhone: false, run: run("payouts", p.ref, method, acc.id) };
   }
   return undefined;
 }
@@ -635,6 +630,7 @@ export function ApprovalDecisionSheet({
   const payOption =
     mode === "approve" && !rights.forward ? payNowOption(db, user, a) : undefined;
   const [payNow, setPayNow] = useState(false);
+  const [phone, setPhone] = useState("");
   const requester = db.users.find((u) => u.id === a.requesterId)?.name;
   const payee =
     a.subject.type === "requisition"
@@ -653,6 +649,7 @@ export function ApprovalDecisionSheet({
     if (!mode) return;
     setTried(true);
     if (error) return;
+    if (payNow && payOption?.needsPhone && !phone.trim()) return;
     const decision =
       mode === "approve" ? "approved" : mode === "reject" ? "rejected" : "changes-requested";
     const comment =
@@ -666,7 +663,7 @@ export function ApprovalDecisionSheet({
       let paid = false;
       if (decision === "approved" && payNow && payOption && !res.next) {
         try {
-          await payOption.run();
+          await payOption.run(phone.trim() || undefined);
           paid = true;
         } catch (e) {
           notify.error("Approved, but the payment didn't go through. Pay it from the payment step.", {
@@ -686,7 +683,9 @@ export function ApprovalDecisionSheet({
           ? res.next
             ? `Approved · sent on to ${APPROVER_SHORT[res.next] ?? ROLE_LABELS[res.next]}`
             : paid
-              ? `Approved · paid from ${payOption!.label}`
+              ? payOption!.method === "momo"
+                ? `Approved · MoMo payment sent from ${payOption!.label}`
+                : `Approved · payment prepared from ${payOption!.label}, record the reference once paid`
               : payee
               ? `Approved · payment queued to ${payee}`
               : `Approved ${a.subject.ref}`
@@ -700,6 +699,7 @@ export function ApprovalDecisionSheet({
       setReason(undefined);
       setTried(false);
       setPayNow(false);
+      setPhone("");
     } catch (e) {
       notify.error(
         decision === "approved" ? "Couldn't approve. Nothing changed — try again." : "Couldn't save your decision. Try again.",
@@ -830,6 +830,11 @@ export function ApprovalDecisionSheet({
             />
             <span>Pay now from {payOption.label}</span>
           </label>
+        ) : null}
+        {payNow && payOption?.needsPhone ? (
+          <FormField label="Payee MoMo number" htmlFor={`dec-phone-${a.id}`} required error={tried && !phone.trim() ? "Enter the number to pay." : undefined}>
+            <Input id={`dec-phone-${a.id}`} inputMode="tel" autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          </FormField>
         ) : null}
       </div>
     </ResponsiveSheet>

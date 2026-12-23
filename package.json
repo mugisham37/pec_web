@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "if [ -d node_modules/.cache/eslint ]; then eslint --cache --cache-strategy content --cache-location node_modules/.cache/eslint/; else eslint --concurrency=4 --cache --cache-strategy content --cache-location node_modules/.cache/eslint/; fi",
     "typecheck": "tsc --noEmit",
+    "gen:api": "pnpm --dir ../pec_server openapi:emit ../pec_web/openapi.json && openapi-typescript openapi.json -o src/data/openapi.gen.ts",
     "typegen": "next typegen",
     "test": "node --test 'src/**/*.test.ts'",
     "check": "pnpm lint && pnpm typecheck && pnpm test"
@@ -52,6 +53,7 @@
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "openapi-typescript": "^7.13.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   },

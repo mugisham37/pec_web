@@ -1,5 +1,7 @@
 "use client";
 
+import * as publicEvents from "@/data/public/events";
+import { CashUp } from "./cash-up";
 import {
   ArrowLeftIcon,
   CalendarIcon,
@@ -86,6 +88,7 @@ export function SellPage() {
   const online = useOnline();
   const [q, setQ] = useQueryStates(SPEC);
   const data = useQuery(() => eventsApi.listSellable(), []);
+  const [seats, setSeats] = useState<string[]>([]);
   const canComp = useCan("events", "edit", { department: "events" });
   const [basket, setBasket] = useState<Record<string, number>>({});
   const [active, setActive] = useState<string>();
@@ -178,7 +181,13 @@ export function SellPage() {
       ? "Enter a valid Rwandan number, e.g. 788 104 552."
       : undefined;
   const needPhone = current?.event.checkout?.collectPhone ?? true;
+  const slug = current?.event.slug;
+  const map = useQuery(() => (slug ? publicEvents.seats(slug).catch(() => []) : Promise.resolve([])), [slug]);
+  const zoneOf = (name: string) => (map.data ?? []).filter((s) => s.priceZone?.toLowerCase() === name.toLowerCase());
+  const seatsFor = (name: string) => zoneOf(name).filter((s) => seats.includes(s.id)).map((s) => s.id);
+  const seatsMissing = lines.some((l) => zoneOf(l.t.name).length && seatsFor(l.t.name).length !== l.qty);
   const ready =
+    !seatsMissing &&
     count > 0 &&
     !qtyWarn &&
     name.trim().length > 1 &&
@@ -208,7 +217,7 @@ export function SellPage() {
     try {
       const r = await eventsApi.sellOrder({
         eventId: current.event.id,
-        lines: lines.map((l) => ({ ticketTypeId: l.t.id, qty: l.qty })),
+        lines: lines.map((l) => ({ ticketTypeId: l.t.id, qty: l.qty, seatIds: zoneOf(l.t.name).length ? seatsFor(l.t.name) : undefined })),
         buyerName: name.trim(),
         buyerPhone: normalizeRwPhone(phone) ?? undefined,
         buyerEmail: email.trim() || undefined,
@@ -270,6 +279,30 @@ export function SellPage() {
   const ev = current.event;
   const summary = (
     <div className="flex flex-col gap-4">
+      {lines.map((l) =>
+        zoneOf(l.t.name).length ? (
+          <section key={l.t.id} aria-label={`${l.t.name} seats`} className="rounded-card border border-line p-3">
+            <h2 className="mb-2 text-xs font-semibold text-ink-4">
+              {l.t.name} seats: {seatsFor(l.t.name).length} of {l.qty}
+            </h2>
+            <div className="flex max-h-48 flex-wrap gap-1 overflow-y-auto">
+              {zoneOf(l.t.name).map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  disabled={!s.available}
+                  aria-pressed={seats.includes(s.id)}
+                  aria-label={`${s.section} row ${s.row} seat ${s.label}${s.available ? "" : ", taken"}`}
+                  onClick={() => setSeats(seats.includes(s.id) ? seats.filter((x) => x !== s.id) : [...seats, s.id])}
+                  className="h-9 min-w-9 rounded-control border border-line px-1 text-xs disabled:bg-sunken disabled:text-ink-5 aria-pressed:bg-brand aria-pressed:text-white"
+                >
+                  {s.row}-{s.label}
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : null,
+      )}
       <section
         aria-label="Order summary"
         className="rounded-card bg-subtle p-4"
@@ -1106,6 +1139,7 @@ export function ShiftSummaryPage() {
       <Callout tone="info">
         Count the cash drawer against the Cash line before handing over.
       </Callout>
+      <CashUp />
     </div>
   );
 }

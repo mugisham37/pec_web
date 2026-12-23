@@ -1,7 +1,7 @@
-import type { Approval, User } from "../../domain/index.ts";
-import { approvalLimit, canQuickApprove } from "../../domain/rules.ts";
+import type { Approval,User } from "../../domain/index.ts";
+import { approvalLimit,canQuickApprove } from "../../domain/rules.ts";
 import type { DB } from "../schema.ts";
-import { approvalsFor, nextStep, onBehalfFor } from "./operations.ts";
+import { approvalsFor,nextStep,onBehalfFor } from "./operations.ts";
 import { inboxItem } from "./requisitions.ts";
 
 /** Subjects where approving moves money at once; the approver must see the full sheet. */

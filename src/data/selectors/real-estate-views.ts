@@ -1,22 +1,22 @@
 import type {
-  Landlord,
-  Lease,
-  MaintenanceTicket,
-  Property,
-  RentInvoice,
-  RentPayment,
-  Tenant,
-  Unit,
+Landlord,
+Lease,
+MaintenanceTicket,
+Property,
+RentInvoice,
+RentPayment,
+Tenant,
+Unit,
 } from "../../domain/index.ts";
 import { commission } from "../../domain/rules.ts";
-import { addDays, lastPeriods, periodEnd, periodOf, today } from "../clock.ts";
+import { addDays,periodEnd,periodOf,today } from "../clock.ts";
 import type { DB } from "../schema.ts";
 import {
-  isActiveLease,
-  occupancy,
-  rentInvoiceBalance,
-  unitStatus,
-  type UnitStatus,
+isActiveLease,
+occupancy,
+rentInvoiceBalance,
+unitStatus,
+type UnitStatus,
 } from "./real-estate.ts";
 
 type RE = Pick<
@@ -332,28 +332,6 @@ export function occupancyByType(
     .sort((a, b) => b.total - a.total);
 }
 
-/** Rent due vs collected per month (invoice basis); overdue = due − collected for past-due months. */
-export function rentSeries(
-  db: Pick<DB, "rentInvoices" | "rentPayments">,
-  endPeriod: string,
-  months: number,
-  asOf = today(),
-) {
-  return lastPeriods(months, `${endPeriod}-01`).map((period) => {
-    let due = 0;
-    let collected = 0;
-    let overdue = 0;
-    for (const i of db.rentInvoices) {
-      if (i.period !== period || i.kind !== "rent") continue;
-      const b = rentInvoiceBalance(i, db, asOf);
-      due += i.amount;
-      collected += b.paid;
-      if (i.dueDate < asOf) overdue += b.outstanding;
-    }
-    return { period, label: shortMonth(period), due, collected, overdue };
-  });
-}
-
 export type AgingBucket = "1-15" | "16-30" | "30+";
 export const agingBucket = (days: number): AgingBucket =>
   days > 30 ? "30+" : days > 15 ? "16-30" : "1-15";
@@ -371,46 +349,6 @@ export type ArrearsRow = {
   bucket: AgingBucket;
   lastPaidAt?: string;
 };
-
-/** Tenants with rent past due, largest age first. */
-export function arrearsRows(
-  db: RE,
-  asOf = today(),
-  propertyId?: string,
-): ArrearsRow[] {
-  const byLease = new Map<string, RentInvoice[]>();
-  for (const i of db.rentInvoices)
-    if (i.dueDate < asOf)
-      byLease.set(i.leaseId, [...(byLease.get(i.leaseId) ?? []), i]);
-  const rows: ArrearsRow[] = [];
-  for (const [leaseId] of byLease) {
-    const a = leaseArrears(db, leaseId, asOf);
-    if (a.overdue <= 0) continue;
-    const lease = db.leases.find((l) => l.id === leaseId)!;
-    const unit = db.units.find((u) => u.id === lease.unitId)!;
-    if (propertyId && unit.propertyId !== propertyId) continue;
-    const last = db.rentPayments
-      .filter((p) => p.leaseId === leaseId)
-      .reduce<string | undefined>(
-        (m, p) => (!m || p.paidAt > m ? p.paidAt : m),
-        undefined,
-      );
-    rows.push({
-      leaseId,
-      leaseRef: lease.ref,
-      tenant: db.tenants.find((t) => t.id === lease.tenantId)!,
-      unit,
-      property: db.properties.find((p) => p.id === unit.propertyId)!,
-      rent: lease.rent,
-      balance: a.overdue,
-      partial: a.partial,
-      daysLate: a.daysLate,
-      bucket: agingBucket(a.daysLate),
-      lastPaidAt: last,
-    });
-  }
-  return rows.sort((a, b) => b.daysLate - a.daysLate || b.balance - a.balance);
-}
 
 export type Receipt = {
   ref: string;
@@ -430,42 +368,6 @@ export type Receipt = {
   balanceAfter: number;
 };
 
-/** A receipt groups the payment lines recorded together (they share one ref). */
-export function receiptOf(
-  db: RE,
-  ref: string,
-  asOf = today(),
-): Receipt | undefined {
-  const lines = db.rentPayments.filter((p) => p.ref === ref);
-  const first = lines[0];
-  if (!first) return undefined;
-  const lease = db.leases.find((l) => l.id === first.leaseId)!;
-  const unit = db.units.find((u) => u.id === lease.unitId)!;
-  const property = db.properties.find((p) => p.id === unit.propertyId)!;
-  const invs = new Map(db.rentInvoices.map((i) => [i.id, i]));
-  return {
-    ref,
-    lines: lines.map((l) => ({
-      ...l,
-      label: invs.get(l.rentInvoiceId)
-        ? invoiceLabel(invs.get(l.rentInvoiceId)!)
-        : "Rent",
-    })),
-    total: lines.reduce((s, l) => s + l.amount, 0),
-    paidAt: first.paidAt,
-    method: first.method,
-    reference: first.reference,
-    payerPhone: first.payerPhone,
-    note: first.note,
-    lease,
-    tenant: db.tenants.find((t) => t.id === lease.tenantId)!,
-    unit,
-    property,
-    landlord: db.landlords.find((l) => l.id === property.landlordId),
-    balanceAfter: leaseArrears(db, lease.id, asOf).owedNow,
-  };
-}
-
 export type ReceiptRow = {
   ref: string;
   paidAt: string;
@@ -479,74 +381,6 @@ export type ReceiptRow = {
   periods: string[];
   createdBy?: string;
 };
-
-/** Payments grouped per receipt, newest first. */
-export function rentReceipts(db: RE): ReceiptRow[] {
-  const leases = new Map(db.leases.map((l) => [l.id, l]));
-  const units = new Map(db.units.map((u) => [u.id, u]));
-  const props = new Map(db.properties.map((p) => [p.id, p]));
-  const tenants = new Map(db.tenants.map((t) => [t.id, t]));
-  const invs = new Map(db.rentInvoices.map((i) => [i.id, i]));
-  const groups = new Map<string, ReceiptRow>();
-  for (const p of db.rentPayments) {
-    const g = groups.get(p.ref);
-    const period = invs.get(p.rentInvoiceId)?.period;
-    if (g) {
-      g.amount += p.amount;
-      if (period && !g.periods.includes(period)) g.periods.push(period);
-      continue;
-    }
-    const lease = leases.get(p.leaseId)!;
-    const unit = units.get(lease.unitId)!;
-    groups.set(p.ref, {
-      ref: p.ref,
-      paidAt: p.paidAt,
-      amount: p.amount,
-      method: p.method,
-      reference: p.reference,
-      leaseRef: lease.ref,
-      tenant: tenants.get(lease.tenantId)!,
-      unit,
-      property: props.get(unit.propertyId)!,
-      periods: period ? [period] : [],
-      createdBy: p.createdBy,
-    });
-  }
-  return [...groups.values()].sort(
-    (a, b) => b.paidAt.localeCompare(a.paidAt) || b.ref.localeCompare(a.ref),
-  );
-}
-
-/** Rent collected in a period (cash basis, by payment date) and the PEC commission on it. */
-export function commissionEarned(db: RE, period: string) {
-  const leases = new Map(db.leases.map((l) => [l.id, l]));
-  const units = new Map(db.units.map((u) => [u.id, u]));
-  const props = new Map(db.properties.map((p) => [p.id, p]));
-  const landlords = new Map(db.landlords.map((l) => [l.id, l]));
-  const invs = new Map(db.rentInvoices.map((i) => [i.id, i]));
-  const basis = new Map<string, number>();
-  for (const p of db.rentPayments) {
-    if (
-      periodOf(p.paidAt.slice(0, 10)) !== period ||
-      invs.get(p.rentInvoiceId)?.kind === "deposit"
-    )
-      continue;
-    const prop = props.get(
-      units.get(leases.get(p.leaseId)!.unitId)!.propertyId,
-    )!;
-    basis.set(prop.id, (basis.get(prop.id) ?? 0) + p.amount);
-  }
-  let total = 0;
-  for (const [pid, b] of basis)
-    total += commission(
-      b,
-      commissionBpsFor(
-        props.get(pid)!,
-        landlords.get(props.get(pid)!.landlordId),
-      ),
-    );
-  return total;
-}
 
 /** URL-safe unique slug from a name ("Kiyovu Residence" → "kiyovu-residence", then "-2"). */
 export function uniqueSlug(name: string, taken: readonly string[]): string {

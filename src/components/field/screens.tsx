@@ -1,5 +1,6 @@
 "use client";
 
+import { ClockButton } from "@/components/sections/shared-v2/hr";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BikeIcon, BoxesIcon, ScanLineIcon, StoreIcon, WrenchIcon } from "lucide-react";
 import Link from "next/link";
@@ -39,11 +40,11 @@ type WorkItem = { id: string; title: string; status: string; dueAt?: string; kin
 
 /** Only the door app has its screens today; the others arrive with their modules (plan §12). */
 const APPS = [
-  { name: "Caretaker", icon: WrenchIcon },
-  { name: "Door check-in", icon: ScanLineIcon, href: "/events/check-in" },
-  { name: "Till", icon: StoreIcon },
-  { name: "Rider", icon: BikeIcon },
-  { name: "Stock count", icon: BoxesIcon },
+  { name: "Caretaker", icon: WrenchIcon, href: "/field/caretaker" },
+  { name: "Door", icon: ScanLineIcon, href: "/field/door" },
+  { name: "Box-office till", icon: StoreIcon, href: "/events/sell" },
+  { name: "Rider", icon: BikeIcon, href: "/field/rider" },
+  { name: "Stock count", icon: BoxesIcon, href: "/field/stock" },
 ];
 
 export function FieldHome() {
@@ -51,6 +52,7 @@ export function FieldHome() {
   return (
     <div className="space-y-6 p-4">
       <h1 className="text-title">Today</h1>
+      <ClockButton source="field" />
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {APPS.map((a) => {
           const body = (

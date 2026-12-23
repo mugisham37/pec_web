@@ -1,7 +1,7 @@
 /** Sidebar per workspace + shared groups, filtered by permissions. Icons are components: compute client-side. */
 import type { LucideIcon } from "lucide-react";
 import {
-  ArrowLeftRightIcon, BarChart3Icon, BellIcon, BoxesIcon, Building2Icon, CalendarDaysIcon, CheckCheckIcon, ClipboardListIcon,
+  ArrowLeftRightIcon, CalendarIcon, LifeBuoyIcon, UserCogIcon, BarChart3Icon, BellIcon, BoxesIcon, Building2Icon, CalendarDaysIcon, CheckCheckIcon, ClipboardListIcon,
   CoinsIcon, FileSignatureIcon, FileTextIcon, FolderIcon, GaugeIcon, HandCoinsIcon, HistoryIcon, HomeIcon, KeyRoundIcon,
   LandmarkIcon, LayoutGridIcon, LockIcon, PackageIcon, SettingsIcon, PiggyBankIcon, ReceiptIcon, ScaleIcon, ShieldCheckIcon, ShoppingCartIcon,
   TicketIcon,
@@ -28,7 +28,8 @@ export type BadgeKey = "approvals" | "notifications";
 export type Badges = Partial<Record<BadgeKey, number>>;
 
 const view = (module: Module): Guard => ({ module });
-const WORKSPACE_NAV: Record<Workspace, { title: string; items: Def[] }> = {
+type Group = { title: string; items: Def[] };
+const WORKSPACE_NAV: Record<Workspace, Group | Group[]> = {
   company: {
     title: "Company",
     items: [
@@ -36,41 +37,39 @@ const WORKSPACE_NAV: Record<Workspace, { title: string; items: Def[] }> = {
       { label: "Dashboard", href: "/dashboard", icon: GaugeIcon, guard: (u) => u.role === "ceo" || u.role === "finance-manager" || u.role === "auditor" },
     ],
   },
-  "real-estate": {
-    title: "Real estate",
-    items: [
-      { label: "Overview", href: "/real-estate", icon: LayoutGridIcon },
-      { label: "Properties", href: "/real-estate/properties", icon: Building2Icon },
-      { label: "Rent", href: "/real-estate/rent", icon: CoinsIcon },
-      { label: "Tenants", href: "/real-estate/tenants", icon: UsersIcon },
-      { label: "Landlords", href: "/real-estate/landlords", icon: KeyRoundIcon },
-      { label: "Commissions", href: "/real-estate/commissions", icon: HandCoinsIcon },
-      { label: "Maintenance", href: "/real-estate/maintenance", icon: WrenchIcon },
-      { label: "Sales", href: "/real-estate/sales", icon: BarChart3Icon },
-    ].map((i) => ({ ...i, guard: view("real-estate") })),
-  },
-  events: {
-    title: "Events",
-    items: [
-      { label: "Overview", href: "/events", icon: LayoutGridIcon, guard: view("events") },
-      { label: "All events", href: "/events/list", icon: CalendarDaysIcon, guard: view("events") },
-      { label: "Box office", href: "/events/sell", icon: TicketIcon, guard: { module: "events", action: "sell" } },
-      { label: "Check-in", href: "/events/check-in", icon: ScanLineIcon, guard: { module: "events", action: "check-in" } },
-    ],
-  },
-  ecommerce: {
-    title: "E-commerce",
-    items: [
-      { label: "Overview", href: "/ecommerce", icon: LayoutGridIcon },
-      { label: "Orders", href: "/ecommerce/orders", icon: ShoppingCartIcon },
-      { label: "Products", href: "/ecommerce/products", icon: PackageIcon },
-      { label: "Inventory", href: "/ecommerce/inventory", icon: BoxesIcon },
-      { label: "Purchases", href: "/ecommerce/purchases", icon: TruckIcon },
-      { label: "Returns", href: "/ecommerce/returns", icon: Undo2Icon },
-      { label: "Customers", href: "/ecommerce/customers", icon: UsersIcon },
-      { label: "Suppliers", href: "/ecommerce/suppliers", icon: Building2Icon },
-    ].map((i) => ({ ...i, guard: view("ecommerce") })),
-  },
+  // Ordered by life cycle (plan §10.1). Old page URLs are unchanged.
+  "real-estate": (
+    [
+      ["Real estate", [["Overview", "", LayoutGridIcon]]],
+      ["Market", [["Listings", "listings", Building2Icon], ["Leads", "leads", UsersIcon], ["Viewings", "viewings", CalendarDaysIcon], ["Applications", "applications", ClipboardListIcon]]],
+      ["Lease", [["Tenants and leases", "tenants", UsersIcon], ["Condition reports", "condition-reports", FileTextIcon], ["Move-outs", "move-outs", Undo2Icon], ["Deposit settlements", "settlements", HandCoinsIcon], ["Notices", "notices", BellIcon], ["Sub-lets", "sublets", UserRoundIcon]]],
+      ["Bill", [["Payments", "rent", CoinsIcon], ["Service charges", "charge-pools", ReceiptIcon], ["Meters", "meters", GaugeIcon], ["Readings", "readings", ScanLineIcon], ["Prepaid tokens", "tokens", KeyRoundIcon], ["USD rates", "fx-rates", ArrowLeftRightIcon], ["Payment plans", "payment-plans", PiggyBankIcon], ["Collections", "collections", ScaleIcon]]],
+      ["Maintain", [["Work orders", "maintenance", WrenchIcon], ["Quotes", "quotes", FileSignatureIcon], ["Contractor jobs", "work-orders", CheckCheckIcon], ["Inspections", "inspections", ShieldCheckIcon], ["Preventive", "preventive", HistoryIcon], ["Contractors", "contractors", UsersIcon], ["Assets", "assets", BoxesIcon]]],
+      ["Owners", [["Landlords", "landlords", KeyRoundIcon], ["Agreements", "agreements", FileSignatureIcon], ["Owner approvals", "approvals", CheckCheckIcon], ["Expenses", "expenses", ReceiptIcon], ["Commissions", "commissions", HandCoinsIcon]]],
+      ["Sell", [["Sales pipeline", "sales", BarChart3Icon], ["Offers", "offers", HandCoinsIcon], ["Due diligence", "checklist", ClipboardListIcon], ["Co-agents", "co-agents", UsersIcon], ["Instalments", "instalments", CoinsIcon], ["Developments", "projects", LandmarkIcon], ["Development units", "project-units", LayoutGridIcon], ["Reservations", "reservations", LockIcon]]],
+      ["Properties", [["Properties", "properties", Building2Icon], ["Compliance", "compliance", ShieldCheckIcon]]],
+    ] as [string, [string, string, LucideIcon][]][]
+  ).map(([title, items]) => ({ title, items: items.map(([label, path, icon]) => ({ label, href: path ? `/real-estate/${path}` : "/real-estate", icon, guard: view("real-estate") })) })),
+  events: (
+    [
+      ["Events", [["Overview", "", LayoutGridIcon, "view"]]],
+      ["Plan", [["All events", "list", CalendarDaysIcon, "view"], ["Venues and layouts", "venues", LandmarkIcon, "edit"], ["Artists", "manage/artist", UsersIcon, "edit"], ["Partners and sponsors", "manage/partner", HandCoinsIcon, "edit"]]],
+      ["Sell", [["Ticket sales", "manage/sales", CoinsIcon, "edit"], ["Agents", "manage/agent", KeyRoundIcon, "edit"], ["Box office", "sell", TicketIcon, "sell"]]],
+      ["Run", [["Guests and passes", "manage/guest", ShieldCheckIcon, "edit"], ["Roster and logistics", "manage/shift", ClipboardListIcon, "edit"], ["Run-of-show", "manage/cue", HistoryIcon, "edit"], ["Check-in", "check-in", ScanLineIcon, "check-in"], ["Incidents", "manage/incident", BellIcon, "edit"]]],
+      ["Close", [["Settlements", "manage/settlement", ScaleIcon, "edit"], ["Event dashboard", "manage/dashboard", BarChart3Icon, "edit"]]],
+    ] as [string, [string, string, LucideIcon, Action][]][]
+  ).map(([title, items]) => ({ title, items: items.map(([label, path, icon, action]) => ({ label, href: path ? `/events/${path}` : "/events", icon, guard: { module: "events" as const, action } })) })),
+  // Catalogue, Sell, Fulfil, Stock, Buy (plan §10.1). Old page URLs are unchanged.
+  ecommerce: (
+    [
+      ["E-commerce", [["Overview", "/ecommerce", LayoutGridIcon]]],
+      ["Catalogue", [["Products", "/ecommerce/products", PackageIcon], ["Catalogue details", "/ecommerce/m/catalogue", PackageIcon], ["Categories", "/ecommerce/m/categories", FolderIcon], ["Price lists", "/ecommerce/m/price-lists", CoinsIcon], ["Promotions", "/ecommerce/m/promotions", TicketIcon], ["Reviews", "/ecommerce/m/reviews", FileTextIcon], ["Sales channels", "/ecommerce/m/channels", WorkflowIcon]]],
+      ["Sell", [["Orders", "/ecommerce/orders", ShoppingCartIcon], ["Till", "/field/till", ScanLineIcon], ["Till sales", "/ecommerce/m/till-sales", ReceiptIcon], ["Shifts", "/ecommerce/m/till-shifts", LockIcon], ["Till discounts", "/ecommerce/m/till-discounts", CheckCheckIcon], ["Customers", "/ecommerce/customers", UsersIcon], ["Business customers", "/ecommerce/m/business-accounts", Building2Icon], ["Sales quotes", "/ecommerce/m/quotes", FileSignatureIcon], ["Gift cards", "/ecommerce/m/gift-cards", HandCoinsIcon]]],
+      ["Fulfil", [["Pick and ship", "/ecommerce/m/fulfilment", TruckIcon], ["Delivery zones", "/ecommerce/m/zones", TruckIcon], ["Rider cash", "/ecommerce/m/cod-cash", HandCoinsIcon], ["Returns", "/ecommerce/returns", Undo2Icon], ["Claims", "/ecommerce/m/claims", WrenchIcon]]],
+      ["Stock", [["Inventory", "/ecommerce/inventory", BoxesIcon], ["Transfers", "/ecommerce/m/transfers", ArrowLeftRightIcon], ["Stock counts", "/ecommerce/m/counts", ClipboardListIcon], ["Batches", "/ecommerce/m/batches", BoxesIcon], ["Serial numbers", "/ecommerce/m/serials", ScanLineIcon], ["Reorder", "/ecommerce/m/reorder", BellIcon], ["Ageing", "/ecommerce/m/ageing", HistoryIcon]]],
+      ["Buy", [["Purchases", "/ecommerce/purchases", TruckIcon], ["Quote requests", "/ecommerce/m/rfqs", FileTextIcon], ["Three-way match", "/ecommerce/m/supplier-invoices", ScaleIcon], ["Landed cost", "/ecommerce/m/landed-costs", CoinsIcon], ["Supplier returns", "/ecommerce/m/supplier-returns", Undo2Icon], ["Suppliers", "/ecommerce/suppliers", Building2Icon], ["Supplier performance", "/ecommerce/m/supplier-performance", BarChart3Icon]]],
+    ] as [string, [string, string, LucideIcon][]][]
+  ).map(([title, items]) => ({ title, items: items.map(([label, href, icon]) => ({ label, href, icon, guard: view("ecommerce") })) })),
   finance: {
     title: "Finance",
     items: [
@@ -91,8 +90,13 @@ const SHARED: { title: string; items: Def[] }[] = [
   {
     title: "Operations",
     items: [
+      { label: "People", href: "/people", icon: UsersIcon, guard: view("parties") },
+      { label: "Finance", href: "/finance", icon: LandmarkIcon, guard: view("transactions") },
       { label: "Requisitions", href: "/requisitions", icon: ClipboardListIcon, guard: view("requisitions") },
       { label: "Approvals", href: "/approvals", icon: CheckCheckIcon, guard: view("approvals"), badgeKey: "approvals" },
+      { label: "Support", href: "/support", icon: LifeBuoyIcon, guard: view("parties") },
+      { label: "Calendar", href: "/calendar", icon: CalendarIcon },
+      { label: "HR & leave", href: "/hr", icon: UserCogIcon },
     ],
   },
   {
@@ -106,6 +110,7 @@ const SHARED: { title: string; items: Def[] }[] = [
     title: "Records",
     items: [
       { label: "Documents", href: "/documents", icon: FolderIcon, guard: view("documents") },
+      { label: "Reports", href: "/reports", icon: BarChart3Icon, guard: view("reports") },
       { label: "Notifications", href: "/notifications", icon: BellIcon, guard: view("notifications"), badgeKey: "notifications" },
       { label: "Audit log", href: "/audit-log", icon: HistoryIcon, guard: (u) => can(u, "audit-log", "view") && grantFor(u, "audit-log").scope !== "own" },
     ],
@@ -128,19 +133,21 @@ const build = (u: User, defs: Def[], badges: Badges): NavItem[] =>
 
 /** Workspaces this user can open (Company is always there). */
 export function workspacesFor(user: User): Workspace[] {
-  return WORKSPACES.filter((w) => w === "company" || build(user, WORKSPACE_NAV[w].items, {}).length > 0);
+  return WORKSPACES.filter((w) => w === "company" || [WORKSPACE_NAV[w]].flat().some((g) => build(user, g.items, {}).length > 0));
 }
 
 /** Sidebar for a workspace: its own group first, then the shared groups the user may see. */
 export function navFor(workspace: Workspace, user: User, badges: Badges = {}): NavSection[] {
-  const own = WORKSPACE_NAV[workspace];
-  return [{ title: own.title, items: build(user, own.items, badges) }, ...SHARED.map((s) => ({ title: s.title, items: build(user, s.items, badges) }))].filter((s) => s.items.length > 0);
+  const own = [WORKSPACE_NAV[workspace]].flat().map((g) => ({ title: g.title, items: build(user, g.items, badges) }));
+  const mine = own.flatMap((g) => g.items);
+  // A page the workspace already lists isn't repeated below.
+  return [...own, ...SHARED.map((s) => ({ title: s.title, items: build(user, s.items, badges).filter((i) => !mine.some((m) => m.href === i.href)) }))].filter((s) => s.items.length > 0);
 }
 
 /** Every page the user can reach, de-duplicated (command palette). */
 export function allNavFor(user: User): NavSection[] {
   const seen = new Set<string>();
-  return [...workspacesFor(user).map((w) => WORKSPACE_NAV[w]), ...SHARED]
+  return [...workspacesFor(user).flatMap((w) => [WORKSPACE_NAV[w]].flat()), ...SHARED]
     .map((s) => ({ title: s.title, items: build(user, s.items, {}).filter((i) => !seen.has(i.href) && seen.add(i.href)) }))
     .filter((s) => s.items.length > 0);
 }

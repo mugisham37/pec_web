@@ -1,6 +1,6 @@
-import { inclusiveTotals, invoiceTotals, netFromGross, orderVat } from "../../domain/rules.ts";
-import type { Bill, Invoice, Transaction } from "../../domain/index.ts";
-import { daysBetween, periodOf, today } from "../clock.ts";
+import { inclusiveTotals,invoiceTotals,netFromGross,orderVat } from "../../domain/rules.ts";
+import type { Bill,Invoice,Transaction } from "../../domain/index.ts";
+import { daysBetween,periodOf,today } from "../clock.ts";
 import type { DB } from "../schema.ts";
 
 const signed = (t: Pick<Transaction, "direction" | "amount">) => (t.direction === "in" ? t.amount : -t.amount);

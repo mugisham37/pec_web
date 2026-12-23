@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { AnnouncementBanner } from "@/components/blocks/announcement-banner";
 import { AccountShell } from "@/components/account/screens";
 import { Loading } from "@/components/blocks/loadable";
 import { SiteHeader } from "@/components/site/chrome";
@@ -14,6 +15,7 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
       <Suspense fallback={<div className="h-16 border-b border-line" />}>
         <SiteHeader />
       </Suspense>
+      <AnnouncementBanner surface="account" />
       <main id="main">
         <Suspense fallback={<Loading />}>
           <AccountShell>

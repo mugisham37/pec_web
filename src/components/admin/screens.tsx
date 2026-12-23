@@ -121,7 +121,10 @@ export function Companies() {
               <li key={c.id}>
                 <Link href={`/companies/${c.id}`} className="flex flex-wrap items-center justify-between gap-2 p-4 hover:bg-subtle">
                   <span className="font-medium">{c.name} <span className="text-ink-4">/{c.slug}</span></span>
-                  <Badge variant={c.status === "active" ? "success" : "warning"}>{c.status}</Badge>
+                  <span className="flex items-center gap-2 text-sm text-ink-4">
+                    {c.plan} · {c.modules?.join(", ") || "no modules"}
+                    <Badge variant={c.status === "active" ? "success" : "warning"}>{c.status}</Badge>
+                  </span>
                 </Link>
               </li>
             ))}
@@ -143,7 +146,7 @@ export function Companies() {
   );
 }
 
-const MODULES = [["real-estate", "Real estate"], ["events", "Events"], ["ecommerce", "Shop"]] as const;
+const MODULE_LABELS = { "real-estate": "Real estate", events: "Events", ecommerce: "Shop" };
 
 export function CompanyDetail() {
   const { id } = useParams<{ id: string }>();
@@ -153,7 +156,38 @@ export function CompanyDetail() {
     <Loadable q={q}>
       {(c) => (
         <Page title={c.name}>
-          <p className="text-sm text-ink-3">/{c.slug} · {c.status} · created {formatDate(c.createdAt, "long")}</p>
+          <p className="text-sm text-ink-3">/{c.slug} · {c.status} · {c.plan} plan · created {formatDate(c.createdAt, "long")}</p>
+          <Panel title="Usage and health">
+            <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+              {Object.entries({
+                ...c.usage,
+                "active users": c.health.activeUsers,
+                "open sessions": c.health.openSessions,
+                "failed provider calls (24h)": c.health.failedProviderCalls24h,
+                "audit events queued": c.health.queuedAuditEvents,
+              }).map(([name, n]) => (
+                <div key={name}>
+                  <dt className="text-ink-4 capitalize">{name}</dt>
+                  <dd className="font-semibold tabular-nums">{n}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-3 text-sm text-ink-4">Last sign-in: {c.health.lastLoginAt ? formatDate(c.health.lastLoginAt, "datetime") : "never"}</p>
+          </Panel>
+          <Panel title="Users">
+            <Paged queryKey={["admin", "company", id, "users"]} load={(cursor) => api.companyUsers(id, cursor)} empty={{ title: "No users" }}>
+              {(list) => (
+                <ul className="divide-y divide-divider">
+                  {list.map((u) => (
+                    <li key={u.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
+                      <span>{u.name} · {u.email}</span>
+                      <span className="text-ink-4">{u.role} · {u.status} · 2-step {u.mfa ? "on" : "off"}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Paged>
+          </Panel>
           <Panel title="Administrators">
             <Loadable q={admins} rows={1}>
               {(list) => (
@@ -187,15 +221,18 @@ export function CompanyDetail() {
               End my session
             </Button>
           </Panel>
-          <Panel title="Modules">
+          <Panel title="Modules and plan">
             <AutoForm
-              key={c.modules?.join()}
+              key={`${c.modules?.join()}-${c.plan}`}
               className="max-w-md"
-              fields={MODULES.map(([name, label]) => ({ name, label: `${label}${c.modules?.includes(name) ? " (on now)" : ""}`, type: "checkbox" as const }))}
-              submit="Set modules to the ticked ones"
+              fields={[
+                ...api.MODULES.map((name) => ({ name, label: MODULE_LABELS[name], type: "checkbox" as const, defaultValue: c.modules?.includes(name) ? "yes" : undefined })),
+                { name: "plan", label: "Plan", type: "select" as const, required: true, options: ["standard", "trial", "enterprise"], defaultValue: c.plan },
+              ]}
+              submit="Save"
               onSubmit={async (v) => {
-                await api.setModules(id, Object.keys(v));
-                toast.success("Modules saved");
+                await api.setModules(id, api.MODULES.filter((m) => v[m]), v.plan);
+                toast.success("Saved. Switched-off modules stop answering within seconds.");
               }}
             />
           </Panel>
@@ -327,9 +364,14 @@ export function PlatformUsers() {
                   <span className="font-medium">{u.name}</span>
                   <span className="block text-sm text-ink-4">{u.email} · {u.role} · {u.status}{u.lastLoginAt ? ` · last seen ${formatDate(u.lastLoginAt, "datetime")}` : ""}</span>
                 </span>
-                <Button variant="outline" size="sm" onClick={() => api.setUserStatus(u.id, u.status === "suspended" ? "active" : "suspended").catch((e: Error) => toast.error(e.message))}>
-                  {u.status === "suspended" ? "Reactivate" : "Suspend"}
-                </Button>
+                <span className="flex gap-2">
+                  <Button variant="ghost" size="sm" onClick={() => api.setUserRole(u.id, u.role === "platform-owner" ? "platform-support" : "platform-owner").catch((e: Error) => toast.error(e.message))}>
+                    {u.role === "platform-owner" ? "Make support" : "Make owner"}
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => api.setUserStatus(u.id, u.status === "suspended" ? "active" : "suspended").catch((e: Error) => toast.error(e.message))}>
+                    {u.status === "suspended" ? "Reactivate" : "Suspend"}
+                  </Button>
+                </span>
               </li>
             ))}
           </Rows>
@@ -341,7 +383,7 @@ export function PlatformUsers() {
           fields={[{ name: "name", label: "First and last name", required: true }, { name: "email", label: "Email", type: "email", required: true }, { name: "role", label: "Role", type: "select", required: true, options: ["platform-support", "platform-owner"] }]}
           submit="Send invite"
           onSubmit={async (v) => {
-            await api.inviteUser({ name: v.name!, email: v.email!, role: v.role! });
+            await api.inviteUser({ name: v.name!, email: v.email!, role: v.role as "platform-owner" | "platform-support" });
             toast.success("Invite sent");
           }}
         />
@@ -353,12 +395,19 @@ export function PlatformUsers() {
 export function PlatformAudit() {
   return (
     <Page title="Platform audit">
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => api.verifyAudit().then((r) => (r.ok ? toast.success(`Chain intact (${r.count} entries)`) : toast.error(`Chain broken at entry ${r.brokenAt}`)), (e: Error) => toast.error(e.message))}
+      >
+        Verify chain
+      </Button>
       <Paged queryKey={["admin", "audit"]} load={api.audit} empty={{ title: "Nothing recorded yet" }}>
         {(rows) => (
           <Rows>
             {rows.map((r) => (
               <li key={r.id} className="p-3 text-sm">
-                <span className="text-ink-4">{formatDate(r.at, "datetime")}</span> · {r.actor} · <strong>{r.action}</strong> {r.entity}
+                <span className="text-ink-4">{formatDate(r.at, "datetime")}</span> · {r.actor} · <strong>{r.action}</strong> {r.entity} · {r.summary}
                 {r.company ? ` · ${r.company}` : ""}
                 {r.reason ? <span className="block text-ink-3">{r.reason}</span> : null}
               </li>
@@ -373,7 +422,7 @@ export function PlatformAudit() {
 export function Health() {
   const live = useQuery({ queryKey: ["admin", "health"], queryFn: () => api.probe("health"), refetchInterval: 15_000 });
   const ready = useQuery({ queryKey: ["admin", "ready"], queryFn: () => api.probe("ready"), refetchInterval: 15_000 });
-  const queues = useQuery({ queryKey: ["admin", "queues"], queryFn: api.queues, refetchInterval: 15_000, retry: false });
+  const system = useQuery({ queryKey: ["admin", "system"], queryFn: api.system, refetchInterval: 15_000, retry: false });
   return (
     <Page title="System health">
       <Panel title="API">
@@ -388,16 +437,29 @@ export function Health() {
           )}
         </Loadable>
       </Panel>
-      <Panel title="Queues">
-        <Loadable q={queues} rows={1}>
+      <Panel title="Worker, queues and errors">
+        <Loadable q={system} rows={1}>
           {(s) => (
             <>
-              {s.outboxLagSeconds != null ? <p className="mb-2 text-sm">Outbox lag: {s.outboxLagSeconds}s</p> : null}
+              <ul className="mb-3 space-y-1 text-sm">
+                <li>
+                  Worker: <Badge variant={s.worker.up ? "success" : "danger"}>{s.worker.up ? "running" : "not seen"}</Badge>
+                </li>
+                <li>
+                  Server errors, last {s.api.windowSeconds / 60} minutes (this API process): {s.api.errors} of {s.api.requests} requests ({(s.api.errorRate * 100).toFixed(1)}%)
+                </li>
+                <li>
+                  Outbox lag {s.outboxLagSeconds}s · dead letters {s.deadLetters} · audit events waiting {s.auditBacklog}
+                </li>
+                <li>
+                  API up {Math.floor(s.api.uptimeSeconds / 3600)}h {Math.floor((s.api.uptimeSeconds % 3600) / 60)}m · {s.api.memoryMb} MB
+                </li>
+              </ul>
               <table className="w-full text-left text-sm">
-                <thead><tr><th>Queue</th><th>Waiting</th><th>Active</th><th>Failed</th></tr></thead>
+                <thead><tr><th>Queue</th><th>Waiting</th><th>Active</th><th>Delayed</th><th>Failed</th></tr></thead>
                 <tbody>
                   {s.queues.map((r) => (
-                    <tr key={r.name} className="border-t border-divider"><td>{r.name}</td><td>{r.waiting}</td><td>{r.active}</td><td>{r.failed}</td></tr>
+                    <tr key={r.name} className="border-t border-divider"><td>{r.name}</td><td>{r.waiting}</td><td>{r.active}</td><td>{r.delayed}</td><td>{r.failed}</td></tr>
                   ))}
                 </tbody>
               </table>
@@ -409,6 +471,8 @@ export function Health() {
   );
 }
 
+const SURFACES = [["console", "Show in the staff console"], ["site", "Show on the public site"], ["account", "Show in customer accounts"]] as const;
+
 export function Announcements() {
   const q = useQuery({ queryKey: ["admin", "announcements"], queryFn: api.announcements });
   return (
@@ -419,7 +483,14 @@ export function Announcements() {
             <Rows>
               {list.map((a) => (
                 <li key={a.id} className="flex items-center justify-between gap-3 p-4">
-                  <span><Badge variant={a.level === "warning" ? "warning" : "info"}>{a.level}</Badge> {a.message}</span>
+                  <span>
+                    <Badge variant={a.level === "warning" ? "warning" : "info"}>{a.level}</Badge> {a.message}
+                    <span className="block text-sm text-ink-4">
+                      {a.surfaces?.join(", ")}
+                      {a.startsAt ? ` · from ${formatDate(a.startsAt, "datetime")}` : ""}
+                      {a.endsAt ? ` · until ${formatDate(a.endsAt, "datetime")}` : ""}
+                    </span>
+                  </span>
                   <Button variant="destructive" size="sm" onClick={() => api.removeAnnouncement(a.id).catch((e: Error) => toast.error(e.message))}>Remove</Button>
                 </li>
               ))}
@@ -432,10 +503,12 @@ export function Announcements() {
       <Panel title="New announcement">
         <AutoForm
           className="max-w-md"
-          fields={[{ name: "message", label: "Message", type: "textarea", required: true }, { name: "level", label: "Level", type: "select", required: true, options: ["info", "warning"] }, { name: "startsAt", label: "From", type: "date" }, { name: "endsAt", label: "Until", type: "date" }]}
+          fields={[{ name: "message", label: "Message", type: "textarea", required: true }, { name: "level", label: "Level", type: "select", required: true, options: ["info", "warning"] }, { name: "startsAt", label: "From", type: "date" }, { name: "endsAt", label: "Until", type: "date" }, ...SURFACES.map(([name, label]) => ({ name, label, type: "checkbox" as const, defaultValue: "yes" }))]}
           submit="Publish"
           onSubmit={async (v) => {
-            await api.announce({ message: v.message!, level: v.level as "info" | "warning", startsAt: v.startsAt || undefined, endsAt: v.endsAt || undefined });
+            const surfaces = SURFACES.map(([name]) => name).filter((name) => v[name]);
+            if (!surfaces.length) throw new Error("Choose where it shows.");
+            await api.announce({ message: v.message!, level: v.level as "info" | "warning", surfaces, startsAt: v.startsAt || undefined, endsAt: v.endsAt || undefined });
             toast.success("Published");
           }}
         />

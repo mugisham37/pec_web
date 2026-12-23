@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { AnnouncementBanner } from "@/components/blocks/announcement-banner";
 import { Loading } from "@/components/blocks/loadable";
 import { SiteFooter, SiteHeader } from "@/components/site/chrome";
 import { serifDisplay } from "@/lib/fonts";
@@ -17,6 +18,7 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       <Suspense fallback={<div className="h-16 border-b border-line" />}>
         <SiteHeader />
       </Suspense>
+      <AnnouncementBanner surface="site" />
       <main id="main" className="flex-1">
         <Suspense
           fallback={

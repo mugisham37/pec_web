@@ -2,11 +2,11 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { notFound, useParams, usePathname, useRouter } from "next/navigation";
+import { notFound, useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { ApiError } from "@/data/public/client";
 import { toast } from "sonner";
-import { AutoForm } from "@/components/blocks/auto-form";
+import { AutoForm, type FieldSpec } from "@/components/blocks/auto-form";
 import { Loadable, Paged } from "@/components/blocks/loadable";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -45,6 +45,7 @@ export function AccountNav() {
 /** S98: most urgent first, then one card per role the person has. */
 export function AccountHome() {
   const me = useMe();
+  const urgent = useQuery({ queryKey: ["account", "urgent"], queryFn: api.urgent });
   return (
     <Loadable q={me}>
       {(m) => {
@@ -52,7 +53,7 @@ export function AccountHome() {
         return (
           <div className="space-y-6">
             <h1 className="text-headline">Hello, {m.name}</h1>
-            {m.urgent?.map((u) => (
+            {urgent.data?.items.map((u) => (
               <Link key={u.href + u.title} href={u.href} className="block rounded-card border border-warning/30 bg-warning-soft p-4">
                 <strong>{u.title}</strong>
                 {u.detail ? <span className="block text-sm text-ink-3">{u.detail}</span> : null}
@@ -93,29 +94,44 @@ export function AccountHome() {
 export function Profile() {
   const me = useMe();
   const client = useQueryClient();
+  const profile = useQuery({ queryKey: ["account", "profile"], queryFn: api.profile });
   return (
     <div className="max-w-md space-y-5">
       <h1 className="text-headline">Profile</h1>
       <Loadable q={me}>
         {(m) => (
-          <>
-            <p className="text-sm text-ink-3">Signed in with {m.phone ?? m.email}. To change this number, contact support.</p>
-            <AutoForm
-              fields={[
-                { name: "name", label: "Full name", required: true, defaultValue: m.name },
-                { name: "email", label: "Email", type: "email", defaultValue: m.email ?? undefined },
-                { name: "language", label: "Language", type: "select", required: true, defaultValue: m.language ?? "en", options: [{ value: "en", label: "English" }, { value: "rw", label: "Kinyarwanda" }, { value: "fr", label: "Français" }] },
-                { name: "sms", label: "SMS me offers and news", type: "checkbox" },
-                { name: "whatsapp", label: "WhatsApp me offers and news", type: "checkbox" },
-              ]}
-              submit="Save"
-              onSubmit={async ({ name, email, language, sms, whatsapp }) => {
-                await api.act("profile", { name, email: email || undefined, language, consents: { sms: !!sms, whatsapp: !!whatsapp } });
-                await client.invalidateQueries({ queryKey: ["account", "me"] });
-                toast.success("Saved");
-              }}
-            />
-          </>
+          <Loadable q={profile}>
+            {(p) => {
+              const yes = (channel: string) => (p.consents.some((c) => c.channel === channel && c.purpose === "marketing" && c.granted) ? "yes" : undefined);
+              return (
+                <>
+                  <p className="text-sm text-ink-3">Signed in with {m.phone ?? m.email}. To change this number, contact support.</p>
+                  <AutoForm
+                    fields={[
+                      { name: "name", label: "Full name", required: true, defaultValue: m.name },
+                      { name: "email", label: "Email", type: "email", defaultValue: m.email ?? undefined },
+                      { name: "otherPhone", label: "Second phone", type: "tel", defaultValue: p.otherPhones[0] },
+                      { name: "language", label: "Language", type: "select", required: true, defaultValue: m.language ?? "en", options: [{ value: "en", label: "English" }, { value: "rw", label: "Kinyarwanda" }, { value: "fr", label: "Français" }] },
+                      { name: "sms", label: "SMS me offers and news", type: "checkbox", defaultValue: yes("sms") },
+                      { name: "email_news", label: "Email me offers and news", type: "checkbox", defaultValue: yes("email") },
+                      { name: "whatsapp", label: "WhatsApp me offers and news", type: "checkbox", defaultValue: yes("whatsapp") },
+                    ]}
+                    submit="Save"
+                    onSubmit={async ({ name, email, otherPhone, language, sms, email_news, whatsapp }) => {
+                      await api.act("profile", { name, email: email || undefined, language, otherPhones: otherPhone ? [otherPhone] : [], consents: { sms: !!sms, email: !!email_news, whatsapp: !!whatsapp } });
+                      await client.invalidateQueries({ queryKey: ["account"] });
+                      toast.success("Saved");
+                    }}
+                  />
+                  <p className="text-sm">
+                    <Link href="/account/privacy" className="text-brand-ink underline">
+                      Get a copy of your data or ask us to erase it
+                    </Link>
+                  </p>
+                </>
+              );
+            }}
+          </Loadable>
         )}
       </Loadable>
     </div>
@@ -144,7 +160,8 @@ function Value({ row, col }: { row: api.Row; col: Column }) {
 
 /** `path` is the API path, `route` the page under /account. */
 function List({ path, route, section }: { path: string; route: string; section: Section }) {
-  const [adding, setAdding] = useState(false);
+  const product = useSearchParams().get("product");
+  const [adding, setAdding] = useState(!!product);
   const client = useQueryClient();
   return (
     <div className="space-y-4">
@@ -159,10 +176,15 @@ function List({ path, route, section }: { path: string; route: string; section: 
       {adding && section.create ? (
         <div className="rounded-card border border-line bg-surface p-4">
           <AutoForm
-            fields={section.create.fields}
+            fields={section.create.fields.map((f) => (f.name === "product" && product ? { ...f, defaultValue: product } : f))}
             submit={section.create.label}
             onSubmit={async (v, key) => {
-              await api.act(path, v, key);
+              const body: Record<string, unknown> = { ...v };
+              for (const [name, value] of Object.entries(body)) {
+                const file = value as unknown;
+                if (file instanceof File) body[name] = file.size ? await api.uploadPhoto(path.split("/")[0]!, file) : undefined;
+              }
+              await api.act(path, body, key);
               setAdding(false);
               toast.success("Saved");
               await client.invalidateQueries({ queryKey: ["account", path] });
@@ -230,6 +252,18 @@ function Detail({ path, route, id, section }: { path: string; route: string; id:
                 </div>
               ))}
             </dl>
+            {Array.isArray(row.replies) && row.replies.length ? (
+              <ul className="space-y-2" aria-label="Replies">
+                {(row.replies as { id: string; fromStaff: boolean; body: string; createdAt: string }[]).map((r) => (
+                  <li key={r.id} className={cn("rounded-card border border-line p-3 text-sm", r.fromStaff ? "bg-brand-tint" : "bg-surface")}>
+                    <p className="text-xs text-ink-4">
+                      {r.fromStaff ? "PEC" : "You"} · {formatDate(r.createdAt, "long")}
+                    </p>
+                    <p className="whitespace-pre-wrap">{r.body}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
             {/* The server may narrow what this record allows with `actions: string[]`. */}
             <div className="flex flex-wrap gap-2">
               {section.actions
@@ -243,7 +277,8 @@ function Detail({ path, route, id, section }: { path: string; route: string; id:
             {open ? (
               <AutoForm
                 key={open.verb}
-                fields={open.fields ?? []}
+                // A record may supply the choices of a select field: `options[fieldName]`.
+                fields={(open.fields ?? []).map((f) => ({ ...f, options: (row.options as Record<string, FieldSpec["options"]> | undefined)?.[f.name] ?? f.options }))}
                 submit={`Confirm: ${open.label}`}
                 onSubmit={async (v, key) => {
                   const r = await api.act(`${path}/${encodeURIComponent(id)}/${open.verb}`, { ...v, ...open.extra }, key);

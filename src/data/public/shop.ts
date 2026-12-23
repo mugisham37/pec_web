@@ -17,7 +17,19 @@ export async function products(f: ProductFilters): Promise<Page<Product>> {
 }
 export const product = async (slug: string) => priced(await read<Product>(publicHttp, `/catalog/products/${encodeURIComponent(slug)}`));
 export const categories = async () => (await read<{ items: { category: string; products: number }[] }>(publicHttp, "/catalog/categories")).items;
-/** Not on the server yet. */
+export type Details = {
+  description: string;
+  brand: string | null;
+  unit: string;
+  packSize: number;
+  specs: { name: string; value: string }[];
+  images: string[];
+  rating: number | null;
+  reviews: { name: string; rating: number; body: string; at: string }[];
+};
+export const details = (slug: string) => read<Details>(publicHttp, `/shop/products/${encodeURIComponent(slug)}`);
+export type Zone = { id: string; name: string; fee: string; slots: string[] };
+export const zones = async () => (await read<{ items: Zone[] }>(publicHttp, "/shop/zones")).items;
 export const track = async (code: string) => {
   const o = await read<Order>(publicHttp, `/track/${encodeURIComponent(code)}`);
   return { ...money(o, "total"), lines: o.lines.map((l) => money(l, "amount")) };

@@ -19,6 +19,8 @@ const FILTERS: Filter[] = [
   { name: "bedrooms", label: "Bedrooms (minimum)", options: ["1", "2", "3", "4"] },
   { name: "minPrice", label: "Price from (RWF)", type: "number" },
   { name: "maxPrice", label: "Price up to (RWF)", type: "number" },
+  { name: "furnished", label: "Furnished", options: [{ value: "true", label: "Yes" }] },
+  { name: "parking", label: "Parking", options: [{ value: "true", label: "Yes" }] },
   { name: "sort", label: "Sort", options: [{ value: "price", label: "Cheapest first" }, { value: "-price", label: "Dearest first" }, { value: "-createdAt", label: "Newest" }] },
 ];
 

@@ -18,6 +18,7 @@ import {
   WalletIcon,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { useCan } from "@/components/auth/session";
 import { Panel } from "@/components/blocks/cards";
@@ -98,7 +99,8 @@ export function PayeReturnPage({ period }: { period: string }) {
   const accounts = usePayAccounts();
   const [picked, setPayFrom] = useState("");
   const payFrom = picked || (accounts[0]?.value ?? "");
-  const [dialog, setDialog] = useState<"post" | "send" | "file" | "pay">();
+  const [dialog, setDialog] = useState<"send" | "file" | "pay">();
+  const router = useRouter();
   const d = data.data;
   if (data.error && !d)
     return (
@@ -146,10 +148,10 @@ export function PayeReturnPage({ period }: { period: string }) {
         ? {
             label: (
               <>
-                <BookCheckIcon /> Post {short} payroll
+                <BookCheckIcon /> Run {short} payroll
               </>
             ),
-            onClick: () => setDialog("post"),
+            onClick: () => router.push("/taxes/payroll"),
           }
         : !d.books.matches
           ? {
@@ -486,13 +488,6 @@ export function PayeReturnPage({ period }: { period: string }) {
         ) : null}
       </SidePanel>
 
-      <PostPayrollDialog
-        open={dialog === "post"}
-        onOpenChange={(o) => setDialog(o ? "post" : undefined)}
-        period={period}
-        d={d}
-        accounts={accounts}
-      />
       <SendDialog
         open={dialog === "send"}
         onOpenChange={(o) => setDialog(o ? "send" : undefined)}
@@ -900,68 +895,6 @@ function EmployeeDetail({
         <Callout tone="warning">No RSSB number yet.</Callout>
       )}
     </div>
-  );
-}
-
-function PostPayrollDialog({
-  open,
-  onOpenChange,
-  period,
-  d,
-  accounts,
-}: {
-  open: boolean;
-  onOpenChange: (o: boolean) => void;
-  period: string;
-  d: Data;
-  accounts: { value: string; label: string }[];
-}) {
-  const [acc, setAcc] = useState("acc-bk-main");
-  const [busy, setBusy] = useState(false);
-  return (
-    <Modal
-      open={open}
-      onOpenChange={onOpenChange}
-      title={`Post ${monthName(period)} payroll`}
-      description={`Books ${formatRWF(d.totals.gross)} RWF salaries by department and ${formatRWF(d.totals.paye + d.totals.rssbEmployee)} RWF withheld for RRA and RSSB. Net pay ${formatRWF(d.totals.net)} RWF.`}
-      footer={
-        <>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              try {
-                await payrollTaxApi.postPayroll(period, acc);
-                notify.success(
-                  `${monthName(period)} payroll posted · ${formatRWF(d.totals.gross)} RWF`,
-                );
-                onOpenChange(false);
-              } catch (e) {
-                notify.error("Couldn't post the payroll.", {
-                  description: errorText(e),
-                });
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            {busy ? "Posting…" : "Post payroll"}
-          </Button>
-        </>
-      }
-    >
-      <FormField label="Salaries paid from">
-        <SimpleSelect
-          value={acc}
-          onChange={setAcc}
-          options={accounts}
-          aria-label="Salaries paid from"
-        />
-      </FormField>
-    </Modal>
   );
 }
 

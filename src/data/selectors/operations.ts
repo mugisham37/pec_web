@@ -1,7 +1,7 @@
-import type { Approval, Requisition, User } from "../../domain/index.ts";
+import type { Approval,Requisition,User } from "../../domain/index.ts";
 import { can } from "../../domain/permissions.ts";
-import { activeDelegation, checkOnBehalf, type DelegatedCheck } from "../../domain/delegation.ts";
-import { today, nowIso } from "../clock.ts";
+import { activeDelegation,checkOnBehalf,type DelegatedCheck } from "../../domain/delegation.ts";
+import { today } from "../clock.ts";
 import type { DB } from "../schema.ts";
 
 export const requisitionTotal = (r: Pick<Requisition, "items">) => r.items.reduce((s, i) => s + i.qty * i.unitPrice, 0);
@@ -46,11 +46,4 @@ export function onBehalfFor(
   const r = checkOnBehalf(absent, user, { amount: nextStep(db, a) ? 0 : a.amount, department: a.departmentId, requesterId: a.requesterId });
   // A stand-in with no approval limit of their own can't approve anything.
   return { ...(r.ok && r.limit === 0 ? { ok: false as const, reason: "over-limit" as const, onBehalfOf: absent.id } : r), absent } as DelegatedCheck & { absent: User };
-}
-
-export const isOverdue = (a: Approval) => a.dueAt < nowIso();
-
-/** Requisitions that were paid but have no receipts yet, older than 7 days. */
-export function receiptsOverdue(db: Pick<DB, "requisitions">, asOf = today()) {
-  return db.requisitions.filter((r) => r.status === "paid" && r.payment && r.payment.paidAt.slice(0, 10) < asOf && Date.parse(asOf) - Date.parse(r.payment.paidAt) > 7 * 86_400_000);
 }

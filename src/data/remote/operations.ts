@@ -45,7 +45,8 @@ export const pageRequisitions: typeof contract.pageRequisitions = async (p) => {
     ...d,
     nextCursor: d.nextCursor ?? null,
     items: d.items.map(toRow),
-    kpis: { requested: money(k.requested), pending: money(k.pending), toPay: money(k.toPay), paid: money(k.paid), receiptsMissing: money(k.receiptsMissing), overdue: k.overdue },
+    // First page only.
+    kpis: k && { requested: money(k.requested), pending: money(k.pending), toPay: money(k.toPay), paid: money(k.paid), receiptsMissing: money(k.receiptsMissing), overdue: k.overdue },
   };
 };
 

@@ -649,7 +649,7 @@ export declare const listEventSales: (slug: string) => Promise<{
         qty: number;
         total: number;
         method: "momo" | "airtel" | "bank" | "card" | "cash";
-        channel: "corporate" | "box-office" | "online" | "momo-link" | "imported" | "comp";
+        channel: "corporate" | "box-office" | "online" | "momo-link" | "imported" | "comp" | "agent";
         buyerName: string;
         soldAt: string;
         status: "paid" | "pending" | "refunded";
@@ -721,7 +721,7 @@ export declare const listAttendees: (slug: string) => Promise<{
         qty: number;
         total: number;
         method: "momo" | "airtel" | "bank" | "card" | "cash";
-        channel: "corporate" | "box-office" | "online" | "momo-link" | "imported" | "comp";
+        channel: "corporate" | "box-office" | "online" | "momo-link" | "imported" | "comp" | "agent";
         buyerName: string;
         soldAt: string;
         status: "paid" | "pending" | "refunded";
@@ -1458,6 +1458,7 @@ export type OrderInput = {
     lines: {
         ticketTypeId: string;
         qty: number;
+        seatIds?: string[];
     }[];
     buyerName: string;
     buyerPhone?: string;
@@ -1539,7 +1540,7 @@ export declare const getOrder: (orderRef: string) => Promise<{
         qty: number;
         total: number;
         method: "momo" | "airtel" | "bank" | "card" | "cash";
-        channel: "corporate" | "box-office" | "online" | "momo-link" | "imported" | "comp";
+        channel: "corporate" | "box-office" | "online" | "momo-link" | "imported" | "comp" | "agent";
         buyerName: string;
         soldAt: string;
         status: "paid" | "pending" | "refunded";
@@ -1563,7 +1564,7 @@ export declare const getOrder: (orderRef: string) => Promise<{
             qty: number;
             total: number;
             method: "momo" | "airtel" | "bank" | "card" | "cash";
-            channel: "corporate" | "box-office" | "online" | "momo-link" | "imported" | "comp";
+            channel: "corporate" | "box-office" | "online" | "momo-link" | "imported" | "comp" | "agent";
             buyerName: string;
             soldAt: string;
             status: "paid" | "pending" | "refunded";
@@ -1679,7 +1680,7 @@ export declare const markSalePaid: (saleId: string, reference: string) => Promis
     qty: number;
     total: number;
     method: "momo" | "airtel" | "bank" | "card" | "cash";
-    channel: "corporate" | "box-office" | "online" | "momo-link" | "imported" | "comp";
+    channel: "corporate" | "box-office" | "online" | "momo-link" | "imported" | "comp" | "agent";
     buyerName: string;
     soldAt: string;
     status: "paid" | "pending" | "refunded";
@@ -1758,7 +1759,7 @@ export declare const getCheckInList: (slug: string) => Promise<{
         qty: number;
         total: number;
         method: "momo" | "airtel" | "bank" | "card" | "cash";
-        channel: "corporate" | "box-office" | "online" | "momo-link" | "imported" | "comp";
+        channel: "corporate" | "box-office" | "online" | "momo-link" | "imported" | "comp" | "agent";
         buyerName: string;
         soldAt: string;
         status: "paid" | "pending" | "refunded";
@@ -2370,7 +2371,7 @@ export declare const pageEventSales: (slug: string, p: SalesQuery) => Promise<{
             qty: number;
             total: number;
             method: "momo" | "airtel" | "bank" | "card" | "cash";
-            channel: "corporate" | "box-office" | "online" | "momo-link" | "imported" | "comp";
+            channel: "corporate" | "box-office" | "online" | "momo-link" | "imported" | "comp" | "agent";
             buyerName: string;
             soldAt: string;
             status: "paid" | "pending" | "refunded";
@@ -2452,7 +2453,7 @@ export declare const pageAttendees: (slug: string, p: {
             qty: number;
             total: number;
             method: "momo" | "airtel" | "bank" | "card" | "cash";
-            channel: "corporate" | "box-office" | "online" | "momo-link" | "imported" | "comp";
+            channel: "corporate" | "box-office" | "online" | "momo-link" | "imported" | "comp" | "agent";
             buyerName: string;
             soldAt: string;
             status: "paid" | "pending" | "refunded";

@@ -40,7 +40,7 @@ export const listAuditPage: typeof contract.listAuditPage = async ({ cursor, lim
     fullIp: d.fullIp,
     canExport: d.canExport,
     retentionYears: d.retentionYears,
-    actors: d.actors.map((a) => ({ value: a.id, label: a.name })),
+    actors: d.actors?.map((a) => ({ value: a.id, label: a.name })),
     // Static menus: every group and action can be picked.
     groups: ["finance", "real-estate", "events", "ecommerce", "tax", "operations", "admin", "people", "security", "settings"] as ReturnType<typeof auditGroup>[],
     actions: ["create", "update", "approve", "reject", "delete", "login", "export", "sign-in-failed", "permission-change", "import", "pay", "transfer", "post", "file"] as AuditEvent["action"][],

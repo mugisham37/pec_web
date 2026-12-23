@@ -3,10 +3,10 @@
  * (domain/payroll.ts). Never from the image's numbers. Pure.
  */
 import {
-  lineGross,
-  payrollLine,
-  ratesAt,
-  type PayrollCalc
+lineGross,
+payrollLine,
+ratesAt,
+type PayrollCalc
 } from "../../domain/payroll.ts";
 import { departments } from "../../lib/tones.ts";
 import type { DB } from "../schema.ts";

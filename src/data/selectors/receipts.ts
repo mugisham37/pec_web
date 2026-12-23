@@ -1,7 +1,7 @@
 /** S64 receipts for one paid requisition: lines, coverage, what's left. Pure. */
-import type { Receipt, Requisition } from "../../domain/index.ts";
+import type { Receipt,Requisition } from "../../domain/index.ts";
 import { coverage } from "../../lib/mobile.ts";
-import { matchLine, type ReceiptContext } from "../../lib/receipt.ts";
+import { matchLine,type ReceiptContext } from "../../lib/receipt.ts";
 import { receiptsDueOn } from "./requisitions.ts";
 
 export type ReceiptLine = {

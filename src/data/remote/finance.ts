@@ -26,12 +26,14 @@ async function all(url: string, params: object = {}): Promise<{ items: Row[]; co
   const items: Row[] = [];
   let cursor: string | undefined;
   let page: Row;
+  let counts: Row | undefined;
   do {
     page = await get(url, { ...params, limit: 100, cursor });
+    counts ??= page.counts;
     items.push(...page.items);
     cursor = page.nextCursor;
   } while (cursor);
-  return { counts: page.counts, items };
+  return { counts, items };
 }
 
 // Screens act on ids, the server on refs: remember what was loaded.

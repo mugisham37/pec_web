@@ -52,6 +52,7 @@ const GROUP_OF: Record<Module, AuditGroup> = {
   notifications: "admin",
   "audit-log": "security",
   users: "people",
+  parties: "people",
   settings: "settings",
   "settings.company": "settings",
 };
@@ -122,31 +123,6 @@ export type AuditFilter = {
   risk: string[];
   q: string;
 };
-export function filterAuditEvents<E extends AuditEvent>(
-  events: readonly E[],
-  f: AuditFilter,
-  nameOf: (id: string) => string = (x) => x,
-): E[] {
-  const q = f.q.trim().toLowerCase();
-  return events
-    .filter((e) => {
-      const d = kigaliDate(e.at);
-      if (d < f.from || d > f.to) return false;
-      if (f.person.length && !f.person.includes(e.actorId)) return false;
-      if (f.module.length && !f.module.includes(auditGroup(e))) return false;
-      if (f.action.length && !f.action.includes(e.action)) return false;
-      if (f.risk.length && !f.risk.includes(e.risk ?? "low")) return false;
-      if (
-        q &&
-        !`${e.entityRef} ${e.summary} ${nameOf(e.actorId)}`
-          .toLowerCase()
-          .includes(q)
-      )
-        return false;
-      return true;
-    })
-    .sort((a, b) => b.at.localeCompare(a.at) || (b.seq ?? 0) - (a.seq ?? 0));
-}
 
 /** "197.243.12.4" → "197.243.xx.xx" for people who don't see full addresses. */
 export const maskIp = (ip: string) =>
@@ -239,17 +215,3 @@ export function auditRecordLink(
       return undefined;
   }
 }
-
-/** CSV header order of the audit export. */
-export const auditCsvColumns = [
-  "Seq",
-  "When",
-  "Person",
-  "Action",
-  "Record",
-  "Summary",
-  "Module",
-  "Risk",
-  "IP",
-  "Hash",
-] as const;

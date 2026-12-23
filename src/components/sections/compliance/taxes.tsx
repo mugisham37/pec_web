@@ -328,6 +328,12 @@ export function TaxesHub() {
             className="w-24"
           />
           <Button variant="outline" asChild>
+            <Link href="/taxes/payroll">Payroll run</Link>
+          </Button>
+          <Button variant="outline" asChild>
+            <Link href="/taxes/registers">Registers</Link>
+          </Button>
+          <Button variant="outline" asChild>
             <Link href="/settings">
               <SettingsIcon /> Tax settings
             </Link>

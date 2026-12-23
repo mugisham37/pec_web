@@ -1,9 +1,10 @@
 "use client";
 
 import type { SortingState } from "@tanstack/react-table";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@/data/api/use-query";
 import type { Page, PageParams } from "@/data/http/client";
+import { withFirstPage } from "@/lib/first-page";
 import { parseAsString, useQueryState } from "@/lib/url-state";
 
 /**
@@ -23,13 +24,21 @@ export function useCursorList<P extends Page<unknown>, F extends Record<string, 
   const stack = pages.key === key ? pages.stack : [];
   const cursor = stack.at(-1);
   const query = useQuery(() => fetch({ ...filters, sort: sort || undefined, limit, cursor }), [key, cursor]);
-  const next = query.data?.nextCursor;
+  // Counts, totals and KPIs come with the first page only: keep them for the later ones.
+  const [first, setFirst] = useState<{ key: string; data: P }>();
+  if (!cursor && !query.loading && query.data && query.data !== first?.data) setFirst({ key, data: query.data });
+  const data = useMemo(
+    () => (cursor && query.data && first?.key === key ? withFirstPage(first.data, query.data) : query.data),
+    [cursor, query.data, first, key],
+  );
+  const next = data?.nextCursor;
   return {
     ...query,
-    total: query.data?.total,
+    data,
+    total: data?.total,
     table: {
-      data: (query.data?.items ?? []) as P["items"],
-      loading: query.loading && !query.data,
+      data: (data?.items ?? []) as P["items"],
+      loading: query.loading && !data,
       sorting: sort ? [{ id: sort.replace(/^-/, ""), desc: sort.startsWith("-") }] : [],
       onSortingChange: ([s]: SortingState) => setSort(s ? `${s.desc ? "-" : ""}${s.id}` : ""),
       cursor: {

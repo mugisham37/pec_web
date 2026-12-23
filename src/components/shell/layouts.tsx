@@ -65,6 +65,7 @@ import {
   type Notification,
 } from "./top-bar";
 import { OPEN_PALETTE_EVENT, useBackOnlineToast } from "./route-states";
+import { AnnouncementBanner, SupportBanner } from "@/components/blocks/announcement-banner";
 import { OfflineBanner } from "@/components/blocks/states";
 import { useLiveBadges } from "@/hooks/use-live-badges";
 import { useReceiptQueueSync } from "@/hooks/use-receipt-queue";
@@ -473,6 +474,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             onMarkAllRead={markAllRead}
             user={current}
           />
+          <SupportBanner />
+          <AnnouncementBanner surface="console" />
           <OfflineBanner
             queued={queuedReceipts}
             className="sm:mx-auto sm:mt-3 sm:w-[calc(100%-2rem)] sm:max-w-[calc(1440px-4rem)] md:w-[calc(100%-4rem)]"

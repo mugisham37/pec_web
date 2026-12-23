@@ -211,15 +211,6 @@ export declare const getPayeReturn: (period: string) => Promise<{
         steps: import("../../domain/operations.ts").Approval[];
     };
 }>;
-/**
- * Books the month's payroll: salary expense per department (from the lines) out of the pay
- * account, and PAYE + employee RSSB withheld back in (they're paid to RRA/RSSB later).
- */
-export declare const postPayroll: (period: string, accountId?: string) => Promise<{
-    gross: number;
-    net: number;
-}>;
-/** Starts the `tax-return` approval for paying the month's PAYE + RSSB. */
 export declare const sendPayeForApproval: (period: string, note?: string) => Promise<{
     approver: string;
     route: ("ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor")[];

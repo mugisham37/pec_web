@@ -80,6 +80,11 @@ export function ProductPage() {
   const { slug } = useParams<{ slug: string }>();
   const q = useQuery({ queryKey: ["public", "product", slug], queryFn: () => api.product(slug) });
   const [picked, setPicked] = useState<string>();
+  // Gallery, text and reviews; the page still sells without them.
+  const more = useQuery({ queryKey: ["public", "product-details", slug], queryFn: () => api.details(slug) });
+  const zones = useQuery({ queryKey: ["public", "zones"], queryFn: api.zones });
+  const [shown, setShown] = useState(0);
+  const d = more.data;
   return (
     <Container className="py-10">
       <Loadable q={q}>
@@ -87,7 +92,18 @@ export function ProductPage() {
           const variant = p.variants.find((v) => v.id === picked) ?? p.variants.find((v) => v.inStock) ?? p.variants[0];
           return (
             <div className="grid gap-8 lg:grid-cols-2">
-              <StockImage src={p.image} alt={p.name} ratio="1/1" className="rounded-card" priority />
+              <div className="space-y-2">
+                <StockImage src={d?.images[shown] ?? p.image} alt={p.name} ratio="1/1" className="rounded-card" priority />
+                {d && d.images.length > 1 ? (
+                  <div role="group" aria-label="Photos" className="flex gap-2 overflow-x-auto">
+                    {d.images.map((src, i) => (
+                      <button key={src} type="button" aria-pressed={i === shown} aria-label={`Photo ${i + 1}`} onClick={() => setShown(i)} className="w-16 shrink-0 rounded-control border border-line aria-pressed:border-shop">
+                        <StockImage src={src} alt="" ratio="1/1" className="rounded-control" />
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
               <div className="space-y-5">
                 <p className="eyebrow text-shop">{p.category}</p>
                 <h1 className="text-headline">{p.name}</h1>
@@ -112,6 +128,34 @@ export function ProductPage() {
                   {variant?.inStock ? "Add to cart" : "Out of stock"}
                 </Button>
                 {variant?.lowStock ? <p className="text-sm text-warning">Only {variant.lowStock} left.</p> : null}
+                {zones.data?.length ? <p className="text-sm text-ink-3">Delivery from {formatRWF(Math.min(...zones.data.map((z) => Number(z.fee))), true)}, or collect in person for free.</p> : null}
+                {d?.brand ? <p className="text-sm text-ink-4">Brand: {d.brand}</p> : null}
+                {d?.description ? <p className="whitespace-pre-line text-ink-2">{d.description}</p> : null}
+                {d?.specs.length ? (
+                  <dl className="divide-y divide-divider text-sm">
+                    {d.specs.map((x) => (
+                      <div key={x.name} className="flex justify-between gap-4 py-1.5">
+                        <dt className="text-ink-4">{x.name}</dt>
+                        <dd>{x.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : null}
+                <section aria-label="Reviews" className="space-y-2 border-t border-line pt-4">
+                  <h2 className="font-semibold">Reviews{d?.rating ? ` · ${d.rating} of 5` : ""}</h2>
+                  {d?.reviews.length ? (
+                    d.reviews.map((r, i) => (
+                      <p key={i} className="text-sm">
+                        <strong>{r.name}</strong> · {r.rating}/5 <span className="block text-ink-3">{r.body}</span>
+                      </p>
+                    ))
+                  ) : (
+                    <p className="text-sm text-ink-4">No reviews yet.</p>
+                  )}
+                  <Link href={`/account/customer/reviews?product=${p.slug}`} className="text-sm text-brand-ink underline">
+                    Write a review
+                  </Link>
+                </section>
               </div>
             </div>
           );
@@ -123,7 +167,7 @@ export function ProductPage() {
 
 const toLines = (items: api.CartItem[]) => items.map((i) => ({ type: "variant" as const, id: i.variantId, qty: i.quantity }));
 
-const usePrice = (extra: { pickup?: boolean; code?: string }) => {
+const usePrice = (extra: { pickup?: boolean; code?: string; zoneId?: string }) => {
   const items = useCart();
   const cart = { lines: toLines(items), ...extra };
   return { items, q: useQuery({ queryKey: ["public", "price", cart], queryFn: () => checkout.price(cart), enabled: items.length > 0, placeholderData: keepPreviousData }) };
@@ -171,7 +215,10 @@ export function Cart() {
 export function ShopCheckout() {
   const [pickup, setPickup] = useState(false);
   const [code, setCode] = useState<string>();
-  const { items, q } = usePrice({ pickup, code });
+  const zones = useQuery({ queryKey: ["public", "zones"], queryFn: api.zones });
+  const [zoneId, setZoneId] = useState<string>();
+  const zone = pickup ? undefined : zones.data?.find((z) => z.id === zoneId);
+  const { items, q } = usePrice({ pickup, code, zoneId: zone?.id });
   if (!items.length) return <Container className="py-14">{emptyCart}</Container>;
   return (
     <Container className="max-w-lg space-y-5 py-10">
@@ -183,6 +230,19 @@ export function ShopCheckout() {
           <option value="pickup">I will collect it</option>
         </select>
       </label>
+      {!pickup && zones.data?.length ? (
+        <label className="block space-y-1.5 text-sm font-medium">
+          Delivery zone
+          <select value={zoneId ?? ""} onChange={(e) => setZoneId(e.target.value || undefined)} className="h-9 w-full rounded-control border border-input bg-surface px-3">
+            <option value="">Choose…</option>
+            {zones.data.map((z) => (
+              <option key={z.id} value={z.id}>
+                {z.name} ({formatRWF(Number(z.fee), true)})
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
       <Loadable q={q} rows={1}>{(p) => <Totals p={p} />}</Loadable>
       <form
         className="flex gap-2"
@@ -196,18 +256,21 @@ export function ShopCheckout() {
       </form>
       {q.data?.error ? <Banner tone="danger">{q.data.error}</Banner> : null}
       <AutoForm
-        key={String(pickup)}
+        key={`${pickup}-${zone?.id}`}
         fields={[
           ...PAY_FIELDS.slice(0, 3),
-          ...(pickup ? [] : ([{ name: "area", label: "Area or neighbourhood", required: true }, { name: "address", label: "Address and landmarks", type: "textarea", required: true }] as const)),
+          ...(pickup || zones.data?.length ? [] : ([{ name: "area", label: "Area or neighbourhood", required: true }] as const)),
+          ...(pickup ? [] : ([{ name: "address", label: "Address and landmarks", type: "textarea", required: true }] as const)),
+          ...(zone?.slots.length ? ([{ name: "slot", label: "Delivery time", type: "select", required: true, options: zone.slots }] as const) : []),
           pickup ? PAY_FIELDS[3] : { ...PAY_FIELDS[3], options: [...PAY_FIELDS[3].options, { value: "cash", label: "Cash on delivery" }] },
         ]}
         submit="Place order"
-        onSubmit={async ({ name, phone, email, method, area, address }) => {
-          const cart = { lines: toLines(items), pickup, code: q.data?.error ? undefined : code };
+        onSubmit={async ({ name, phone, email, method, area, address, slot }) => {
+          if (!pickup && zones.data?.length && !zone) throw new Error("Choose a delivery zone.");
+          const cart = { lines: toLines(items), pickup, zoneId: zone?.id, code: q.data?.error ? undefined : code };
           const { token } = await checkout.hold(cart);
           try {
-            await checkout.placeOrder({ ...cart, token, buyer: { name: name!, phone: phone!, email: email || undefined }, method: method!, area, address });
+            await checkout.placeOrder({ ...cart, token, buyer: { name: name!, phone: phone!, email: email || undefined }, method: method!, area, address, slot });
           } catch (err) {
             // Give the stock back now rather than in ten minutes.
             await checkout.release(token).catch(() => {});

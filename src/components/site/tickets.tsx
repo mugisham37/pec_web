@@ -82,11 +82,12 @@ export function EventsSearch() {
 
 const useEvent = () => {
   const { slug } = useParams<{ slug: string }>();
-  return { slug, q: useQuery({ queryKey: ["public", "event", slug], queryFn: () => api.event(slug) }) };
+  const access = useSearchParams().get("code") ?? undefined;
+  return { slug, access, q: useQuery({ queryKey: ["public", "event", slug, access], queryFn: () => api.event(slug, access) }) };
 };
 
 export function EventPage() {
-  const { slug, q } = useEvent();
+  const { slug, access, q } = useEvent();
   return (
     <Container className="space-y-10 py-10">
       <Loadable q={q}>
@@ -102,7 +103,7 @@ export function EventPage() {
                 {e.description ? <p className="max-w-2xl whitespace-pre-line text-ink-2">{e.description}</p> : null}
                 {open ? (
                   <Button asChild size="lg">
-                    <Link href={`/tickets/events/${slug}/${e.waitingRoom ? "queue" : "select"}`}>Get tickets</Link>
+                    <Link href={`/tickets/events/${slug}/${e.waitingRoom ? "queue" : "select"}${access ? `?code=${encodeURIComponent(access)}` : ""}`}>Get tickets</Link>
                   </Button>
                 ) : (
                   <Badge variant="neutral">Tickets are not on sale</Badge>
@@ -122,6 +123,12 @@ export function EventPage() {
                   ))}
                 </ul>
               </div>
+              {access ? null : (
+                <form className="flex max-w-md gap-2" action={`/tickets/events/${slug}`}>
+                  <Input name="code" aria-label="Presale or access code" placeholder="Have a presale or access code?" required />
+                  <Button type="submit" variant="outline">Unlock</Button>
+                </form>
+              )}
               {open ? null : (
                 <div className="max-w-md">
                   <h2 className="text-title mb-3">Tell me when tickets are available</h2>
@@ -137,12 +144,12 @@ export function EventPage() {
 }
 
 /** Carried from the picker to checkout on this device: the server keeps the hold, not the lines' names. */
-type Held = { slug: string; eventName: string; expiresAt: string; lines: (checkout.Line & { name: string })[] };
+type Held = { slug: string; eventName: string; expiresAt: string; lines: (checkout.Line & { name: string })[]; accessCode?: string };
 const heldKey = (token: string) => `pec:hold:${token}`;
 
 /** S84: quantities for general admission; a ticket type with a seat zone is picked seat by seat. */
 export function Picker() {
-  const { slug, q } = useEvent();
+  const { slug, access, q } = useEvent();
   const map = useQuery({ queryKey: ["public", "seats", slug], queryFn: () => api.seats(slug) });
   const router = useRouter();
   const queueToken = useSearchParams().get("queue") ?? undefined;
@@ -216,8 +223,8 @@ export function Picker() {
                   onClick={async () => {
                     setState({ busy: true });
                     try {
-                      const h = await checkout.hold({ lines: lines.map(({ name: _, ...l }) => l), queueToken });
-                      sessionStorage.setItem(heldKey(h.token), JSON.stringify({ slug, eventName: e.name, expiresAt: h.expiresAt, lines } satisfies Held));
+                      const h = await checkout.hold({ lines: lines.map(({ name: _, ...l }) => l), queueToken, accessCode: access });
+                      sessionStorage.setItem(heldKey(h.token), JSON.stringify({ slug, eventName: e.name, expiresAt: h.expiresAt, lines, accessCode: access } satisfies Held));
                       router.push(`/tickets/checkout/${h.token}`);
                     } catch (err) {
                       setState({ error: err instanceof Error ? err.message : "Could not hold those tickets." });
@@ -298,7 +305,7 @@ export function Checkout() {
     refetchOnWindowFocus: false,
   });
   const [code, setCode] = useState<string>();
-  const price = useQuery({ queryKey: ["public", "price", token, code], queryFn: () => checkout.price({ lines: q.data!.lines, code }), enabled: !!q.data, placeholderData: keepPreviousData });
+  const price = useQuery({ queryKey: ["public", "price", token, code], queryFn: () => checkout.price({ lines: q.data!.lines, code, accessCode: q.data!.held.accessCode }), enabled: !!q.data, placeholderData: keepPreviousData });
   const [expired, setExpired] = useState(false);
   const end = useCallback(() => setExpired(true), []);
   return (
@@ -316,6 +323,7 @@ export function Checkout() {
                 {held.lines.map((l) => (
                   <li key={l.id}>{l.qty} × {l.name}</li>
                 ))}
+                {Number(price.data?.fees ?? 0) ? <li className="flex justify-between">Booking fee<PriceTag amount={Number(price.data!.fees)} /></li> : null}
                 {price.data?.discount ? <li className="flex justify-between text-success">Discount<span>−<PriceTag amount={price.data.discount} /></span></li> : null}
                 {price.data ? <li className="flex justify-between border-t border-divider pt-2">Total (VAT included)<PriceTag amount={price.data.total} /></li> : null}
               </ul>
@@ -334,7 +342,7 @@ export function Checkout() {
                 fields={PAY_FIELDS}
                 submit="Pay"
                 onSubmit={async ({ name, phone, email, method }, key) => {
-                  await checkout.placeOrder({ lines, code: price.data?.error ? undefined : code, token, buyer: { name: name!, phone: phone!, email: email || undefined }, method: method! }, key);
+                  await checkout.placeOrder({ lines, accessCode: held.accessCode, code: price.data?.error ? undefined : code, token, buyer: { name: name!, phone: phone!, email: email || undefined }, method: method! }, key);
                   location.assign(`/pay/${token}?next=/tickets/order/${token}`);
                 }}
               />
@@ -349,8 +357,18 @@ export function Checkout() {
 export function TicketConfirmation() {
   const { ref: token } = useParams<{ ref: string }>();
   const q = useQuery({ queryKey: ["public", "order", token], queryFn: () => checkout.orderStatus(token) });
+  const mine = useQuery({ queryKey: ["public", "order-tickets", token], queryFn: () => api.orderTickets(token), enabled: q.data?.status === "paid" });
   return (
     <Container className="max-w-lg py-10">
+      {mine.data?.codes.length ? (
+        <ul className="mb-6 divide-y divide-divider rounded-card border border-line bg-surface">
+          {mine.data.codes.map((c) => (
+            <li key={c}>
+              <Link href={`/tickets/t/${c}`} className="flex justify-between p-4 font-mono text-sm hover:bg-subtle">{c}<span className="font-sans text-brand-ink">Open ticket</span></Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <Loadable q={q}>
         {(o) => (
           <EmptyState
@@ -375,11 +393,73 @@ export function TicketView() {
             <p className="eyebrow text-tickets">{t.type}{t.seat ? ` · ${t.seat}` : ""}</p>
             <h1 className="text-headline">{t.eventName}</h1>
             <p className="text-ink-3">{formatDate(t.startsAt, "datetime")} · {t.venue}</p>
-            {t.status === "valid" ? <QRCode value={t.code} className="mx-auto h-auto w-full max-w-60" title="Ticket QR code" /> : <Banner tone="danger">This ticket is {t.status}.</Banner>}
+            {t.status === "valid" ? <QRCode value={t.qr} className="mx-auto h-auto w-full max-w-60" title="Ticket QR code" /> : <Banner tone="danger">This ticket is {t.status}.</Banner>}
             <p className="font-mono text-sm">{t.code}</p>
-            {t.walletUrl ? <Button asChild className="w-full"><a href={t.walletUrl}>Add to wallet</a></Button> : null}
+            {t.status === "valid" && t.walletUrl ? <Button asChild className="w-full"><a href={t.walletUrl}>Add to Apple Wallet</a></Button> : null}
+            {t.others.map((c) => (
+              <Link key={c} href={`/tickets/t/${c}`} className="block font-mono text-sm text-brand-ink underline">{c}</Link>
+            ))}
             <Button asChild variant="outline" className="w-full"><Link href="/account/buyer/tickets">Transfer or refund</Link></Button>
           </article>
+        )}
+      </Loadable>
+    </Container>
+  );
+}
+
+/** Where the links in SMS and email land: RSVP, keep-or-refund after a date change, and the survey. */
+export function Respond() {
+  const { code } = useParams<{ code: string }>();
+  const q = useQuery({ queryKey: ["public", "link", code], queryFn: () => api.eventLink(code) });
+  const [error, setError] = useState<string>();
+  const answer = (body: Parameters<typeof api.answerLink>[1]) =>
+    api
+      .answerLink(code, body)
+      .then(() => q.refetch())
+      .catch((e: Error) => setError(e.message));
+  return (
+    <Container className="max-w-md space-y-5 py-10">
+      <Loadable q={q}>
+        {(l) => (
+          <>
+            <header className="space-y-1">
+              <h1 className="text-headline">{l.eventName}</h1>
+              <p className="text-ink-3">{formatDate(l.startsAt, "datetime")} · {l.venue}</p>
+            </header>
+            {error ? <Banner tone="danger">{error}</Banner> : null}
+            {l.kind === "guest" ? (
+              <>
+                <p>{l.status === "invited" ? "You are invited. Will you come?" : `Your answer: ${l.status}`}</p>
+                <div className="flex gap-2">
+                  <Button onClick={() => void answer({ answer: "accept" })}>Yes, I will come</Button>
+                  <Button variant="outline" onClick={() => void answer({ answer: "decline" })}>No, sorry</Button>
+                </div>
+              </>
+            ) : l.kind === "choice" ? (
+              l.status === "asked" ? (
+                <>
+                  <p>The date has changed. Your tickets are still good for the new date.</p>
+                  <div className="flex gap-2">
+                    <Button onClick={() => void answer({ answer: "keep" })}>Keep my tickets</Button>
+                    <Button variant="outline" onClick={() => confirm("Refund the whole order? Your tickets stop working.") && void answer({ answer: "refund" })}>Refund me</Button>
+                  </div>
+                </>
+              ) : (
+                <Banner tone="success">{l.status === "keep" ? "Done. See you there." : "Done. Your money is on the way."}</Banner>
+              )
+            ) : l.status === "sent" ? (
+              <AutoForm
+                fields={[{ name: "score", label: "How likely are you to recommend us? (0 to 10)", type: "select", required: true, options: Array.from({ length: 11 }, (_, i) => String(i)) }, { name: "comment", label: "Anything to tell us?", type: "textarea" }]}
+                submit="Send"
+                onSubmit={async ({ score, comment }) => {
+                  await api.answerLink(code, { score: Number(score), comment: comment || undefined });
+                  await q.refetch();
+                }}
+              />
+            ) : (
+              <Banner tone="success">Thank you.</Banner>
+            )}
+          </>
         )}
       </Loadable>
     </Container>

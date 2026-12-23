@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 export type FieldSpec = {
   name: string;
   label: string;
-  type?: "text" | "email" | "tel" | "number" | "date" | "password" | "textarea" | "select" | "checkbox";
+  type?: "text" | "email" | "tel" | "number" | "date" | "password" | "textarea" | "select" | "checkbox" | "file";
   options?: readonly (string | { value: string; label: string })[];
   required?: boolean;
   defaultValue?: string;
@@ -68,7 +68,7 @@ export function AutoForm({
         if (f.type === "checkbox")
           return (
             <label key={f.name} className="flex items-start gap-2 text-sm text-ink-2">
-              <input type="checkbox" name={f.name} value="yes" required={f.required} className="mt-0.5 size-4 accent-(--brand)" />
+              <input type="checkbox" name={f.name} value="yes" required={f.required} defaultChecked={f.defaultValue === "yes"} className="mt-0.5 size-4 accent-(--brand)" />
               {f.label}
             </label>
           );
@@ -95,7 +95,7 @@ export function AutoForm({
                 })}
               </select>
             ) : (
-              <Input {...common} type={f.type ?? "text"} pattern={f.type === "tel" ? PHONE_PATTERN : undefined} inputMode={f.type === "number" ? "numeric" : undefined} min={f.type === "number" ? 0 : undefined} />
+              <Input {...common} accept={f.type === "file" ? "image/*" : undefined} type={f.type ?? "text"} pattern={f.type === "tel" ? PHONE_PATTERN : undefined} inputMode={f.type === "number" ? "numeric" : undefined} min={f.type === "number" ? 0 : undefined} />
             )}
             {f.hint ? <p className="text-xs text-ink-4">{f.hint}</p> : null}
           </div>

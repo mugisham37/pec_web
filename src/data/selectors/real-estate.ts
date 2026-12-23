@@ -1,5 +1,5 @@
-import type { Lease, RentInvoice, Unit } from "../../domain/index.ts";
-import { daysBetween, today, addDays } from "../clock.ts";
+import type { Lease,RentInvoice,Unit } from "../../domain/index.ts";
+import { daysBetween,today,addDays } from "../clock.ts";
 import type { DB } from "../schema.ts";
 
 export const isActiveLease = (l: Lease, asOf = today()) => l.status === "active" && l.start <= asOf && l.end >= asOf;
@@ -49,14 +49,6 @@ export function arrearsAging(db: Pick<DB, "rentInvoices" | "rentPayments">, asOf
   }
   const rows = [...byLease.values()].map((r) => ({ ...r, daysLate: daysBetween(r.oldestDue, asOf) })).sort((a, b) => b.amount - a.amount);
   return { ...buckets, rows };
-}
-
-/** Rent billed vs collected for a period. */
-export function rentCollection(db: Pick<DB, "rentInvoices" | "rentPayments">, period: string, asOf = today()) {
-  const invs = db.rentInvoices.filter((i) => i.period === period && i.kind === "rent");
-  const billed = invs.reduce((s, i) => s + i.amount, 0);
-  const collected = invs.reduce((s, i) => s + rentInvoiceBalance(i, db, asOf).paid, 0);
-  return { billed, collected, rate: billed ? collected / billed : 0 };
 }
 
 export function leasesExpiring(db: Pick<DB, "leases">, withinDays = 60, asOf = today()) {

@@ -54,6 +54,10 @@ export const GENERAL: Section[] = [
     columns: [col("subject", "Subject"), status, col("createdAt", "Opened", "date"), col("ref", "Reference"), col("body", "Message")],
     empty: "No support requests.",
     create: { label: "Ask for help", fields: [{ name: "subject", label: "Subject", required: true }, { name: "body", label: "What happened?", type: "textarea", required: true }] },
+    actions: [
+      { label: "Reply", verb: "reply", fields: [{ name: "body", label: "Your reply", type: "textarea", required: true }] },
+      { label: "Rate the help", verb: "rate", fields: [{ name: "rating", label: "Rating", type: "select", required: true, options: [{ value: "5", label: "5 - very good" }, { value: "4", label: "4 - good" }, { value: "3", label: "3 - okay" }, { value: "2", label: "2 - poor" }, { value: "1", label: "1 - very poor" }] }, { name: "comment", label: "Comment", type: "textarea" }] },
+    ],
   },
   {
     slug: "payments",
@@ -71,6 +75,14 @@ export const GENERAL: Section[] = [
     empty: "Nothing to sign.",
     actions: [{ label: "Sign", verb: "sign", extra: { method: "typed" }, fields: [{ name: "name", label: "Type your full name to sign", required: true }, { name: "agree", label: "I have read the document and agree to it.", type: "checkbox", required: true }] }],
   },
+  {
+    slug: "privacy",
+    api: "data-requests",
+    title: "Your data",
+    columns: [col("kind", "Request"), status, col("createdAt", "Asked", "date"), col("url", "Download", "link")],
+    empty: "You have not asked for anything.",
+    create: { label: "Ask about my data", fields: [{ name: "kind", label: "I want", type: "select", required: true, options: [{ value: "export", label: "A copy of my data" }, { value: "erasure", label: "My data erased" }] }, REASON] },
+  },
 ];
 
 export const AREAS: Area[] = [
@@ -87,8 +99,7 @@ export const AREAS: Area[] = [
         title: "Maintenance",
         columns: [col("title", "Request"), col("priority", "Priority"), status, date],
         empty: "No requests.",
-        // shortcut: no photo upload yet; add it when the account upload route exists.
-        create: { label: "New request", fields: [{ name: "title", label: "What is wrong?", required: true }, { name: "description", label: "Details", type: "textarea", required: true }, { name: "priority", label: "How urgent?", type: "select", required: true, options: ["low", "normal", "urgent"] }] },
+        create: { label: "New request", fields: [{ name: "title", label: "What is wrong?", required: true }, { name: "description", label: "Details", type: "textarea", required: true }, { name: "priority", label: "How urgent?", type: "select", required: true, options: ["low", "normal", "urgent"] }, { name: "photo", label: "Photo", type: "file" }] },
         actions: [{ label: "Confirm the work is done", verb: "sign-off", fields: [NOTE] }],
       },
       { slug: "move-out", title: "Move-out", columns: [col("moveOutDate", "Move-out date", "date"), status, col("deposit", "Deposit (RWF)", "money"), col("deductions", "Deductions (RWF)", "money"), col("refund", "Refund (RWF)", "money")], empty: "You have not given notice.", create: { label: "Give notice", fields: [{ name: "moveOutDate", label: "Move-out date", type: "date", required: true }, REASON] }, actions: [{ label: "Book the exit inspection", verb: "inspection", fields: [{ name: "date", label: "Date", type: "date", required: true }] }] },
@@ -112,7 +123,18 @@ export const AREAS: Area[] = [
     title: "Your tickets",
     roles: ["buyer"],
     sections: [
-      { slug: "tickets", title: "My tickets", columns: [col("eventName", "Event"), col("type", "Ticket"), col("startsAt", "When", "date"), status, file], empty: "No tickets yet.", actions: [{ label: "Transfer", verb: "transfer", fields: [{ name: "phone", label: "Their phone", type: "tel", required: true }, { name: "name", label: "Their name", required: true }] }, { label: "Ask for a refund", verb: "refund", fields: [REASON] }] },
+      {
+        slug: "tickets",
+        title: "My tickets",
+        columns: [col("eventName", "Event"), col("type", "Ticket"), col("startsAt", "When", "date"), status, col("holder", "Name on ticket"), col("url", "Ticket and wallet pass", "link")],
+        empty: "No tickets yet.",
+        actions: [
+          { label: "Transfer", verb: "transfer", fields: [{ name: "phone", label: "Their phone", type: "tel", required: true }, { name: "name", label: "Their name", required: true }] },
+          { label: "Change the name", verb: "name-change", fields: [{ name: "name", label: "New name", required: true }] },
+          { label: "Upgrade", verb: "upgrade", fields: [{ name: "ticketTypeId", label: "Upgrade to", type: "select", required: true }] },
+          { label: "Ask for a refund", verb: "refund", fields: [REASON] },
+        ],
+      },
       { slug: "transfers", title: "Transfers and refunds", columns: [col("eventName", "Event"), col("kind", "Request"), status, date], empty: "No requests." },
       { slug: "waitlist", title: "Waitlist and alerts", columns: [col("eventName", "Event"), status, date], empty: "You are not on any waitlist.", actions: [{ label: "Remove me", verb: "cancel" }] },
     ],
@@ -122,11 +144,21 @@ export const AREAS: Area[] = [
     title: "Your orders",
     roles: ["customer", "business-customer"],
     sections: [
-      { slug: "orders", title: "My orders", columns: [ref, col("total", "Total (RWF)", "money"), status, date, col("invoiceUrl", "Invoice", "link"), col("trackingUrl", "Tracking", "link")], empty: "No orders yet.", actions: [{ label: "Return or exchange", verb: "return", fields: [{ name: "resolution", label: "I want", type: "select", required: true, options: ["refund", "exchange"] }, REASON] }] },
+      { slug: "orders", title: "My orders", columns: [ref, col("total", "Total (RWF)", "money"), status, date, col("invoiceRef", "Invoice"), col("trackingUrl", "Tracking", "link")], empty: "No orders yet.", actions: [{ label: "Return or exchange", verb: "return", fields: [{ name: "resolution", label: "I want", type: "select", required: true, options: ["refund", "exchange"] }, REASON] }, { label: "Warranty or repair", verb: "warranty", fields: [{ name: "note", label: "What is wrong?", type: "textarea", required: true }, { name: "serial", label: "Serial number" }] }] },
       { slug: "returns", title: "Returns and exchanges", columns: [ref, col("order", "Order"), status, date], empty: "No returns." },
       { slug: "loyalty", title: "Loyalty and gift cards", columns: [col("description", "Item"), col("points", "Points"), col("balance", "Balance (RWF)", "money"), date], empty: "No points or gift cards yet." },
       { slug: "addresses", title: "Addresses", columns: [col("label", "Name"), col("address", "Address"), col("zone", "Zone")], empty: "No saved addresses.", create: { label: "Add address", fields: [{ name: "label", label: "Name", required: true, placeholder: "Home" }, { name: "address", label: "Address and landmarks", type: "textarea", required: true }] }, actions: [{ label: "Remove", verb: "remove" }] },
+      { slug: "reviews", title: "My reviews", columns: [col("product", "Product"), col("rating", "Stars"), col("body", "Review"), status], empty: "No reviews yet.", create: { label: "Write a review", fields: [{ name: "product", label: "Product (from its web address)", required: true }, { name: "rating", label: "Stars", type: "select", required: true, options: ["5", "4", "3", "2", "1"] }, { name: "body", label: "Your review", type: "textarea" }] } },
       { slug: "business", title: "Business account", columns: [ref, col("kind", "Type"), col("total", "Total (RWF)", "money"), status, date, file], empty: "No quotes or statements yet.", actions: [{ label: "Accept quote", verb: "accept" }] },
+    ],
+  },
+  {
+    slug: "contractor",
+    title: "Your jobs",
+    roles: ["contractor"],
+    sections: [
+      { slug: "work-orders", title: "Work orders", columns: [col("title", "Job"), ref, amount, status, date], empty: "No work orders.", actions: [{ label: "Mark done", verb: "done", fields: [{ name: "notes", label: "What was done", type: "textarea", required: true }, { name: "materials", label: "Materials used" }, { name: "minutes", label: "Time spent (minutes)", type: "number" }] }] },
+      { slug: "quote-requests", title: "Quote requests", columns: [col("title", "Job"), ref, amount, status, date], empty: "No quote requests.", actions: [{ label: "Send quote", verb: "submit", fields: [{ name: "amount", label: "Total price (RWF)", type: "number", required: true }, { name: "leadDays", label: "Days to do it", type: "number", required: true }, NOTE] }] },
     ],
   },
   {
@@ -144,7 +176,16 @@ export const AREAS: Area[] = [
     title: "Your events",
     roles: ["artist", "promoter", "sponsor", "vendor"],
     sections: [
-      { slug: "contracts", title: "Events and contracts", columns: [col("eventName", "Event"), col("role", "Your role"), col("fee", "Fee (RWF)", "money"), status, file], empty: "No contracts yet.", actions: [SIGN] },
+      {
+        slug: "contracts",
+        title: "Events and contracts",
+        columns: [col("eventName", "Event"), col("role", "Your role"), col("fee", "Fee (RWF)", "money"), status],
+        empty: "No contracts yet.",
+        actions: [
+          { label: "Sign", verb: "sign", fields: [{ name: "name", label: "Type your full name to sign", required: true }, { name: "agree", label: "I have read the offer and agree to it.", type: "checkbox", required: true }] },
+          { label: "Decline", verb: "decline" },
+        ],
+      },
       { slug: "settlements", title: "Settlements and payments", columns: [col("eventName", "Event"), amount, status, date, file], empty: "No settlements yet.", actions: [{ label: "Approve", verb: "approve" }, { label: "Query", verb: "query", fields: [REASON] }] },
       { slug: "deliverables", title: "Deliverables and booths", columns: [col("title", "Item"), col("eventName", "Event"), col("dueDate", "Due", "date"), status], empty: "Nothing to deliver.", actions: [{ label: "Mark delivered", verb: "complete", fields: [NOTE] }] },
     ],

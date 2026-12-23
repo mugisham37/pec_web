@@ -1,26 +1,26 @@
 /** Requisitions (S33–S35), approval inbox items (S36) and rule previews (S34, S37). Pure: (db, …) → view. */
 import type {
-  Approval,
-  ApprovalSubject,
-  DepartmentId,
-  Receipt,
-  Requisition,
-  RoleSlug,
-  User,
+Approval,
+ApprovalSubject,
+DepartmentId,
+Receipt,
+Requisition,
+RoleSlug,
+User,
 } from "../../domain/index.ts";
 import { ROLE_LABELS } from "../../domain/people.ts";
 import {
-  APPROVER_LADDER,
-  matchRule,
-  quotesRequired,
-  resolveApprovalRoute,
-  withinLimit,
-  type ApprovalRouteInput,
+APPROVER_LADDER,
+matchRule,
+quotesRequired,
+resolveApprovalRoute,
+withinLimit,
+type ApprovalRouteInput,
 } from "../../domain/rules.ts";
-import { addDays, daysBetween, today } from "../clock.ts";
+import { addDays,daysBetween,today } from "../clock.ts";
 import type { DB } from "../schema.ts";
 import { budgetVsActual } from "./finance.ts";
-import { openApprovals, requisitionTotal } from "./operations.ts";
+import { openApprovals,requisitionTotal } from "./operations.ts";
 
 export const DEPT_LABEL: Record<DepartmentId, string> = {
   "real-estate": "Real Estate",
@@ -192,25 +192,6 @@ export const REQ_STAGES: { id: ReqStage; label: string }[] = [
   { id: "completed", label: "Completed" },
   { id: "rejected", label: "Rejected" },
 ];
-export function reqStage(r: Pick<Requisition, "status">): ReqStage {
-  switch (r.status) {
-    case "draft":
-      return "draft";
-    case "pending-approval":
-    case "changes-requested":
-      return "in-approval";
-    case "approved":
-      return "to-pay";
-    case "paid":
-      return "receipts-due";
-    case "receipts-submitted":
-      return "to-check";
-    case "reconciled":
-      return "completed";
-    default:
-      return "rejected";
-  }
-}
 
 /** Receipts are due 7 days after payment. */
 export const receiptsDueOn = (r: Pick<Requisition, "payment">) =>
@@ -291,37 +272,6 @@ export function requisitionTrack(
     : out;
 }
 
-/** Who the request waits on now (for the "With" column). */
-export function waitingOn(
-  db: Pick<DB, "approvals" | "users">,
-  r: Requisition,
-): { user?: User; label: string } | undefined {
-  if (r.status === "pending-approval") {
-    const a = openApprovals(db).find((x) => x.subject.id === r.id);
-    if (!a) return undefined;
-    const u = approverFor(db, a.approverRole, r.departmentId);
-    return {
-      user: u,
-      label: SHORT_ROLE[a.approverRole] ?? ROLE_LABELS[a.approverRole],
-    };
-  }
-  if (r.status === "approved" || r.status === "receipts-submitted")
-    return {
-      user: approverFor(db, "finance-manager", r.departmentId),
-      label: "Finance",
-    };
-  if (
-    r.status === "paid" ||
-    r.status === "changes-requested" ||
-    r.status === "draft"
-  )
-    return {
-      user: db.users.find((u) => u.id === r.requesterId),
-      label: "Requester",
-    };
-  return undefined;
-}
-
 /** Age or deadline chip: days waiting at this stage, or receipts due/overdue. */
 export function requisitionAge(
   r: Requisition,
@@ -368,52 +318,6 @@ export type RequisitionRow = {
   age?: ReturnType<typeof requisitionAge>;
   needsMe: boolean;
 };
-export function requisitionRow(
-  db: DB,
-  r: Requisition,
-  me?: User | null,
-): RequisitionRow {
-  const w = waitingOn(db, r);
-  const finance =
-    me?.role === "finance-manager" ||
-    me?.role === "accountant" ||
-    me?.role === "ceo";
-  const needsMe =
-    !!me &&
-    (w?.user?.id === me.id ||
-      (finance &&
-        (r.status === "approved" || r.status === "receipts-submitted")) ||
-      (r.requesterId === me.id &&
-        (r.status === "paid" || r.status === "changes-requested")));
-  return {
-    requisition: r,
-    total: requisitionTotal(r),
-    stage: reqStage(r),
-    requester: db.users.find((u) => u.id === r.requesterId),
-    with: w,
-    track: requisitionTrack(db, r),
-    age: requisitionAge(r),
-    needsMe,
-  };
-}
-
-/** KPIs for the S33 header (from the same rows as the list, so they always agree). */
-export function requisitionKpis(rows: RequisitionRow[]) {
-  const sum = (f: (r: RequisitionRow) => boolean) => {
-    const xs = rows.filter(f);
-    return { amount: xs.reduce((s, r) => s + r.total, 0), count: xs.length };
-  };
-  return {
-    requested: sum((r) => r.stage !== "draft"),
-    pending: sum((r) => r.stage === "in-approval"),
-    toPay: sum((r) => r.stage === "to-pay"),
-    paid: sum((r) => !!r.requisition.payment),
-    receiptsMissing: sum((r) => r.stage === "receipts-due"),
-    overdue: rows.filter(
-      (r) => r.age?.tone === "danger" && r.stage === "receipts-due",
-    ).length,
-  };
-}
 
 export const linkLabel = (
   db: Pick<DB, "events" | "properties" | "maintenance" | "orders">,

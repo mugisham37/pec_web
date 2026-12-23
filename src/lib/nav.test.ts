@@ -18,7 +18,7 @@ test("nav is filtered by role", () => {
   assert.deepEqual(workspacesFor(ceo), ["company", "real-estate", "events", "ecommerce", "finance"]);
   const door = user("door-staff", { department: "events" });
   assert.deepEqual(workspacesFor(door), ["company", "events"]);
-  assert.deepEqual(hrefs(navFor("events", door)), ["/events", "/events/list", "/events/sell", "/events/check-in", "/notifications"]);
+  assert.deepEqual(hrefs(navFor("events", door)), ["/events", "/events/list", "/events/sell", "/events/check-in", "/calendar", "/hr", "/notifications"]);
   const admin = user("system-admin");
   assert.ok(hrefs(navFor("company", admin)).includes("/settings/users"));
   assert.ok(!hrefs(navFor("finance", admin)).includes("/finance/transactions"));

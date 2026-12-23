@@ -14,12 +14,17 @@ export type Me = {
   manager: { id: string; name: string; role: User["role"] } | null;
   /** Effective grant per module; null for platform users, who have no screens here. */
   permissions: RoleGrants | null;
+  impersonating?: { readOnly: boolean };
 };
+
+/** Set by the last `loadMe`: the platform user's open support session, if this is one. */
+export let impersonating: { readOnly: boolean } | undefined;
 
 /** `GET /me` (also refreshes the CSRF cookie). Server permissions replace the default matrix for this role. */
 export async function loadMe(): Promise<User | null> {
   const { data } = await http.get<Me>("/me");
   const { user, permissions } = data;
+  impersonating = data.impersonating;
   if (!permissions) return null;
   setRoleSource(() => [{ id: user.role, grants: permissions }]);
   return {

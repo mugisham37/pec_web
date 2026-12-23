@@ -43,3 +43,6 @@ next-env.d.ts
 
 # local tool caches
 /cache
+
+# written by pnpm gen:api
+/openapi.json

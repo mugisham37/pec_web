@@ -9,6 +9,7 @@ import {
   HashIcon,
   HistoryIcon,
   ListChecksIcon,
+  MailIcon,
   type LucideIcon,
   PercentIcon,
   ShieldCheckIcon,
@@ -105,6 +106,14 @@ export const SETTINGS_PAGES: Page[] = [
     guard: ["settings", "view"],
     hint: (db) =>
       `${new Set(db.approvalRules.map((r) => r.subject)).size} flows`,
+  },
+  {
+    group: "Workflow",
+    label: "Messages",
+    href: "/settings/comms",
+    icon: MailIcon,
+    description: "SMS, email and WhatsApp templates, and the log of what was sent.",
+    guard: ["settings", "view"],
   },
   {
     group: "People",
