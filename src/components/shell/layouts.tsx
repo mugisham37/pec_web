@@ -1,5 +1,8 @@
 "use client";
 
+import { useQuery as useServerQuery } from "@tanstack/react-query";
+import { IS_API } from "@/data/api/source";
+import { useShellDb } from "@/data/api/ops-db";
 import { formatDistanceStrict } from "date-fns";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -29,8 +32,7 @@ import {
 } from "lucide-react";
 import { ResponsiveSheet } from "@/components/blocks/overlays";
 import { preferencesOf } from "@/data/api/profile";
-import { peopleApi } from "@/data/api";
-import { useDb } from "@/data/api/use-query";
+import { peopleApi, profileApi } from "@/data/api";
 import { now } from "@/data/clock";
 import type { DB } from "@/data/db";
 import { approvalsFor } from "@/data/selectors/operations";
@@ -68,6 +70,7 @@ import {
 } from "./top-bar";
 import { OPEN_PALETTE_EVENT, useBackOnlineToast } from "./route-states";
 import { OfflineBanner } from "@/components/blocks/states";
+import { useLiveBadges } from "@/hooks/use-live-badges";
 import { useReceiptQueueSync } from "@/hooks/use-receipt-queue";
 
 const WORKSPACE_COLOR: Record<Workspace, string> = {
@@ -315,7 +318,8 @@ function PhoneNav({
 
 /** Applies Display preferences to <html>: density (table rows) and reduce motion (CSS). */
 function useDisplayPrefs(db: DB, user: User | null) {
-  const display = user ? preferencesOf(db, user).display : undefined;
+  const server = useServerQuery({ queryKey: ["my-preferences", user?.id], queryFn: () => profileApi.getMyPreferences(), enabled: IS_API && !!user });
+  const display = IS_API ? server.data?.display : user ? preferencesOf(db, user).display : undefined;
   const density = display?.density;
   const reduce = display?.reduceMotion;
   useEffect(() => {
@@ -337,7 +341,7 @@ function useDisplayPrefs(db: DB, user: User | null) {
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const db = useDb();
+  const db = useShellDb();
   const { user, status } = useSession();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteQuery, setPaletteQuery] = useState("");
@@ -357,6 +361,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     (user ? defaultWorkspace(user) : "company");
   const workspace = allowed.includes(wanted) ? wanted : allowed[0];
 
+  const live = useLiveBadges(user?.id);
   const mine = useMemo(
     () =>
       user
@@ -366,11 +371,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         : [],
     [db.notifications, user],
   );
-  const unread = mine.filter((n) => !n.readAt).length;
-  const waiting = useMemo(
+  const unread = live ? live.unread : mine.filter((n) => !n.readAt).length;
+  const demoWaiting = useMemo(
     () => (user ? approvalsFor(db, user).length : 0),
     [db, user],
   );
+  const waiting = live ? live.waiting : demoWaiting;
   const sections = useMemo(
     () =>
       user
@@ -390,7 +396,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     name: WORKSPACE_LABELS[w],
     color: WORKSPACE_COLOR[w],
   }));
-  const notifications: Notification[] = mine.slice(0, 12).map((n) => ({
+  const notifications: Notification[] = (live ? live.items : mine.slice(0, 12)).map((n) => ({
     id: n.id,
     title: n.title,
     time: formatDistanceStrict(new Date(n.createdAt), now(), {

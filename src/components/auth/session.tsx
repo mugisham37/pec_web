@@ -1,5 +1,7 @@
 "use client";
 
+import { getAccessInfo } from "@/data/remote/access";
+import { useQuery as useServerQuery } from "@tanstack/react-query";
 import {
   createContext,
   Fragment,
@@ -22,12 +24,15 @@ import {
 } from "@/domain/permissions";
 import { useDb } from "@/data/api/use-query";
 import { signOut } from "@/data/api/auth";
+import { IS_API } from "@/data/api/source";
+import { loadMe } from "@/data/remote/me";
 import {
   getServerSessionUserId,
   getSessionUserId,
   setViewAs,
   subscribeSession,
 } from "@/data/session";
+import { ApiError } from "@/data/http/errors";
 
 type Session = {
   /** Signed-in user (or the "View as" user in dev). Null while loading or signed out. */
@@ -40,7 +45,19 @@ type Session = {
 };
 const SessionContext = createContext<Session | null>(null);
 
-/** Current user from the demo store. Wrap every signed-in page. */
+/** Signed-in user from `GET /me`; also installs the server's effective permissions for `check()`. */
+function useServerUser() {
+  const me = useServerQuery({
+    queryKey: ["me"],
+    queryFn: loadMe,
+    enabled: IS_API,
+    // 401 means signed out; anything else with nothing cached goes to the error boundary.
+    throwOnError: (e, q) => q.state.data === undefined && !(e instanceof ApiError && e.code === "forbidden"),
+  });
+  return { user: me.data ?? null, loading: me.isPending };
+}
+
+/** Current user (demo store, or the server when NEXT_PUBLIC_DATA_SOURCE=api). Wrap every signed-in page. */
 export function SessionProvider({ children }: { children: ReactNode }) {
   const userId = useSyncExternalStore(
     subscribeSession,
@@ -48,14 +65,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     getServerSessionUserId,
   );
   const db = useDb();
-  const user =
+  const server = useServerUser();
+  const demoUser =
     (userId &&
       db.users.find((u) => u.id === userId && u.status !== "suspended")) ||
     null;
-  const status =
-    userId === undefined ? "loading" : user ? "signed-in" : "signed-out";
+  const user = IS_API ? server.user : demoUser;
+  const loading = IS_API ? server.loading : userId === undefined;
+  const status = loading ? "loading" : user ? "signed-in" : "signed-out";
   const value = useMemo<Session>(
-    () => ({ user, status, viewAs: setViewAs, signOut }),
+    () => ({ user, status, viewAs: IS_API ? () => {} : setViewAs, signOut }),
     [user, status],
   );
   // Keyed by user: switching user (sign-in, View as) remounts pages so every query refetches as them.
@@ -114,6 +133,11 @@ export function useAccessOwner(module: Module): string | undefined {
   const db = useDb();
   const role = moduleOwnerRole(module);
   const dept = moduleDepartment(module);
+  const server = useServerQuery({ queryKey: ["access-owner", module], queryFn: () => getAccessInfo(module), enabled: IS_API });
+  if (IS_API) {
+    const o = server.data?.owner;
+    return o ? `${o.name} (${ROLE_LABELS[o.role]})` : undefined;
+  }
   const owner = db.users.find(
     (u) =>
       u.role === role &&

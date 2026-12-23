@@ -10,6 +10,7 @@ import { useSession } from "@/components/auth/session";
 import { useDb } from "@/data/api/use-query";
 import { resetDemoData } from "@/data/db";
 import { setupApi } from "@/data/api";
+import { IS_API } from "@/data/api/source";
 import { ROLE_LABELS } from "@/domain/people";
 import { notify } from "@/lib/feedback";
 import { setSimulatedOffline, useOnline } from "@/hooks/use-online";
@@ -20,7 +21,7 @@ export function DevMenuItems() {
   const db = useDb();
   const router = useRouter();
   const online = useOnline();
-  if (process.env.NODE_ENV === "production") return null;
+  if (process.env.NODE_ENV === "production" || IS_API) return null;
   const people = db.users.filter((u) => u.status === "active" || u.role === "auditor");
   return (
     <>
