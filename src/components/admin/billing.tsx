@@ -22,7 +22,7 @@ export function Billing() {
   const plans = useQuery({ queryKey: ["admin", "billing", "plans"], queryFn: api.billingPlans });
   const invoices = useQuery({ queryKey: ["admin", "billing", "invoices"], queryFn: api.billingInvoices });
   // shortcut: the first page of companies; search here once there are more than a screenful.
-  const companies = useQuery({ queryKey: ["admin", "companies"], queryFn: () => listCompanies() });
+  const companies = useQuery({ queryKey: ["admin", "billing", "companies"], queryFn: () => listCompanies() });
   const [paying, setPaying] = useState<string>();
   const run = async (work: () => Promise<unknown>, done: string) => {
     try {
