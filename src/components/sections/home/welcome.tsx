@@ -41,10 +41,8 @@ import { getOnboarding, setOnboarding } from "@/data/auth";
 import { nowIso } from "@/data/clock";
 import { STOCK } from "@/data/media";
 import { ROLE_LABELS, type User } from "@/domain/people";
-import { notify } from "@/lib/feedback";
 import { departments } from "@/lib/tones";
 import { cn } from "@/lib/utils";
-import { TwoStepSetupModal } from "./modals";
 
 type Capability = {
   icon: LucideIcon;
@@ -298,14 +296,14 @@ export function TourModal({
 }
 
 export type SetupStep = {
-  id: "password" | "profile" | "two-step";
+  id: "password" | "profile";
   title: string;
   done: boolean;
   href?: string;
   action: string;
   badge?: string;
 };
-export function setupSteps(user: User, profileDone: boolean): SetupStep[] {
+export function setupSteps(profileDone: boolean): SetupStep[] {
   return [
     { id: "password", title: "Set your password", done: true, action: "Done" },
     {
@@ -315,13 +313,6 @@ export function setupSteps(user: User, profileDone: boolean): SetupStep[] {
       href: "/profile/security?welcome=1",
       action: "Add",
     },
-    {
-      id: "two-step",
-      title: "Turn on 2-step verification",
-      done: user.mfa,
-      action: "Set up",
-      badge: "Recommended",
-    },
   ];
 }
 
@@ -329,11 +320,9 @@ export function setupSteps(user: User, profileDone: boolean): SetupStep[] {
 export function SetupRows({
   steps,
   onProfile,
-  onTwoStep,
 }: {
   steps: SetupStep[];
   onProfile: () => void;
-  onTwoStep: () => void;
 }) {
   return (
     <ul className="divide-y divide-divider border-y border-divider">
@@ -365,15 +354,11 @@ export function SetupRows({
           </span>
           {s.done ? (
             <span className="text-sm font-medium text-success">Done</span>
-          ) : s.id === "profile" ? (
+          ) : (
             <Button asChild variant="link" size="sm" onClick={onProfile}>
               <Link href={s.href!}>
                 {s.action} <ArrowRightIcon />
               </Link>
-            </Button>
-          ) : (
-            <Button variant="link" size="sm" onClick={onTwoStep}>
-              {s.action} <ArrowRightIcon />
             </Button>
           )}
         </li>
@@ -397,11 +382,9 @@ export function WelcomeModal({
 }) {
   const { user } = useSession();
   const db = useOpsDb("home");
-  const [twoStep, setTwoStep] = useState(false);
-  const [, bump] = useState(0);
   if (!user) return null;
   const onboarding = getOnboarding(user.id);
-  const steps = setupSteps(user, !!onboarding.profileDone);
+  const steps = setupSteps(!!onboarding.profileDone);
   const done = steps.filter((s) => s.done).length;
   const inviter = db.users.find((u) => u.id === user.managerId);
   const dept = user.department
@@ -412,20 +395,9 @@ export function WelcomeModal({
     setOnboarding(user.id, { welcomeSeenAt: nowIso() });
     onClose();
   };
-  const completed = () => {
-    if (
-      setupSteps(
-        { ...user, mfa: true },
-        !!getOnboarding(user.id).profileDone,
-      ).every((s) => s.done)
-    )
-      notify.success("Setup complete. Your account is fully secured.");
-    bump((n) => n + 1);
-  };
-
   return (
     <>
-      <Dialog open={open && !twoStep} onOpenChange={(o) => !o && close()}>
+      <Dialog open={open} onOpenChange={(o) => !o && close()}>
         <DialogContent
           showCloseButton={false}
           className="max-h-dvh gap-0 overflow-y-auto rounded-dialog p-0 shadow-dialog max-sm:h-dvh max-sm:max-w-none max-sm:rounded-none sm:max-w-[820px]"
@@ -536,7 +508,6 @@ export function WelcomeModal({
                     welcomeSeenAt: nowIso(),
                   });
                 }}
-                onTwoStep={() => setTwoStep(true)}
               />
             </section>
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
@@ -559,11 +530,6 @@ export function WelcomeModal({
           </div>
         </DialogContent>
       </Dialog>
-      <TwoStepSetupModal
-        open={twoStep}
-        onOpenChange={setTwoStep}
-        onDone={completed}
-      />
     </>
   );
 }

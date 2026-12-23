@@ -174,7 +174,7 @@ export function extraPages(asOf = today()): ExtraPage[] {
     { title: "Audit log", href: "/audit-log", subtitle: "Who did what, when", module: "audit-log", keywords: ["history"] },
     { title: `PAYE return ${month}`, href: `/taxes/paye/${month}`, subtitle: "Taxes · payroll tax and RSSB", module: "taxes", keywords: ["paye", "rssb", "payroll"] },
     { title: `Withholding tax ${month}`, href: `/taxes/wht/${month}`, subtitle: "Taxes · WHT 15%", module: "taxes", keywords: ["wht"] },
-    { title: "My profile", href: "/profile", subtitle: "Profile · password, 2-step, sessions", keywords: ["security", "password"] },
+    { title: "My profile", href: "/profile", subtitle: "Profile · password, sessions", keywords: ["security", "password"] },
     { title: "Notification settings", href: "/profile/notifications", subtitle: "Profile · what reaches you" },
     { title: "Out of office", href: "/profile/out-of-office", subtitle: "Profile · delegate approvals", keywords: ["delegate", "leave"] },
     { title: "Display", href: "/profile/display", subtitle: "Profile · language, density, start page" },

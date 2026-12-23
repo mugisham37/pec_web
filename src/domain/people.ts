@@ -35,7 +35,6 @@ export const User = Base.extend({
   department: OperatingDepartment.optional(),
   title: z.string(),
   status: z.enum(["active", "invited", "suspended"]),
-  mfa: z.boolean(),
   managerId: Id.optional(),
   /** Overrides the role's approval limit when set. */
   approvalLimit: Money.optional(),
@@ -137,7 +136,6 @@ export const Session = z.object({
   ip: z.string(),
   startedAt: IsoDateTime,
   lastSeenAt: IsoDateTime,
-  trusted: z.boolean(),
   /** The session this browser is using (the newest one of the signed-in user). */
   current: z.boolean().optional(),
 });

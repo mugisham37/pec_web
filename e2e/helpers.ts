@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- untyped pg rows and seed state */
-import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
@@ -84,16 +83,6 @@ export async function saved(page: Page, act: () => Promise<unknown>) {
 }
 /** The submit button of a form: a row or toggle button may carry the same label. */
 export const submit = (page: Page, label: string | RegExp) => saved(page, () => page.locator('button[type="submit"]').and(button(page, label)).last().click());
-
-/** RFC 6238, as authenticator apps do it. */
-export function totp(uri: string, offset = 0) {
-  const secret = new URL(uri).searchParams.get("secret")!;
-  const bits = [...secret].map((c) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5, "0")).join("");
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + offset));
-  const h = createHmac("sha1", Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)))).update(counter).digest();
-  return String((h.readUInt32BE(h[h.length - 1]! & 15) & 0x7fffffff) % 1_000_000).padStart(6, "0");
-}
 
 /** The comms simulator logs each message in development; the newest code sent to this number. */
 export async function otpFor(phone: string) {

@@ -15,7 +15,6 @@ export declare const listUsers: (params?: { role?: string }) => Promise<{
     role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
     title: string;
     status: "active" | "invited" | "suspended";
-    mfa: boolean;
     createdBy?: string | undefined;
     department?: "real-estate" | "events" | "ecommerce" | undefined;
     managerId?: string | undefined;
@@ -54,8 +53,6 @@ export declare const markNotificationsUnread: (ids: string[]) => Promise<void>;
  * shortcut: no Comment entity yet, give comments their own table when pec_server exists.
  */
 export declare const addComment: (entity: EntityLink, entityRef: string, text: string) => Promise<string>;
-/** Turns on 2-step verification for the signed-in user once they prove the app works (demo code). */
-export declare const enableTwoStep: (code: string) => Promise<string[]>;
 export type InviteInput = {
     name: string;
     email: string;
@@ -76,7 +73,6 @@ export declare const inviteUser: (input: InviteInput) => Promise<{
     role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
     title: string;
     status: "active" | "invited" | "suspended";
-    mfa: boolean;
     createdBy?: string | undefined;
     department?: "real-estate" | "events" | "ecommerce" | undefined;
     managerId?: string | undefined;
@@ -96,7 +92,6 @@ export declare const updateUser: (id: string, patch: Pick<InviteInput, "role" | 
     role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
     title: string;
     status: "active" | "invited" | "suspended";
-    mfa: boolean;
     createdBy?: string | undefined;
     department?: "real-estate" | "events" | "ecommerce" | undefined;
     managerId?: string | undefined;
@@ -117,7 +112,6 @@ export declare const resendInvite: (id: string) => Promise<{
     role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
     title: string;
     status: "active" | "invited" | "suspended";
-    mfa: boolean;
     createdBy?: string | undefined;
     department?: "real-estate" | "events" | "ecommerce" | undefined;
     managerId?: string | undefined;
@@ -137,7 +131,6 @@ export declare const revokeInvite: (id: string) => Promise<{
     role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
     title: string;
     status: "active" | "invited" | "suspended";
-    mfa: boolean;
     createdBy?: string | undefined;
     department?: "real-estate" | "events" | "ecommerce" | undefined;
     managerId?: string | undefined;

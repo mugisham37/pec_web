@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams, usePathname } from "next/navigation";
 import { useState } from "react";
@@ -57,43 +57,21 @@ export function AdminNav() {
   );
 }
 
-/** S150: the staff auth API with a platform user; 2-step is required. */
+/** S150: the staff auth API with a platform user. */
 export function AdminSignIn() {
-  const enter = (to: string) => {
-    // Enrolment lives in the console; an account without 2-step cannot use platform routes.
-    if (to.startsWith("/profile/security")) throw new Error("Set up 2-step verification in the console first, then sign in here.");
-    location.assign("/companies");
-  };
-  const client = useQueryClient();
-  const step = useQuery({ queryKey: ["admin", "2fa"], queryFn: authApi.pendingSignIn, staleTime: Infinity, retry: false });
   return (
     <main className="mx-auto max-w-sm px-4 py-16">
       <Logo />
-      <h1 className="text-headline my-6">{step.data ? "Verification code" : "Platform sign in"}</h1>
-      {step.data ? (
-        <AutoForm
-          key="code"
-          fields={[{ name: "code", label: "6-digit code", required: true }]}
-          submit="Verify"
-          onSubmit={async (v) => {
-            const r = await authApi.verifyCode(v.code!.trim(), false);
-            if (r.status !== "ok") throw new Error(r.status === "expired" ? "The sign-in expired. Reload and start again." : "That code is not right.");
-            enter(r.to);
-          }}
-        />
-      ) : (
-        <AutoForm
-          key="password"
-          fields={[{ name: "email", label: "Email", type: "email", required: true }, { name: "password", label: "Password", type: "password", required: true }]}
-          submit="Sign in"
-          onSubmit={async (v) => {
-            const r = await authApi.signIn(v.email!, v.password!, false, "/companies");
-            if (r.status === "verify") return client.invalidateQueries({ queryKey: ["admin", "2fa"] });
-            if (r.status !== "ok") throw new Error(r.status === "locked" ? "Too many tries. Wait and try again." : r.status === "deactivated" ? "This account is deactivated." : "Email or password is not right.");
-            enter(r.to);
-          }}
-        />
-      )}
+      <h1 className="text-headline my-6">Platform sign in</h1>
+      <AutoForm
+        fields={[{ name: "email", label: "Email", type: "email", required: true }, { name: "password", label: "Password", type: "password", required: true }]}
+        submit="Sign in"
+        onSubmit={async (v) => {
+          const r = await authApi.signIn(v.email!, v.password!, false, "/companies");
+          if (r.status !== "ok") throw new Error(r.status === "locked" ? "Too many tries. Wait and try again." : r.status === "deactivated" ? "This account is deactivated." : "Email or password is not right.");
+          location.assign("/companies");
+        }}
+      />
     </main>
   );
 }
@@ -182,7 +160,7 @@ export function CompanyDetail() {
                   {list.map((u) => (
                     <li key={u.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
                       <span>{u.name} · {u.email}</span>
-                      <span className="text-ink-4">{u.role} · {u.status} · 2-step {u.mfa ? "on" : "off"}</span>
+                      <span className="text-ink-4">{u.role} · {u.status}</span>
                     </li>
                   ))}
                 </ul>
@@ -196,7 +174,7 @@ export function CompanyDetail() {
                   {list.map((a) => (
                     <li key={a.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
                       <span>{a.name} · {a.email}</span>
-                      <span className="text-ink-4">{a.role} · {a.status} · 2-step {a.mfa ? "on" : "off"}</span>
+                      <span className="text-ink-4">{a.role} · {a.status}</span>
                     </li>
                   ))}
                 </ul>

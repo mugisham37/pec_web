@@ -1588,38 +1588,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/2fa/pending": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["AuthController_pending"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/2fa/verify": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["AuthController_verify"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/auth/sign-out": {
         parameters: {
             query?: never;
@@ -1764,54 +1732,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/me/2fa/setup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["MeController_setup"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/me/2fa/enable": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["MeController_enable"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/me/2fa/backup-codes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["MeController_backupCodes"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/me/sessions": {
         parameters: {
             query?: never;
@@ -1854,22 +1774,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["MeController_revokeOthers"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/me/sessions/{id}/untrust": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["MeController_untrust"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3118,38 +3022,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["PlatformController_status[1]"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/platform/v1/companies/{id}/users/{userId}/reset-2fa": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["PlatformController_resetTwoStep[0]"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/platform/companies/{id}/users/{userId}/reset-2fa": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["PlatformController_resetTwoStep[1]"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17282,7 +17154,6 @@ export interface operations {
                         /** @enum {string} */
                         status: "ok";
                         next: string;
-                        mfaEnrolmentRequired: boolean;
                     } | {
                         /** @enum {string} */
                         status: "locked";
@@ -17294,80 +17165,6 @@ export interface operations {
                     } | {
                         /** @enum {string} */
                         status: "deactivated";
-                    } | {
-                        /** @enum {string} */
-                        status: "2fa";
-                        maskedEmail: string;
-                    };
-                };
-            };
-        };
-    };
-    AuthController_pending: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        maskedEmail: string;
-                        /** Format: date-time */
-                        expiresAt: string;
-                    };
-                };
-            };
-        };
-    };
-    AuthController_verify: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    code: string;
-                    /** @default false */
-                    backup?: boolean;
-                    /** @default false */
-                    trust?: boolean;
-                    next?: string;
-                };
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        status: "ok";
-                        next: string;
-                        mfaEnrolmentRequired: boolean;
-                    } | {
-                        /** @enum {string} */
-                        status: "expired";
-                    } | {
-                        /** @enum {string} */
-                        status: "invalid";
-                    } | {
-                        backupLeft: number;
-                        /** @enum {string} */
-                        status: "ok";
-                        next: string;
-                        mfaEnrolmentRequired: boolean;
                     };
                 };
             };
@@ -17519,7 +17316,6 @@ export interface operations {
                         /** @enum {string} */
                         status: "ok";
                         next: string;
-                        mfaEnrolmentRequired: boolean;
                     };
                 };
             };
@@ -17540,8 +17336,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        mfa: boolean;
-                        mfaEnrolmentRequired: boolean;
                         /** @enum {string} */
                         platformRole?: "platform-owner" | "platform-support";
                         impersonating?: {
@@ -17559,8 +17353,6 @@ export interface operations {
                         /** @enum {unknown|null} */
                         permissions: null;
                     } | {
-                        mfa: boolean;
-                        mfaEnrolmentRequired: boolean;
                         /** @enum {string} */
                         platformRole?: "platform-owner" | "platform-support";
                         impersonating?: {
@@ -17586,7 +17378,6 @@ export interface operations {
                             department: string | null;
                             approvalLimit: number | null;
                             accessEndsAt: string | null;
-                            twoStepEnabled: boolean;
                             version: number;
                         };
                         company: {
@@ -17753,7 +17544,6 @@ export interface operations {
                         department: string | null;
                         approvalLimit: number | null;
                         accessEndsAt: string | null;
-                        twoStepEnabled: boolean;
                         version: number;
                     };
                 };
@@ -17803,91 +17593,8 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        twoStepEnabled: boolean;
-                        backupCodesLeft: number;
                         /** Format: date-time */
                         passwordChangedAt: string | null;
-                    };
-                };
-            };
-        };
-    };
-    MeController_setup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        secret: string;
-                        uri: string;
-                    };
-                };
-            };
-        };
-    };
-    MeController_enable: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    code: string;
-                };
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        backupCodes: string[];
-                    };
-                };
-            };
-        };
-    };
-    MeController_backupCodes: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    otp: string;
-                    /** @default false */
-                    regenerate?: boolean;
-                };
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        remaining: number;
-                    } | {
-                        codes: string[];
-                        remaining: number;
                     };
                 };
             };
@@ -17918,7 +17625,6 @@ export interface operations {
                             startedAt: string;
                             /** Format: date-time */
                             lastSeenAt: string;
-                            trusted: boolean;
                             current: boolean;
                         }[];
                         /** @enum {unknown|null} */
@@ -17965,25 +17671,6 @@ export interface operations {
                         count: number;
                     };
                 };
-            };
-        };
-    };
-    MeController_untrust: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
@@ -18672,7 +18359,6 @@ export interface operations {
                             title: string;
                             /** @enum {string} */
                             status: "active" | "suspended" | "invited";
-                            mfa: boolean;
                             managerId: string | null;
                             approvalLimit: string | null;
                             accessEndsAt: string | null;
@@ -18725,7 +18411,6 @@ export interface operations {
                         title: string;
                         /** @enum {string} */
                         status: "active" | "suspended" | "invited";
-                        mfa: boolean;
                         managerId: string | null;
                         approvalLimit: string | null;
                         accessEndsAt: string | null;
@@ -18786,7 +18471,6 @@ export interface operations {
                         title: string;
                         /** @enum {string} */
                         status: "active" | "suspended" | "invited";
-                        mfa: boolean;
                         managerId: string | null;
                         approvalLimit: string | null;
                         accessEndsAt: string | null;
@@ -18881,7 +18565,6 @@ export interface operations {
                         title: string;
                         /** @enum {string} */
                         status: "active" | "suspended" | "invited";
-                        mfa: boolean;
                         managerId: string | null;
                         approvalLimit: string | null;
                         accessEndsAt: string | null;
@@ -18957,7 +18640,6 @@ export interface operations {
                         title: string;
                         /** @enum {string} */
                         status: "active" | "suspended" | "invited";
-                        mfa: boolean;
                         managerId: string | null;
                         approvalLimit: string | null;
                         accessEndsAt: string | null;
@@ -19021,7 +18703,6 @@ export interface operations {
                         title: string;
                         /** @enum {string} */
                         status: "active" | "suspended" | "invited";
-                        mfa: boolean;
                         managerId: string | null;
                         approvalLimit: string | null;
                         accessEndsAt: string | null;
@@ -21112,7 +20793,6 @@ export interface operations {
                             email: string;
                             /** @enum {string} */
                             role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
-                            mfa: boolean;
                             /** Format: date-time */
                             lastLoginAt: string | null;
                         }[];
@@ -21154,7 +20834,6 @@ export interface operations {
                             email: string;
                             /** @enum {string} */
                             role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
-                            mfa: boolean;
                             /** Format: date-time */
                             lastLoginAt: string | null;
                         }[];
@@ -22283,7 +21962,6 @@ export interface operations {
                         role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
                         /** @enum {string} */
                         status: "active" | "suspended" | "invited";
-                        mfa: boolean;
                     }[];
                 };
             };
@@ -22313,7 +21991,6 @@ export interface operations {
                         role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
                         /** @enum {string} */
                         status: "active" | "suspended" | "invited";
-                        mfa: boolean;
                     }[];
                 };
             };
@@ -22404,58 +22081,6 @@ export interface operations {
                         plan: string;
                     };
                 };
-            };
-        };
-    };
-    "PlatformController_resetTwoStep[0]": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                userId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    "PlatformController_resetTwoStep[1]": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                userId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };

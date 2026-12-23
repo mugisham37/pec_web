@@ -299,7 +299,7 @@ export function SetPasswordForm({
         <SecurityNote>
           {mode === "reset"
             ? "We'll email you to confirm the change."
-            : "You can turn on 2-step verification right after joining."}
+            : "Use a password you don't use anywhere else."}
         </SecurityNote>
       </div>
     </>

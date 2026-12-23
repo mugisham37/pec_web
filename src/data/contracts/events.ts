@@ -557,7 +557,6 @@ export declare const getEvent: (slug: string) => Promise<{
         role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
         title: string;
         status: "active" | "invited" | "suspended";
-        mfa: boolean;
         createdBy?: string | undefined;
         department?: "real-estate" | "events" | "ecommerce" | undefined;
         managerId?: string | undefined;
@@ -1425,7 +1424,6 @@ export declare const listSellable: () => Promise<{
         role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
         title: string;
         status: "active" | "invited" | "suspended";
-        mfa: boolean;
         createdBy?: string | undefined;
         department?: "real-estate" | "events" | "ecommerce" | undefined;
         managerId?: string | undefined;
@@ -1622,7 +1620,6 @@ export declare const getOrder: (orderRef: string) => Promise<{
         role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
         title: string;
         status: "active" | "invited" | "suspended";
-        mfa: boolean;
         createdBy?: string | undefined;
         department?: "real-estate" | "events" | "ecommerce" | undefined;
         managerId?: string | undefined;
@@ -1652,7 +1649,6 @@ export declare const getShift: () => Promise<{
         role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
         title: string;
         status: "active" | "invited" | "suspended";
-        mfa: boolean;
         createdBy?: string | undefined;
         department?: "real-estate" | "events" | "ecommerce" | undefined;
         managerId?: string | undefined;
@@ -1860,7 +1856,6 @@ export declare const getDoorContext: (slug: string) => Promise<{
         role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
         title: string;
         status: "active" | "invited" | "suspended";
-        mfa: boolean;
         createdBy?: string | undefined;
         department?: "real-estate" | "events" | "ecommerce" | undefined;
         managerId?: string | undefined;
@@ -1879,7 +1874,6 @@ export declare const getDoorContext: (slug: string) => Promise<{
         role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
         title: string;
         status: "active" | "invited" | "suspended";
-        mfa: boolean;
         createdBy?: string | undefined;
         department?: "real-estate" | "events" | "ecommerce" | undefined;
         managerId?: string | undefined;
@@ -2077,7 +2071,6 @@ export declare const sendReceiptReminder: (billId: string, toUserId: string, mes
     role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
     title: string;
     status: "active" | "invited" | "suspended";
-    mfa: boolean;
     createdBy?: string | undefined;
     department?: "real-estate" | "events" | "ecommerce" | undefined;
     managerId?: string | undefined;

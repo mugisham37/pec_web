@@ -1,9 +1,7 @@
 "use client";
 
-import { BackupCodeList, useTwoStepSetup } from "@/components/sections/profile/two-step";
 import { format } from "date-fns";
 import { useState } from "react";
-import QRCode from "react-qr-code";
 import { useSession } from "@/components/auth/session";
 import { Modal } from "@/components/blocks/overlays";
 import { Button } from "@/components/ui/button";
@@ -11,13 +9,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { FormField } from "@/components/ui/form-field";
 import { Input } from "@/components/ui/input";
-import {
-  InputOTP,
-  InputOTPGroup,
-  InputOTPSlot,
-} from "@/components/ui/input-otp";
-import { Banner } from "@/components/ui/feedback";
-import { eventsApi, peopleApi, useMutation, useQuery } from "@/data/api";
+import { eventsApi, useMutation, useQuery } from "@/data/api";
 import { at, kigaliDate, today } from "@/data/clock";
 import { errorText, notify, toastUndo } from "@/lib/feedback";
 
@@ -174,117 +166,6 @@ export function LogTaskModal({
         </div>
         <button type="submit" hidden />
       </form>
-    </Modal>
-  );
-}
-
-/** Turn on 2-step verification: scan the QR, type a code (S05 checklist "Set up"). */
-export function TwoStepSetupModal({
-  open,
-  onOpenChange,
-  onDone,
-}: {
-  open: boolean;
-  onOpenChange: (o: boolean) => void;
-  onDone?: () => void;
-}) {
-  const [code, setCode] = useState("");
-  const [error, setError] = useState<string>();
-  const enable = useMutation(peopleApi.enableTwoStep);
-  const [codes, setCodes] = useState<string[]>();
-  const setup = useTwoStepSetup(open);
-  const finish = () => {
-    setCodes(undefined);
-    onOpenChange(false);
-    onDone?.();
-  };
-  const submit = async (value = code) => {
-    if (value.length < 6) return setError("Enter all 6 digits.");
-    try {
-      const made = await enable.run(value);
-      notify.success(
-        "2-step verification is on.",
-        "You'll enter a code from your app when you sign in.",
-      );
-      setCode("");
-      if (made.length) setCodes(made);
-      else finish();
-    } catch (e) {
-      setCode("");
-      setError(errorText(e));
-    }
-  };
-  if (codes)
-    return (
-      <Modal
-        open={open}
-        onOpenChange={(o) => !o && finish()}
-        title="Save your backup codes"
-        description="Each works once, when you can't use your phone. They are not shown again."
-        footer={<Button onClick={finish}>I saved them</Button>}
-      >
-        <BackupCodeList codes={codes} />
-      </Modal>
-    );
-  return (
-    <Modal
-      open={open}
-      onOpenChange={onOpenChange}
-      title="Turn on 2-step verification"
-      description="Scan the code with Google Authenticator, Microsoft Authenticator or any TOTP app, then enter the 6 digits it shows."
-      footer={
-        <>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Not now
-          </Button>
-          <Button
-            loading={enable.pending}
-            onClick={() => void submit()}
-            disabled={code.length < 6}
-          >
-            Turn on
-          </Button>
-        </>
-      }
-    >
-      <div className="grid gap-5 sm:grid-cols-[160px_1fr] sm:items-center">
-        <div className="mx-auto rounded-[12px] border border-line bg-white p-3">
-          <QRCode
-            value={setup.data?.uri ?? ""}
-            size={132}
-          />
-        </div>
-        <div className="grid gap-3">
-          <FormField
-            label="Code from your app"
-            htmlFor="setup-code"
-            error={error}
-          >
-            <InputOTP
-              id="setup-code"
-              maxLength={6}
-              value={code}
-              onChange={(v) => (setCode(v), setError(undefined))}
-              onComplete={(v: string) => void submit(v)}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-            >
-              <InputOTPGroup className="gap-1.5">
-                {[0, 1, 2, 3, 4, 5].map((i) => (
-                  <InputOTPSlot
-                    key={i}
-                    index={i}
-                    className="size-10 rounded-[8px] border border-line first:rounded-[8px] last:rounded-[8px]"
-                  />
-                ))}
-              </InputOTPGroup>
-            </InputOTP>
-          </FormField>
-          <Banner tone="info">
-            Can&apos;t scan? Enter the key {setup.data?.secret ?? "…"} in your app.
-          </Banner>
-        </div>
-      </div>
     </Modal>
   );
 }

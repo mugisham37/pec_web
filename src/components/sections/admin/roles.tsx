@@ -529,14 +529,6 @@ function RolePanel({
         </section>
         <div className="border-t border-line">
           <ToggleRow
-            id="role-mfa"
-            label="Require 2-step verification"
-            description="Required for everyone"
-            checked
-            disabled
-            onCheckedChange={() => {}}
-          />
-          <ToggleRow
             id="role-export"
             label="Can export data"
             description="CSV and PDF downloads on modules this role can see"

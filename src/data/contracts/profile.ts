@@ -1,7 +1,7 @@
 /** Types of `data/api/profile`: the shape `data/remote/profile` implements. Types only, no runtime code. */
 import { type UserPreferences } from "../../domain/settings.ts";
-import { preferencesOf, detailsErrors, newPasswordError, mySessions, startPages, delegateChoices, backupCodesLeft, myActivity } from "../rules/profile.ts";
-export { preferencesOf, detailsErrors, newPasswordError, backupCodesLeft, mySessions, startPages, delegateChoices, myActivity };
+import { preferencesOf, detailsErrors, newPasswordError, mySessions, startPages, delegateChoices, myActivity } from "../rules/profile.ts";
+export { preferencesOf, detailsErrors, newPasswordError, mySessions, startPages, delegateChoices, myActivity };
 export declare const getMyPreferences: () => Promise<{
     id: string;
     userId: string;
@@ -31,7 +31,6 @@ export declare const getMyPreferences: () => Promise<{
     } | undefined;
     security?: {
         passwordChangedAt?: string | undefined;
-        backupCodes?: string[] | undefined;
     } | undefined;
 }>;
 export type MyDetails = {
@@ -48,7 +47,6 @@ export declare const updateMyDetails: (input: MyDetails) => Promise<{
     role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
     title: string;
     status: "active" | "invited" | "suspended";
-    mfa: boolean;
     createdBy?: string | undefined;
     department?: "real-estate" | "events" | "ecommerce" | undefined;
     managerId?: string | undefined;
@@ -59,8 +57,6 @@ export declare const updateMyDetails: (input: MyDetails) => Promise<{
 }>;
 /** Signs out every other session too (stated in the modal). Returns how many were signed out. */
 export declare const changePassword: (current: string, next: string, confirm: string) => Promise<number>;
-/** Re-auth with the 6-digit code, then show (or regenerate) the codes. Regenerating stops the old ones. */
-export declare const revealBackupCodes: (otp: string, regenerate?: boolean) => Promise<string[]>;
 export declare const listMySessions: () => Promise<{
     id: string;
     userId: string;
@@ -71,7 +67,6 @@ export declare const listMySessions: () => Promise<{
     ip: string;
     startedAt: string;
     lastSeenAt: string;
-    trusted: boolean;
     current?: boolean | undefined;
 }[]>;
 export declare const signOutSession: (id: string) => Promise<{
@@ -84,12 +79,9 @@ export declare const signOutSession: (id: string) => Promise<{
     ip: string;
     startedAt: string;
     lastSeenAt: string;
-    trusted: boolean;
     current?: boolean | undefined;
 }>;
 export declare const signOutOtherSessions: () => Promise<number>;
-/** Trusted devices: stop trusting one (it'll need the 2-step code next time). */
-export declare const untrustSession: (id: string) => Promise<void>;
 export type DisplayPrefs = UserPreferences["display"];
 export declare const saveDisplay: (input: DisplayPrefs) => Promise<{
     updatedAt: string;
@@ -120,7 +112,6 @@ export declare const saveDisplay: (input: DisplayPrefs) => Promise<{
     } | undefined;
     security?: {
         passwordChangedAt?: string | undefined;
-        backupCodes?: string[] | undefined;
     } | undefined;
 }>;
 export type DelegateChoice = {
@@ -172,6 +163,5 @@ export declare const saveNotificationPrefs: (input: NotificationPrefs) => Promis
     } | undefined;
     security?: {
         passwordChangedAt?: string | undefined;
-        backupCodes?: string[] | undefined;
     } | undefined;
 }>;

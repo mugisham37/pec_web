@@ -4,8 +4,6 @@ import { useOrgDb } from "@/data/api/org-db";
 import { createColumnHelper } from "@tanstack/react-table";
 import {
   CheckCircle2Icon,
-  AlertTriangleIcon,
-  LockIcon,
   MailIcon,
   PlusIcon,
   SendIcon,
@@ -33,7 +31,7 @@ import { IsoDatePicker } from "@/components/ui/date-picker";
 import { FormField } from "@/components/ui/form-field";
 import { PersonAvatar } from "@/components/ui/identity";
 import { Input } from "@/components/ui/input";
-import { PersonCell, ToggleRow } from "@/components/ui/rows";
+import { PersonCell } from "@/components/ui/rows";
 import {
   Select,
   SelectContent,
@@ -97,19 +95,6 @@ function limitText(u: User) {
   if (l === null) return "No limit";
   if (!l) return "—";
   return `${formatRWF(l)}${u.approvalLimit === undefined ? "" : " (override)"}`;
-}
-
-function TwoStep({ u }: { u: User }) {
-  if (u.status === "invited") return <span className="text-ink-5">—</span>;
-  return u.mfa ? (
-    <span className="inline-flex items-center gap-1.5 text-sm text-ink-2">
-      <CheckCircle2Icon className="size-4 text-success" /> On
-    </span>
-  ) : (
-    <span className="inline-flex items-center gap-1.5 text-sm text-warning">
-      <AlertTriangleIcon className="size-4" /> Setup pending
-    </span>
-  );
 }
 
 function StatusLine({ u }: { u: User }) {
@@ -301,12 +286,6 @@ export function UsersPage() {
         ),
       meta: { hideBelow: "md" },
     }),
-    col.accessor("mfa", {
-      header: "2-step",
-      enableSorting: false,
-      cell: (c) => <TwoStep u={c.row.original} />,
-      meta: { hideBelow: "lg" },
-    }),
     col.display({
       id: "limit",
       header: "Approval limit",
@@ -386,7 +365,6 @@ export function UsersPage() {
                     u.department ? departments[u.department].label : "All",
                 },
                 { header: "Status", value: (u) => tabOf(u) },
-                { header: "2-step", value: (u) => (u.mfa ? "On" : "Off") },
                 { header: "Approval limit", value: (u) => limitText(u) },
               ]}
             />
@@ -531,11 +509,7 @@ export function UsersPage() {
                   ) : (
                     <Chip tone="neutral">All</Chip>
                   )}
-                  {u.status !== "active" ? (
-                    <StatusLine u={u} />
-                  ) : !u.mfa ? (
-                    <TwoStep u={u} />
-                  ) : null}
+                  {u.status !== "active" ? <StatusLine u={u} /> : null}
                 </div>
               </div>
               {canEdit ? (
@@ -821,10 +795,6 @@ function InvitePanel({
           role={draft.role}
           department={draft.department}
         />
-        <div className="flex items-center gap-2 text-sm text-ink-3">
-          <LockIcon className="size-4" /> 2-step verification is required for
-          everyone. They set it up on first sign-in.
-        </div>
         <FormField label="Welcome message (optional)" htmlFor="inv-msg">
           <Textarea
             id="inv-msg"
@@ -930,8 +900,6 @@ function EditUserPanel({
     >
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2 text-sm text-ink-3">
-          <TwoStep u={user} />
-          <span aria-hidden>·</span>
           <StatusLine u={user} />
         </div>
         <RoleAndScopeFields
@@ -946,14 +914,6 @@ function EditUserPanel({
           firstName={user.name.split(" ")[0]}
           role={draft.role}
           department={draft.department}
-        />
-        <ToggleRow
-          id="edit-mfa"
-          label="Require 2-step verification"
-          description="Required for everyone"
-          checked
-          disabled
-          onCheckedChange={() => {}}
         />
       </div>
     </SidePanel>

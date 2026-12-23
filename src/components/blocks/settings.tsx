@@ -609,7 +609,6 @@ export type SessionInfo = {
   lastSeen: string;
   current?: boolean;
   activeNow?: boolean;
-  trusted?: boolean;
 };
 
 /** One device row: icon, browser · OS, place · IP · this device / last seen, Active now or Sign out. */
@@ -629,9 +628,6 @@ export function SessionItem({
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
           {s.name}
-          {s.trusted ? (
-            <span className="text-xs font-normal text-ink-4">· Trusted</span>
-          ) : null}
         </div>
         <div className="truncate text-xs text-ink-4">
           {s.place} · <span className="font-mono tabular-nums">{s.ip}</span> ·{" "}
@@ -705,7 +701,7 @@ export function SessionList({
             open={confirm}
             onOpenChange={setConfirm}
             title={`Sign out of ${others} other session${others === 1 ? "" : "s"}?`}
-            description="Those devices will need your password and 2-step code to sign in again. This device stays signed in."
+            description="Those devices will need your password to sign in again. This device stays signed in."
             confirmLabel="Sign out others"
             danger
             onConfirm={() => {

@@ -15,7 +15,7 @@ export type CompanyDetail = Company & {
   usage: Record<string, number>;
   health: { activeUsers: number; lastLoginAt: string | null; openSessions: number; failedProviderCalls24h: number; queuedAuditEvents: number };
 };
-export type Admin = { id: string; name: string; email: string; role: string; status: string; mfa: boolean };
+export type Admin = { id: string; name: string; email: string; role: string; status: string };
 export type PlatformUser = { id: string; name: string; email: string; role: string; status: string; lastLoginAt?: string | null };
 export type Capability = "mobile-money" | "card" | "fiscal" | "tin" | "sms" | "email" | "whatsapp";
 export type ProviderId = { companyId: string; capability: Capability; provider: string };
@@ -39,7 +39,6 @@ export const admins = (id: string) => get<Admin[]>(`/companies/${id}/admins`);
 export const createCompany = (body: Body<"/api/platform/v1/companies", "post">) => post<Company>("/companies", body);
 export const setCompanyStatus = (id: string, status: Company["status"], reason: string) => post(`/companies/${id}/status`, { status, reason });
 export const setModules = (id: string, modules: string[], plan?: string) => put(`/companies/${id}/modules`, { modules, plan });
-export const resetTwoStep = (id: string, userId: string, reason: string) => post(`/companies/${id}/users/${userId}/reset-2fa`, { reason });
 export const startSupport = (companyId: string, reason: string, readOnly: boolean) => post("/impersonation", { companyId, reason, readOnly });
 export const endSupport = () => del("/impersonation");
 export const users = (cursor?: string) => get<Page<PlatformUser>>("/users", { cursor });

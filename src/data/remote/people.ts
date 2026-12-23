@@ -58,12 +58,6 @@ export const addComment: typeof contract.addComment = async (entity, _entityRef,
   return text.trim();
 };
 
-/** Api mode only: a new authenticator secret to show before `enableTwoStep`. */
-export const startTwoStep = async () => (await http.post<{ secret: string; uri: string }>("/me/2fa/setup")).data;
-/** Returns the backup codes: the server never shows them again. */
-export const enableTwoStep: typeof contract.enableTwoStep = async (code) =>
-  (await http.post<{ backupCodes: string[] }>("/me/2fa/enable", { code })).data.backupCodes;
-
 const phoneOf = (raw?: string) => (raw?.trim() ? (normalizeRwPhone(raw) ?? raw.trim()) : undefined);
 const member = (input: Parameters<typeof contract.updateUser>[1]) => ({
   role: input.role,

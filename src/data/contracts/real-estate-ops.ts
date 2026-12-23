@@ -693,7 +693,6 @@ declare const ticketView: (db: DB, t: MaintenanceTicket) => {
         role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
         title: string;
         status: "active" | "invited" | "suspended";
-        mfa: boolean;
         createdBy?: string | undefined;
         department?: "real-estate" | "events" | "ecommerce" | undefined;
         managerId?: string | undefined;
@@ -869,7 +868,6 @@ type AllTickets = {
             role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
             title: string;
             status: "active" | "invited" | "suspended";
-            mfa: boolean;
             createdBy?: string | undefined;
             department?: "real-estate" | "events" | "ecommerce" | undefined;
             managerId?: string | undefined;
@@ -1072,7 +1070,6 @@ export declare const getTicket: (ref: string) => Promise<{
         role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
         title: string;
         status: "active" | "invited" | "suspended";
-        mfa: boolean;
         createdBy?: string | undefined;
         department?: "real-estate" | "events" | "ecommerce" | undefined;
         managerId?: string | undefined;
@@ -1396,7 +1393,6 @@ declare const dealView: (db: DB, d: Deal) => {
         role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
         title: string;
         status: "active" | "invited" | "suspended";
-        mfa: boolean;
         createdBy?: string | undefined;
         department?: "real-estate" | "events" | "ecommerce" | undefined;
         managerId?: string | undefined;
@@ -1479,7 +1475,6 @@ type AllSales = {
             role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
             title: string;
             status: "active" | "invited" | "suspended";
-            mfa: boolean;
             createdBy?: string | undefined;
             department?: "real-estate" | "events" | "ecommerce" | undefined;
             managerId?: string | undefined;
@@ -1641,7 +1636,6 @@ export declare const getDeal: (ref: string) => Promise<{
         role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
         title: string;
         status: "active" | "invited" | "suspended";
-        mfa: boolean;
         createdBy?: string | undefined;
         department?: "real-estate" | "events" | "ecommerce" | undefined;
         managerId?: string | undefined;

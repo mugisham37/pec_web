@@ -33,7 +33,7 @@ export function detailsErrors(
   return e;
 }
 
-/* ------------------------------------------------------------------ password + 2-step */
+/* ------------------------------------------------------------------ password */
 
 /** Why the new password can't be used, or undefined. */
 export function newPasswordError(
@@ -47,10 +47,6 @@ export function newPasswordError(
   if (next === current) return "Pick a password you haven't used here";
   if (next !== confirm) return "The two passwords don't match";
 }
-
-/** Backup codes left (unused). The seed has none stored: everyone starts with 8. */
-export const backupCodesLeft = (p: UserPreferences) =>
-  p.security?.backupCodes?.length ?? 8;
 
 /* ------------------------------------------------------------------ sessions */
 

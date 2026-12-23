@@ -5,9 +5,7 @@ export type * from "../contracts/auth.ts";
 const api: typeof contract = remote;
 export const {
   signOut,
-  pendingSignIn,
   signIn,
-  verifyCode,
   requestPasswordReset,
   checkResetToken,
   resetPassword,

@@ -11,7 +11,6 @@ export declare function accessOwner(module: Module): {
     role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
     title: string;
     status: "active" | "invited" | "suspended";
-    mfa: boolean;
     createdBy?: string | undefined;
     department?: "real-estate" | "events" | "ecommerce" | undefined;
     managerId?: string | undefined;
@@ -33,7 +32,6 @@ export declare const requestAccess: (module: Module, message: string) => Promise
     role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
     title: string;
     status: "active" | "invited" | "suspended";
-    mfa: boolean;
     createdBy?: string | undefined;
     department?: "real-estate" | "events" | "ecommerce" | undefined;
     managerId?: string | undefined;

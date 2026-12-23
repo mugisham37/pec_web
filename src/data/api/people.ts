@@ -15,7 +15,6 @@ export const {
   markNotificationsRead,
   markNotificationsUnread,
   addComment,
-  enableTwoStep,
   inviteUser,
   updateUser,
   setUserStatus,

@@ -47,10 +47,10 @@ const clock = (ms: number) =>
   });
 
 type Outcome =
-  | Exclude<SignInResult, { status: "ok" } | { status: "verify" }>
+  | Exclude<SignInResult, { status: "ok" }>
   | { status: "error"; message: string };
 
-/** S01: email + password → 2-step (S02), invite setup (S04) or the role's home / `?next=`. */
+/** S01: email + password → invite setup (S04) or the role's home / `?next=`. */
 export function SignInForm() {
   const router = useRouter();
   const params = useSearchParams();
@@ -97,7 +97,6 @@ export function SignInForm() {
       const r = await authApi.signIn(email, password, false, next);
       localStorage.setItem(LAST_EMAIL, email.trim());
       if (r.status === "ok") return router.replace(r.to);
-      if (r.status === "verify") return router.push("/sign-in/verify");
       setOutcome(r);
     } catch (err) {
       setOutcome({ status: "error", message: errorText(err) });

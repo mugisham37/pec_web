@@ -61,7 +61,7 @@ import {
 } from "@/data/selectors/home";
 import { formatRWF } from "@/lib/format";
 import { parseAsBoolean, parseAsEnum, useQueryState } from "@/lib/url-state";
-import { LogTaskModal, TwoStepSetupModal } from "./modals";
+import { LogTaskModal } from "./modals";
 import {
   MyRequestsPanel,
   MyTasksPanel,
@@ -260,7 +260,6 @@ export function MyWorkPage() {
   const [welcome, setWelcome] = useQueryState("welcome", { ...parseAsBoolean, default: false });
   const [tour, setTour] = useState(false);
   const [logTask, setLogTask] = useState(false);
-  const [twoStep, setTwoStep] = useState(false);
   const [, bump] = useState(0);
   const kpis = useQuery(() => homeApi.getMyKpis(range), [range, user?.id]);
   const tasks = useQuery(() => homeApi.listMyTasks(), [user?.id]);
@@ -288,7 +287,7 @@ export function MyWorkPage() {
     timeZone: "Africa/Kigali",
   });
   const onboarding = getOnboarding(user.id);
-  const steps = setupSteps(user, !!onboarding.profileDone);
+  const steps = setupSteps(!!onboarding.profileDone);
   const showSetup =
     !!onboarding.welcomeSeenAt &&
     !onboarding.checklistHidden &&
@@ -377,7 +376,6 @@ export function MyWorkPage() {
               setOnboarding(user.id, { profileDone: true }),
               bump((n) => n + 1)
             )}
-            onTwoStep={() => setTwoStep(true)}
           />
         </Panel>
       ) : null}
@@ -464,11 +462,6 @@ export function MyWorkPage() {
       />
       <TourModal open={tour} onOpenChange={setTour} />
       <LogTaskModal open={logTask} onOpenChange={setLogTask} />
-      <TwoStepSetupModal
-        open={twoStep}
-        onOpenChange={setTwoStep}
-        onDone={() => bump((n) => n + 1)}
-      />
     </div>
   );
 }
@@ -588,13 +581,6 @@ function PeoplePanel() {
           label: "Suspended accounts",
           count: db.users.filter((u) => u.status === "suspended").length,
           href: "/settings/users?status=suspended",
-        },
-        {
-          id: "no-mfa",
-          label: "People without 2-step verification",
-          count: db.users.filter((u) => u.status === "active" && !u.mfa).length,
-          href: "/settings/users",
-          tone: "warning",
         },
         {
           id: "failed",

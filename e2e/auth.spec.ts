@@ -1,18 +1,9 @@
-import { ADMIN, CONSOLE, SITE, click, expect, fill, otpFor, sql, state, submit, test, totp } from "./helpers";
+import { ADMIN, CONSOLE, SITE, click, expect, fill, otpFor, sql, state, submit, test } from "./helpers";
 
 test("staff sign in with email and password", async ({ page }) => {
   await page.goto(`${CONSOLE}/sign-in`);
   await fill(page, { email: "property.manager@pec.rw", password: state().password });
   await click(page, /^sign in/i);
-  await expect(page).not.toHaveURL(/sign-in/);
-});
-
-test("staff sign in with 2-step verification", async ({ page }) => {
-  await page.goto(`${CONSOLE}/sign-in`);
-  await fill(page, { email: "finance@pec.rw", password: state().password });
-  await click(page, /^sign in/i);
-  await expect(page).toHaveURL(/sign-in\/verify/);
-  await page.getByRole("textbox", { name: "Verification code" }).pressSequentially(totp(state().totp.finance, 1));
   await expect(page).not.toHaveURL(/sign-in/);
 });
 
@@ -31,9 +22,7 @@ test("platform owner creates a company in the admin console", async ({ page }) =
   await page.goto(`${ADMIN}/sign-in`);
   await fill(page, { email: state().owner.email, password: state().owner.password });
   await click(page, /^sign in$/i);
-  await fill(page, { code: totp(state().totp.owner, 1) });
-  await submit(page, "Verify");
-  await expect(page.getByRole("heading", { name: "Verification code" })).toBeHidden();
+  await expect(page).toHaveURL(/companies/);
   await page.goto(`${ADMIN}/companies`);
   const add = page.getByRole("button", { name: /new company|add company|create company/i });
   if (await add.count()) await add.first().click();

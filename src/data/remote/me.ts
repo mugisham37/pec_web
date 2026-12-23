@@ -3,13 +3,12 @@ import { setRoleSource, type RoleGrants } from "../../domain/permissions.ts";
 import { http } from "../http/client.ts";
 
 export type Me = {
-  user: Omit<User, "managerId" | "createdAt" | "status" | "mfa" | "phone" | "title" | "department" | "approvalLimit" | "accessEndsAt"> & {
+  user: Omit<User, "managerId" | "createdAt" | "status" | "phone" | "title" | "department" | "approvalLimit" | "accessEndsAt"> & {
     phone: string | null;
     title: string | null;
     department: User["department"] | null;
     approvalLimit: number | string | null;
     accessEndsAt: string | null;
-    twoStepEnabled: boolean;
   };
   manager: { id: string; name: string; role: User["role"] } | null;
   /** Effective grant per module; null for platform users, who have no screens here. */
@@ -31,7 +30,6 @@ export async function loadMe(): Promise<User | null> {
     ...user,
     createdAt: "",
     status: "active",
-    mfa: user.twoStepEnabled,
     phone: user.phone ?? "",
     title: user.title ?? "",
     department: user.department ?? undefined,

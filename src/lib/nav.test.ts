@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { User } from "../domain/people.ts";
 import { activeHref, allNavFor, defaultWorkspace, navFor, workspaceFromPath, workspacesFor } from "./nav.ts";
 
-const user = (role: User["role"], extra: Partial<User> = {}): User => ({ id: `u-${role}`, slug: role, createdAt: "2026-01-01T00:00:00+02:00", name: role, email: `${role}@pec.rw`, phone: "+250 788 000 000", role, title: role, status: "active", mfa: true, ...extra });
+const user = (role: User["role"], extra: Partial<User> = {}): User => ({ id: `u-${role}`, slug: role, createdAt: "2026-01-01T00:00:00+02:00", name: role, email: `${role}@pec.rw`, phone: "+250 788 000 000", role, title: role, status: "active", ...extra });
 const hrefs = (s: ReturnType<typeof navFor>) => s.flatMap((x) => x.items.map((i) => i.href));
 
 test("workspace from path", () => {

@@ -316,7 +316,6 @@ export declare const listContracts: () => Promise<{
             role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
             title: string;
             status: "active" | "invited" | "suspended";
-            mfa: boolean;
             createdBy?: string | undefined;
             department?: "real-estate" | "events" | "ecommerce" | undefined;
             managerId?: string | undefined;
@@ -343,7 +342,6 @@ export declare const listContracts: () => Promise<{
         role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
         title: string;
         status: "active" | "invited" | "suspended";
-        mfa: boolean;
         createdBy?: string | undefined;
         department?: "real-estate" | "events" | "ecommerce" | undefined;
         managerId?: string | undefined;
@@ -408,7 +406,6 @@ export declare const listContractsPage: (p: ContractListParams) => Promise<impor
         role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
         title: string;
         status: "active" | "invited" | "suspended";
-        mfa: boolean;
         createdBy?: string | undefined;
         department?: "real-estate" | "events" | "ecommerce" | undefined;
         managerId?: string | undefined;
@@ -463,7 +460,6 @@ export declare const getContract: (ref: string) => Promise<{
         role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
         title: string;
         status: "active" | "invited" | "suspended";
-        mfa: boolean;
         createdBy?: string | undefined;
         department?: "real-estate" | "events" | "ecommerce" | undefined;
         managerId?: string | undefined;
@@ -608,7 +604,6 @@ export declare const getContract: (ref: string) => Promise<{
         role: "ceo" | "system-admin" | "finance-manager" | "accountant" | "department-manager" | "department-staff" | "door-staff" | "auditor";
         title: string;
         status: "active" | "invited" | "suspended";
-        mfa: boolean;
         createdBy?: string | undefined;
         department?: "real-estate" | "events" | "ecommerce" | undefined;
         managerId?: string | undefined;

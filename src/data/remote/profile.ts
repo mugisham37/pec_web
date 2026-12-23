@@ -8,13 +8,13 @@ import type { Me } from "./me.ts";
 import { all, clean } from "./pages.ts";
 
 // These read only the slice passed in (see `loadMine`).
-export { preferencesOf, detailsErrors, newPasswordError, mySessions, startPages, delegateChoices, myActivity, backupCodesLeft } from "../rules/profile.ts";
+export { preferencesOf, detailsErrors, newPasswordError, mySessions, startPages, delegateChoices, myActivity } from "../rules/profile.ts";
 
 type Prefs = Pick<UserPreferences, "notifications" | "digest" | "display"> & {
   quietHours: UserPreferences["quietHours"] | null;
   outOfOffice: UserPreferences["outOfOffice"] | null;
 };
-type Security = { backupCodesLeft: number; passwordChangedAt: string | null };
+type Security = { passwordChangedAt: string | null };
 type MeFull = Me & { preferences: Prefs };
 
 const getMe = async () => (await http.get<MeFull>("/me")).data;
@@ -27,8 +27,7 @@ const toPrefs = (userId: string, p: Prefs, security?: Security): UserPreferences
   quietHours: p.quietHours ?? undefined,
   display: p.display,
   outOfOffice: p.outOfOffice ?? undefined,
-  // Codes are hashed on the server; only the count is known.
-  security: security && { passwordChangedAt: security.passwordChangedAt ?? undefined, backupCodes: Array<string>(security.backupCodesLeft).fill("") },
+  security: security && { passwordChangedAt: security.passwordChangedAt ?? undefined },
 });
 const savedPrefs = async (p: Prefs) => toPrefs((await getMe()).user.id, p);
 
@@ -42,10 +41,6 @@ export const updateMyDetails: typeof contract.updateMyDetails = async (input) =>
 
 export const changePassword: typeof contract.changePassword = async (current, next) =>
   (await http.post<{ signedOut: number }>("/me/password", { current, next })).data.signedOut;
-
-/** New codes when `regenerate`; otherwise nothing to show (they are stored hashed). */
-export const revealBackupCodes: typeof contract.revealBackupCodes = async (otp, regenerate = false) =>
-  (await http.post<{ codes?: string[] }>("/me/2fa/backup-codes", { otp: otp.trim(), regenerate })).data.codes ?? [];
 
 type SessionRow = Omit<Session, "userId" | "place">;
 const sessionsOf = async (userId: string) =>
@@ -67,9 +62,6 @@ export const signOutSession: typeof contract.signOutSession = async (id) => {
 };
 export const signOutOtherSessions: typeof contract.signOutOtherSessions = async () =>
   (await http.post<{ count: number }>("/me/sessions/revoke-others")).data.count;
-export const untrustSession: typeof contract.untrustSession = async (id) => {
-  await http.post(`/me/sessions/${encodeURIComponent(id)}/untrust`);
-};
 
 export const saveDisplay: typeof contract.saveDisplay = async (input) => savedPrefs((await http.put<Prefs>("/me/preferences/display", input)).data);
 
