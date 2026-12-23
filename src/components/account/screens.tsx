@@ -1,0 +1,306 @@
+"use client";
+
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { notFound, useParams, usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
+import { ApiError } from "@/data/public/client";
+import { toast } from "sonner";
+import { AutoForm } from "@/components/blocks/auto-form";
+import { Loadable, Paged } from "@/components/blocks/loadable";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Container, EmptyState } from "@/components/site/primitives";
+import * as api from "@/data/account";
+import { formatDate, formatRWF } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { AREAS, GENERAL, type Action, type Column, type Section } from "./sections";
+
+const useMe = () => useQuery({ queryKey: ["account", "me"], queryFn: api.me });
+const myAreas = (roles: string[]) => AREAS.filter((a) => a.roles.some((r) => roles.includes(r)));
+
+export function AccountNav() {
+  const path = usePathname();
+  const me = useMe();
+  const links = [
+    ["/account", "Home"],
+    ...myAreas(me.data?.roles ?? []).map((a) => [`/account/${a.slug}`, a.title]),
+    ...GENERAL.map((s) => [`/account/${s.slug}`, s.title]),
+    ["/account/profile", "Profile"],
+  ];
+  return (
+    <nav aria-label="Account" className="flex gap-1 overflow-x-auto pb-2 md:flex-col md:overflow-visible">
+      {links.map(([href, label]) => {
+        const active = href === "/account" ? path === href : path === href || path.startsWith(`${href}/`);
+        return (
+          <Link key={href} href={href!} aria-current={active ? "page" : undefined} className={cn("rounded-control px-3 py-2 text-sm font-medium whitespace-nowrap text-ink-3 hover:bg-sunken", active && "bg-brand-tint text-brand-ink")}>
+            {label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** S98: most urgent first, then one card per role the person has. */
+export function AccountHome() {
+  const me = useMe();
+  return (
+    <Loadable q={me}>
+      {(m) => {
+        const areas = myAreas(m.roles);
+        return (
+          <div className="space-y-6">
+            <h1 className="text-headline">Hello, {m.name}</h1>
+            {m.urgent?.map((u) => (
+              <Link key={u.href + u.title} href={u.href} className="block rounded-card border border-warning/30 bg-warning-soft p-4">
+                <strong>{u.title}</strong>
+                {u.detail ? <span className="block text-sm text-ink-3">{u.detail}</span> : null}
+              </Link>
+            ))}
+            {areas.length ? (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {areas.map((a) => (
+                  <div key={a.slug} className="rounded-panel border border-line bg-surface p-5">
+                    <h2 className="text-title mb-2">{a.title}</h2>
+                    {a.sections.map((s) => (
+                      <Link key={s.slug} href={`/account/${a.slug}/${s.slug}`} className="block py-1 text-sm text-ink-2 hover:text-brand-ink">
+                        {s.title}
+                      </Link>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <EmptyState title="Nothing here yet" description="Your tickets, orders and rent appear once you use PEC with this number." />
+            )}
+            <Button
+              variant="ghost"
+              onClick={async () => {
+                await api.signOut();
+                location.assign("/");
+              }}
+            >
+              Sign out
+            </Button>
+          </div>
+        );
+      }}
+    </Loadable>
+  );
+}
+
+export function Profile() {
+  const me = useMe();
+  const client = useQueryClient();
+  return (
+    <div className="max-w-md space-y-5">
+      <h1 className="text-headline">Profile</h1>
+      <Loadable q={me}>
+        {(m) => (
+          <>
+            <p className="text-sm text-ink-3">Signed in with {m.phone ?? m.email}. To change this number, contact support.</p>
+            <AutoForm
+              fields={[
+                { name: "name", label: "Full name", required: true, defaultValue: m.name },
+                { name: "email", label: "Email", type: "email", defaultValue: m.email ?? undefined },
+                { name: "language", label: "Language", type: "select", required: true, defaultValue: m.language ?? "en", options: [{ value: "en", label: "English" }, { value: "rw", label: "Kinyarwanda" }, { value: "fr", label: "Français" }] },
+                { name: "sms", label: "SMS me offers and news", type: "checkbox" },
+                { name: "whatsapp", label: "WhatsApp me offers and news", type: "checkbox" },
+              ]}
+              submit="Save"
+              onSubmit={async ({ name, email, language, sms, whatsapp }) => {
+                await api.act("profile", { name, email: email || undefined, language, consents: { sms: !!sms, whatsapp: !!whatsapp } });
+                await client.invalidateQueries({ queryKey: ["account", "me"] });
+                toast.success("Saved");
+              }}
+            />
+          </>
+        )}
+      </Loadable>
+    </div>
+  );
+}
+
+function Value({ row, col }: { row: api.Row; col: Column }) {
+  const v = row[col.key];
+  if (v === undefined || v === null || v === "") return <>–</>;
+  if (col.kind === "money") return <>{formatRWF(Number(v))}</>;
+  if (col.kind === "date") return <>{formatDate(String(v), "long")}</>;
+  if (col.kind === "status") return <Badge variant="neutral">{String(v)}</Badge>;
+  if (col.kind === "link")
+    return (
+      // Same-origin or https only: the value comes from data.
+      /^(\/(?!\/)|https:)/.test(String(v)) ? (
+        <a href={String(v)} className="text-brand-ink underline" target="_blank" rel="noreferrer">
+          Open
+        </a>
+      ) : (
+        <>–</>
+      )
+    );
+  return <>{String(v)}</>;
+}
+
+/** `path` is the API path, `route` the page under /account. */
+function List({ path, route, section }: { path: string; route: string; section: Section }) {
+  const [adding, setAdding] = useState(false);
+  const client = useQueryClient();
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-headline">{section.title}</h1>
+        {section.create ? (
+          <Button onClick={() => setAdding(!adding)} aria-expanded={adding}>
+            {adding ? "Cancel" : section.create.label}
+          </Button>
+        ) : null}
+      </div>
+      {adding && section.create ? (
+        <div className="rounded-card border border-line bg-surface p-4">
+          <AutoForm
+            fields={section.create.fields}
+            submit={section.create.label}
+            onSubmit={async (v, key) => {
+              await api.act(path, v, key);
+              setAdding(false);
+              toast.success("Saved");
+              await client.invalidateQueries({ queryKey: ["account", path] });
+            }}
+          />
+        </div>
+      ) : null}
+      <Paged queryKey={["account", path]} load={(cursor) => api.list(path, cursor)} empty={{ title: section.empty }}>
+        {(rows) => (
+          <ul className="divide-y divide-divider rounded-card border border-line bg-surface">
+            {rows.map((row) => (
+              <li key={row.id}>
+                <Link href={`/account/${route}/${row.id}`} className="flex flex-wrap items-center justify-between gap-2 p-4 hover:bg-subtle">
+                  <span className="font-medium">
+                    <Value row={row} col={section.columns[0]!} />
+                  </span>
+                  <span className="flex flex-wrap items-center gap-3 text-sm text-ink-4">
+                    {section.columns.slice(1).filter((c) => c.kind && c.kind !== "link").map((c) => (
+                      <span key={c.key}>
+                        <span className="sr-only">{c.label}: </span>
+                        <Value row={row} col={c} />
+                      </span>
+                    ))}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Paged>
+    </div>
+  );
+}
+
+function Detail({ path, route, id, section }: { path: string; route: string; id: string; section: Section }) {
+  const q = useQuery({
+    queryKey: ["account", path, id],
+    // A payment waiting on the phone settles by itself.
+    refetchInterval: (query) => (query.state.data?.status === "pending" && path === "payments" ? 4000 : false),
+    queryFn: async () => {
+      if (!section.noDetail) return api.detail(path, id);
+      const row = (await api.list(path)).items.find((r) => r.id === id);
+      if (!row) throw new ApiError("We couldn't find that.", "not-found");
+      return row;
+    },
+  });
+  const [open, setOpen] = useState<Action>();
+  const client = useQueryClient();
+  const router = useRouter();
+  return (
+    <div className="max-w-xl space-y-5">
+      <Link href={`/account/${route}`} className="text-sm text-brand-ink">
+        ← {section.title}
+      </Link>
+      <Loadable q={q}>
+        {(row) => (
+          <>
+            <dl className="divide-y divide-divider rounded-card border border-line bg-surface">
+              {section.columns.map((c) => (
+                <div key={c.key} className="flex justify-between gap-4 p-3 text-sm">
+                  <dt className="text-ink-4">{c.label}</dt>
+                  <dd className="text-right font-medium">
+                    <Value row={row} col={c} />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {/* The server may narrow what this record allows with `actions: string[]`. */}
+            <div className="flex flex-wrap gap-2">
+              {section.actions
+                ?.filter((a) => !Array.isArray(row.actions) || row.actions.includes(a.verb))
+                .map((a) => (
+                  <Button key={a.verb} variant={open?.verb === a.verb ? "default" : "outline"} onClick={() => setOpen(open?.verb === a.verb ? undefined : a)}>
+                    {a.label}
+                  </Button>
+                ))}
+            </div>
+            {open ? (
+              <AutoForm
+                key={open.verb}
+                fields={open.fields ?? []}
+                submit={`Confirm: ${open.label}`}
+                onSubmit={async (v, key) => {
+                  const r = await api.act(`${path}/${encodeURIComponent(id)}/${open.verb}`, { ...v, ...open.extra }, key);
+                  // Other areas answer a payment with the new intent; cards send the payer to the provider.
+                  if (r && r.redirectUrl?.startsWith("https://")) return location.assign(r.redirectUrl);
+                  if (r && r.paymentId) return router.push(`/account/payments/${r.paymentId}`);
+                  setOpen(undefined);
+                  toast.success(open.verb === "pay" ? "Approve the request on your phone" : "Done");
+                  await client.invalidateQueries({ queryKey: ["account", path] });
+                }}
+              />
+            ) : null}
+          </>
+        )}
+      </Loadable>
+    </div>
+  );
+}
+
+/** /account/<general>[/<id>] and /account/<area>[/<section>[/<id>]]. */
+export function AccountPath() {
+  const { path } = useParams<{ path: string[] }>();
+  const [first, second, third, extra] = path;
+  const general = GENERAL.find((s) => s.slug === first);
+  if (general) {
+    if (third) notFound();
+    const at = general.api ?? general.slug;
+    return second ? <Detail path={at} route={general.slug} id={second} section={general} /> : <List path={at} route={general.slug} section={general} />;
+  }
+  const area = AREAS.find((a) => a.slug === first);
+  if (!area || extra) notFound();
+  if (!second)
+    return (
+      <div className="space-y-4">
+        <h1 className="text-headline">{area.title}</h1>
+        {area.sections.map((s) => (
+          <Link key={s.slug} href={`/account/${area.slug}/${s.slug}`} className="block rounded-card border border-line bg-surface p-4 font-medium hover:shadow-raised">
+            {s.title}
+          </Link>
+        ))}
+      </div>
+    );
+  const section = area.sections.find((s) => s.slug === second);
+  if (!section) notFound();
+  const base = `${area.slug}/${section.slug}`;
+  return third ? <Detail key={third} path={base} route={base} id={third} section={section} /> : <List key={base} path={base} route={base} section={section} />;
+}
+
+export function AccountShell({ children }: { children: React.ReactNode }) {
+  // No session yet on the invitation screen, so no nav (it would ask who you are and leave).
+  if (usePathname() === "/account/activate") return <>{children}</>;
+  return (
+    <Container className="grid gap-6 py-8 md:grid-cols-[13rem_1fr]">
+      <aside className="min-w-0">
+        <AccountNav />
+      </aside>
+      <div className="min-w-0">{children}</div>
+    </Container>
+  );
+}

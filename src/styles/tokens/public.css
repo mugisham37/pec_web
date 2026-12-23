@@ -1,0 +1,47 @@
+/* Public experiences: one accent per business, and the display scale (see /design). */
+:root {
+  --accent-rentals: var(--dept-real-estate);
+  --accent-rentals-tint: var(--dept-real-estate-tint);
+  --accent-tickets: var(--dept-events);
+  --accent-tickets-tint: var(--dept-events-tint);
+  --accent-shop: var(--dept-ecommerce);
+  --accent-shop-tint: var(--dept-ecommerce-tint);
+}
+
+@theme inline {
+  --color-rentals: var(--accent-rentals);
+  --color-rentals-tint: var(--accent-rentals-tint);
+  --color-tickets: var(--accent-tickets);
+  --color-tickets-tint: var(--accent-tickets-tint);
+  --color-shop: var(--accent-shop);
+  --color-shop-tint: var(--accent-shop-tint);
+  --font-display: var(--font-serif-display), ui-serif, Georgia, serif;
+}
+
+@layer utilities {
+  .text-display {
+    font-family: var(--font-serif-display), ui-serif, Georgia, serif;
+    font-size: clamp(2.75rem, 1.4rem + 6vw, 6.5rem);
+    line-height: 0.98;
+    letter-spacing: -0.025em;
+    font-weight: 400;
+  }
+  .text-headline {
+    font-family: var(--font-serif-display), ui-serif, Georgia, serif;
+    font-size: clamp(2rem, 1.4rem + 2.4vw, 3.5rem);
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    font-weight: 400;
+  }
+  .text-title {
+    font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.625rem);
+    line-height: 1.25;
+    font-weight: 560;
+  }
+}
+
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}

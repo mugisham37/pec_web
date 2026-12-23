@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 // Reads the real tokens so a palette edit that breaks readability fails CI.
-const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+const css = readFileSync(new URL("../styles/tokens/colors.css", import.meta.url), "utf8");
 const token = (name: string) => {
   const m = css.match(new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`, "i"));
   assert.ok(m, `token --${name} missing`);

@@ -1,0 +1,89 @@
+"use client";
+
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { BikeIcon, BoxesIcon, ScanLineIcon, StoreIcon, WrenchIcon } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Loadable } from "@/components/blocks/loadable";
+import { EmptyState, OfflineBanner } from "@/components/blocks/states";
+import { Badge } from "@/components/ui/badge";
+import { http, type Page } from "@/data/http/client";
+import { useOnline } from "@/hooks/use-online";
+import { formatDate } from "@/lib/format";
+import { flush, outbox } from "@/lib/outbox";
+
+/** Registers the service worker and sends what was queued while offline. */
+export function FieldRuntime() {
+  const online = useOnline();
+  const [waiting, setWaiting] = useState(0);
+  const client = useQueryClient();
+  useEffect(() => {
+    void navigator.serviceWorker?.register("/sw.js", { scope: "/field" });
+  }, []);
+  useEffect(() => {
+    void (async () => {
+      if (online) await flush(outbox, (i) => http.post(i.url, i.body, { idempotencyKey: i.id }));
+      setWaiting((await outbox.all()).length);
+      if (online) await client.invalidateQueries({ queryKey: ["field"] });
+    })().catch(() => {});
+  }, [online, client]);
+  return (
+    <>
+      {online ? null : <OfflineBanner />}
+      {waiting ? <p role="status" className="bg-warning-tint px-4 py-2 text-sm text-warning">{waiting} change(s) waiting to be sent.</p> : null}
+    </>
+  );
+}
+
+type WorkItem = { id: string; title: string; status: string; dueAt?: string; kind?: string; href?: string };
+
+/** Only the door app has its screens today; the others arrive with their modules (plan §12). */
+const APPS = [
+  { name: "Caretaker", icon: WrenchIcon },
+  { name: "Door check-in", icon: ScanLineIcon, href: "/events/check-in" },
+  { name: "Till", icon: StoreIcon },
+  { name: "Rider", icon: BikeIcon },
+  { name: "Stock count", icon: BoxesIcon },
+];
+
+export function FieldHome() {
+  const q = useQuery({ queryKey: ["field", "work-items"], queryFn: async () => (await http.get<Page<WorkItem>>("/work-items", { params: { mine: true } })).data });
+  return (
+    <div className="space-y-6 p-4">
+      <h1 className="text-title">Today</h1>
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {APPS.map((a) => {
+          const body = (
+            <>
+              <a.icon className="size-7" />
+              <span className="font-medium">{a.name}</span>
+              {a.href ? null : <span className="text-xs text-ink-4">Coming soon</span>}
+            </>
+          );
+          const cls = "flex h-28 flex-col items-center justify-center gap-1 rounded-panel border border-line bg-surface";
+          return <li key={a.name}>{a.href ? <Link href={a.href} className={cls}>{body}</Link> : <div aria-disabled className={`${cls} opacity-60`}>{body}</div>}</li>;
+        })}
+      </ul>
+      <h2 className="font-semibold">My work</h2>
+      <Loadable q={q}>
+        {(d) =>
+          d.items.length ? (
+            <ul className="divide-y divide-divider rounded-card border border-line bg-surface">
+              {d.items.map((w) => (
+                <li key={w.id} className="flex items-center justify-between gap-3 p-4">
+                  <span>
+                    <span className="font-medium">{w.title}</span>
+                    {w.dueAt ? <span className="block text-sm text-ink-4">Due {formatDate(w.dueAt, "datetime")}</span> : null}
+                  </span>
+                  <Badge variant="neutral">{w.status}</Badge>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState title="No jobs assigned to you" />
+          )
+        }
+      </Loadable>
+    </div>
+  );
+}
