@@ -12,7 +12,8 @@
     "gen:api": "pnpm --dir ../pec_server openapi:emit ../pec_web/openapi.json && openapi-typescript openapi.json -o src/data/openapi.gen.ts",
     "typegen": "next typegen",
     "test": "node --test 'src/**/*.test.ts'",
-    "check": "pnpm lint && pnpm typecheck && pnpm test"
+    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -47,6 +48,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",

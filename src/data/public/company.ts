@@ -20,5 +20,6 @@ export async function featured(): Promise<Featured> {
 export const contact = (body: { name: string; phone?: string; email?: string; subject: string; body: string }) =>
   send<{ ref: string }>(publicHttp, "/contact", { ...body, company: COMPANY ?? "pec" });
 
+/** Hand-written: the server has no legal route yet. */
 export type LegalDoc = { title: string; updatedAt: string; sections: { heading: string; body: string }[] };
 export const legal = (slug: string) => read<LegalDoc>(publicHttp, `/legal/${encodeURIComponent(slug)}`);

@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 const NAV = [
   ["/companies", "Companies"],
   ["/providers", "Providers"],
+  ["/billing", "Billing"],
   ["/users", "Platform users"],
   ["/audit", "Audit"],
   ["/health", "System health"],

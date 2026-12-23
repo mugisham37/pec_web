@@ -8,10 +8,11 @@ const under = (path: string, prefix: string) => path === prefix || path.startsWi
 export function route(host: string, path: string, hosts: Hosts): Route {
   const h = host.toLowerCase();
   const suffix = path === "/" ? "" : path;
-  if (h === hosts.site) return under(path, "/account") ? { kind: "next" } : { kind: "rewrite", path: `/site${suffix}` };
+  // The contractor field screen signs in with the account session, so it lives with the account.
+  if (h === hosts.site) return under(path, "/account") || under(path, "/field/contractor") ? { kind: "next" } : { kind: "rewrite", path: `/site${suffix}` };
   if (h === hosts.admin) return { kind: "rewrite", path: `/admin${suffix}` };
   if (under(path, "/site") || under(path, "/admin")) return { kind: "404" };
-  if (under(path, "/account")) return { kind: "redirect", host: hosts.site };
+  if (under(path, "/account") || under(path, "/field/contractor")) return { kind: "redirect", host: hosts.site };
   return { kind: "next" };
 }
 

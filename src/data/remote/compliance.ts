@@ -3,7 +3,7 @@ import type { Contract, TaxObligation, TaxReturn } from "../../domain/index.ts";
 import type { User } from "../../domain/people.ts";
 import { departments } from "../../lib/tones.ts";
 import type * as contract from "../contracts/compliance.ts";
-import { http, newKey, toMoney, type Page } from "../http/client.ts";
+import { http, newKey, toMoney, type Page, type PageParams } from "../http/client.ts";
 import { CONTRACT_TAB, contractKpis, TAX_LABEL, taxPeriodLabel, type ContractPayment, type VatDoc, type VatLine } from "../selectors/compliance.ts";
 import { all, allowed, clean } from "./pages.ts";
 import { toDocument, type DocWire } from "./records-wire.ts";
@@ -50,6 +50,15 @@ export const listTaxReturns: typeof contract.listTaxReturns = async () => {
 type Totals = { output: string; input: string; payable: string };
 const totalsOf = (t: Totals) => ({ output: Number(t.output), input: Number(t.input), payable: Number(t.payable) });
 
+const toTaxDoc = (x: DocWire & { entityId: string }) => ({ ...toDocument({ ...x, link: { entityType: "tax-return", entityId: x.entityId } }, "tax"), uploaderName: x.uploaderName ?? undefined });
+
+export type TaxPageParams = PageParams & { type?: string; year?: string; q?: string; dueWithin?: number };
+/** The register, one page at a time; `counts` (per tax type) comes with the first page only. */
+export async function pageTaxReturns(params: TaxPageParams) {
+  const d = await get<{ items: RowWire[]; nextCursor: string | null; documents: (DocWire & { entityId: string })[]; counts?: { type: string; count: number }[] }>("/tax-returns", params);
+  return { items: d.items.map(toRow), nextCursor: d.nextCursor, documents: d.documents.map(toTaxDoc), counts: d.counts };
+}
+
 export const getTaxesHub: typeof contract.getTaxesHub = async () => {
   const d = await get<{
     rows: RowWire[];
@@ -60,7 +69,7 @@ export const getTaxesHub: typeof contract.getTaxesHub = async () => {
   }>("/taxes/hub");
   return {
     rows: d.rows.map(toRow),
-    documents: d.documents.map((x) => ({ ...toDocument({ ...x, link: { entityType: "tax-return", entityId: x.entityId } }, "tax"), uploaderName: x.uploaderName ?? undefined })),
+    documents: d.documents.map(toTaxDoc),
     obligations: d.obligations.map((o) => ({ ...o, id: o.type })),
     company: clean<Awaited<ReturnType<typeof contract.getTaxesHub>>["company"]>({ tin: "", ...d.company }),
     vat: { ...totalsOf(d.vat), period: d.vat.period, outputBase: 0, inputBase: 0, excludedVat: 0 },

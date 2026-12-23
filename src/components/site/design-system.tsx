@@ -4,6 +4,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { EmptyState, EventCard, Faq, FiltersDrawer, ListingCard, Marquee, PriceTag, ProductCard, SearchBar, StaggerReveal, StickySteps, grid } from "./primitives";
+import type { EventCard as EventCardData } from "@/data/public/events";
+import type { Listing } from "@/data/public/rentals";
+import type { Product } from "@/data/public/shop";
 
 const COLOURS = {
   Brand: ["brand", "brand-hover", "brand-pressed", "brand-ink", "brand-tint"],
@@ -70,9 +73,9 @@ export function DesignSystem() {
       </Block>
       <Block title="Cards (sample data)">
         <div className={grid}>
-          <ListingCard listing={{ id: "1", propertyId: "1", kind: "rent", title: "Listing card", district: "Gasabo", price: 450000, bedrooms: 2 }} />
-          <EventCard event={{ slug: "sample", name: "Event card", startsAt: "2027-01-15T18:00:00Z", venue: "Venue", status: "on-sale" }} />
-          <ProductCard product={{ slug: "sample", name: "Product card", category: "Goods", variants: [{ id: "1", options: {}, price: 12000, inStock: false }] }} />
+          <ListingCard listing={{ id: "1", propertyId: "1", kind: "rent", title: "Listing card", district: "Gasabo", price: 450000, bedrooms: 2 } as Listing} />
+          <EventCard event={{ slug: "sample", name: "Event card", startsAt: "2027-01-15T18:00:00Z", venue: "Venue", status: "on-sale" } as EventCardData} />
+          <ProductCard product={{ slug: "sample", name: "Product card", category: "Goods", variants: [{ id: "1", options: {}, price: 12000, inStock: false }] } as unknown as Product} />
         </div>
       </Block>
       <Block title="Marquee"><Marquee items={["One", "Two", "Three", "Four"]} /></Block>

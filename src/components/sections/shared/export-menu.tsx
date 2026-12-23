@@ -31,7 +31,7 @@ export function ExportMenu<T>({
 }: {
   /** File name base, e.g. "Invoices Dec 2026". */
   title: string;
-  /** A function fetches every matching row of a server-paged list; pass `count` with it. */
+  /** A function fetches every matching row of a server-paged list; pass `count` when the server gives one. */
   rows: T[] | (() => Promise<T[]>);
   count?: number;
   columns: CsvColumn<T>[];
@@ -42,7 +42,7 @@ export function ExportMenu<T>({
 }) {
   const allowed = useCan(module ?? "reports", "export");
   if (module && !allowed) return null;
-  const total = typeof rows === "function" ? (count ?? 0) : rows.length;
+  const total = typeof rows === "function" ? count : rows.length;
   const exportCsv = async () => {
     try {
       const all = typeof rows === "function" ? await rows() : rows;
@@ -62,7 +62,7 @@ export function ExportMenu<T>({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-56">
         <DropdownMenuLabel className="text-xs font-normal text-ink-4">
-          {total} {noun} in the current view
+          {total ?? "All"} {noun} in the current view
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled={total === 0} onSelect={() => void exportCsv()}>

@@ -6,10 +6,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState, NotFoundState } from "@/components/blocks/states";
 import type { Page } from "@/data/http/client";
 import { ApiError } from "@/data/http/errors";
+import { useT } from "@/lib/i18n";
 
 export function Loading({ rows = 3 }: { rows?: number }) {
+  const t = useT();
   return (
-    <div role="status" aria-label="Loading" className="space-y-3">
+    <div role="status" aria-label={t("Loading")} className="space-y-3">
       {Array.from({ length: rows }, (_, i) => (
         <Skeleton key={i} className="h-16 w-full rounded-card" />
       ))}
@@ -18,7 +20,8 @@ export function Loading({ rows = 3 }: { rows?: number }) {
 }
 
 export function Failed({ error, onRetry }: { error: unknown; onRetry: () => void }) {
-  if (error instanceof ApiError && error.code === "not-found") return <NotFoundState size="panel" homeHref="/" action={<Button variant="outline" onClick={onRetry}>Try again</Button>} description="It may not be available yet, or the link is old." />;
+  const t = useT();
+  if (error instanceof ApiError && error.code === "not-found") return <NotFoundState size="panel" homeHref="/" action={<Button variant="outline" onClick={onRetry}>{t("Try again")}</Button>} description={t("It may not be available yet, or the link is old.")} />;
   return <ErrorState onRetry={onRetry} description={error instanceof Error ? error.message : undefined} />;
 }
 
@@ -41,6 +44,7 @@ export function Paged<T>({
   empty: { title: string; description?: string; action?: React.ReactNode };
   children: (items: T[]) => React.ReactNode;
 }) {
+  const t = useT();
   const q = useInfiniteQuery({
     queryKey,
     queryFn: ({ pageParam }) => load(pageParam),
@@ -56,7 +60,7 @@ export function Paged<T>({
       {q.hasNextPage ? (
         <div className="mt-6 text-center">
           <Button variant="outline" loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>
-            Load more
+            {t("Load more")}
           </Button>
         </div>
       ) : null}

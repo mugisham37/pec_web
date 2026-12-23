@@ -75,7 +75,7 @@ export function PhoneSignIn() {
                 await account.passkeySignIn();
                 router.push(next);
               } catch (e) {
-                setError(e instanceof Error ? e.message : "That passkey did not work.");
+                setError(e instanceof Error ? e.message : t("That passkey did not work."));
               }
             }}
           >
@@ -151,12 +151,13 @@ const state = (o: checkout.OrderStatus) =>
 
 /** The staff invitation link: /account/activate?invite=… . A button, so link previews don't use the token up. */
 export function Activate() {
+  const t = useT();
   const router = useRouter();
   const token = useSearchParams().get("invite");
-  if (!token) return <EmptyState title="This link is incomplete" description="Ask for a new invitation, or sign in with your phone." action={<Button asChild><Link href="/sign-in">Sign in</Link></Button>} />;
+  if (!token) return <EmptyState title={t("This link is incomplete")} description={t("Ask for a new invitation, or sign in with your phone.")} action={<Button asChild><Link href="/sign-in">{t("Sign in")}</Link></Button>} />;
   return (
     <Container className="max-w-sm py-16">
-      <h1 className="text-headline mb-4">Activate your account</h1>
+      <h1 className="text-headline mb-4">{t("Activate your account")}</h1>
       <AutoForm
         fields={[]}
         submit="Activate"

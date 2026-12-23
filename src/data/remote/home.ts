@@ -53,7 +53,7 @@ export const getCompanySeries: typeof contract.getCompanySeries = async (anchor,
   (await get("/company/series", { anchor, months })).items.map((r: Raw) => nums(r, "income", "expenses", "net", "profit"));
 
 export const listDecisionQueue: typeof contract.listDecisionQueue = async () => {
-  const db = await loadContext();
+  const db = await loadContext("inbox");
   const approvals = openApprovals(db).sort((a, b) => Number(db.decidable.has(b.id)) - Number(db.decidable.has(a.id)) || a.dueAt.localeCompare(b.dueAt));
   return { approvals, mine: approvals.filter((a) => db.decidable.has(a.id)).length };
 };

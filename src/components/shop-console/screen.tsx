@@ -1,10 +1,12 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { createColumnHelper } from "@tanstack/react-table";
 import { notFound, useParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AutoForm } from "@/components/blocks/auto-form";
+import { DataTable, type dataTableFeatures } from "@/components/blocks/data-table";
 import { EmptyState } from "@/components/blocks/states";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +16,7 @@ import { http, newKey, type Page, type PageParams } from "@/data/http/client";
 import { uploadFile } from "@/data/remote/upload";
 import { useCursorList } from "@/hooks/use-cursor-list";
 import { formatDate, formatRWF } from "@/lib/format";
+import { parseAsString, useQueryStates } from "@/lib/url-state";
 import { SCREENS, type Action, type Column } from "./config";
 
 type Row = Record<string, unknown> & { id: string; actions?: string[] };
@@ -29,6 +32,8 @@ function Value({ row, column }: { row: Row; column: Column }) {
   return <>{String(v)}</>;
 }
 
+const FILTERS = { q: { ...parseAsString, default: "" }, status: { ...parseAsString, default: "" } };
+const col = createColumnHelper<typeof dataTableFeatures, Row>();
 type ShopPage = Page<Row> & { counts?: Record<string, number>; sortable?: string[] };
 const fetchPage = async ({ section, ...params }: { section: string; q?: string; status?: string } & PageParams) => (await http.get<ShopPage>(`/retail/${section}`, { params })).data;
 
@@ -42,12 +47,10 @@ function Section({ section }: { section: string }) {
   const client = useQueryClient();
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<{ row: Row; action: Action }>();
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
+  const [{ q: search, status }, setFilters] = useQueryStates(FILTERS);
   const list = useCursorList(fetchPage, { section, q: search || undefined, status: status || undefined });
   const { table, data } = list;
   const sortable = (key: string) => !!data?.sortable?.includes(key);
-  const sorted = table.sorting[0];
   const riders = useQuery({ queryKey: ["retail", "riders"], enabled: section === "fulfilment", queryFn: async () => (await http.get<{ items: { id: string; name: string }[] }>("/retail/riders")).data.items });
   if (!screen) notFound();
 
@@ -60,6 +63,29 @@ function Section({ section }: { section: string }) {
   };
   const run = (row: Row, action: Action, body: unknown, key?: string) => post(`/retail/${section}/${encodeURIComponent(row.id)}/${action.verb}`, body, key).then(done);
   const fields = (action: Action) => (action.fields ?? []).map((f) => (f.name === "riderId" ? { ...f, options: (riders.data ?? []).map((r) => ({ value: r.id, label: r.name })) } : f));
+
+  const columns = col.columns([
+    ...screen.columns.map((c) =>
+      col.accessor((row) => String(row[c.key] ?? ""), { id: c.key, header: c.label, enableSorting: sortable(c.key), cell: (cell) => <Value row={cell.row.original} column={c} /> }),
+    ),
+    ...(screen.actions
+      ? [
+          col.display({
+            id: "actions",
+            header: () => <span className="sr-only">Actions</span>,
+            cell: ({ row: { original: row } }) => (
+              <div className="flex flex-wrap justify-end gap-2">
+                {screen.actions!.filter((a) => a.always || !row.actions || row.actions.includes(a.verb)).map((a) => (
+                  <Button key={a.verb} size="sm" variant="outline" onClick={() => (a.fields ? setOpen({ row, action: a }) : void run(row, a, {}).catch(fail))}>
+                    {a.label}
+                  </Button>
+                ))}
+              </div>
+            ),
+          }),
+        ]
+      : []),
+  ]);
 
   return (
     <div className="space-y-4 p-4 md:p-6">
@@ -111,13 +137,13 @@ function Section({ section }: { section: string }) {
           role="search"
           onSubmit={(e) => {
             e.preventDefault();
-            setSearch(String(new FormData(e.currentTarget).get("q") ?? "").trim());
+            setFilters({ q: String(new FormData(e.currentTarget).get("q") ?? "").trim() });
           }}
         >
-          <Input name="q" type="search" aria-label={`Search ${screen.title}`} placeholder="Search, then press Enter" className="w-64" />
+          <Input key={search} defaultValue={search} name="q" type="search" aria-label={`Search ${screen.title}`} placeholder="Search, then press Enter" className="w-64" />
         </form>
         {data?.counts ? (
-          <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className="h-9 rounded-control border border-input bg-surface px-2 text-sm">
+          <select aria-label="Status" value={status} onChange={(e) => setFilters({ status: e.target.value })} className="h-9 rounded-control border border-input bg-surface px-2 text-sm">
             <option value="">All statuses</option>
             {Object.entries(data.counts).map(([name, n]) => (
               <option key={name} value={name}>
@@ -136,69 +162,15 @@ function Section({ section }: { section: string }) {
           </Button>
         </Banner>
       ) : null}
-      {table.loading ? (
-        <p className="text-sm text-ink-4" role="status">
-          Loading…
-        </p>
-      ) : table.data.length ? (
-        <div className="overflow-x-auto rounded-card border border-line bg-surface">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-line text-left text-ink-4">
-                {screen.columns.map((c) => (
-                  <th key={c.key} scope="col" className="p-3 font-medium" aria-sort={sorted?.id === c.key ? (sorted.desc ? "descending" : "ascending") : undefined}>
-                    {sortable(c.key) ? (
-                      <button type="button" onClick={() => table.onSortingChange([{ id: c.key, desc: sorted?.id === c.key && !sorted.desc }])}>
-                        {c.label}
-                        {sorted?.id === c.key ? (sorted.desc ? " ↓" : " ↑") : ""}
-                      </button>
-                    ) : (
-                      c.label
-                    )}
-                  </th>
-                ))}
-                {screen.actions ? <th scope="col" className="p-3"><span className="sr-only">Actions</span></th> : null}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-divider">
-              {table.data.map((row) => (
-                <tr key={row.id}>
-                  {screen.columns.map((c) => (
-                    <td key={c.key} className="p-3 align-top">
-                      <Value row={row} column={c} />
-                    </td>
-                  ))}
-                  {screen.actions ? (
-                    <td className="p-3">
-                      <div className="flex flex-wrap justify-end gap-2">
-                        {screen.actions
-                          .filter((a) => a.always || !row.actions || row.actions.includes(a.verb))
-                          .map((a) => (
-                            <Button key={a.verb} size="sm" variant="outline" onClick={() => (a.fields ? setOpen({ row, action: a }) : void run(row, a, {}).catch(fail))}>
-                              {a.label}
-                            </Button>
-                          ))}
-                      </div>
-                    </td>
-                  ) : null}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : list.error ? null : (
-        <EmptyState title={search || status ? "Nothing matches" : screen.empty} />
-      )}
-      {table.cursor.hasPrev || table.cursor.hasNext ? (
-        <nav aria-label="Pages" className="flex justify-end gap-2">
-          <Button variant="outline" size="sm" disabled={!table.cursor.hasPrev} onClick={table.cursor.onPrev}>
-            Previous
-          </Button>
-          <Button variant="outline" size="sm" disabled={!table.cursor.hasNext} onClick={table.cursor.onNext}>
-            Next
-          </Button>
-        </nav>
-      ) : null}
+      <DataTable
+        {...table}
+        views={`shop-${section}`}
+        exportName={screen.title}
+        columns={columns}
+        getRowId={(row) => row.id}
+        caption={screen.title}
+        empty={list.error ? null : <EmptyState title={search || status ? "Nothing matches" : screen.empty} />}
+      />
     </div>
   );
 }

@@ -521,6 +521,8 @@ export function CommissionsPage() {
         are paid in by the seller on completion.
       </p>
       <DataTable
+        views="commissions"
+        exportName="Commissions"
         data={rows}
         columns={columns}
         getRowId={(r) => r.id}

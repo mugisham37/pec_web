@@ -66,7 +66,7 @@ const hideClass = {
 type DataTableProps<T extends RowData> = {
   /** Name of the list: shows saved views (the page's filters must live in the address). */
   views?: string;
-  /** Title of the list: adds checkboxes and "Download selected" for tables without their own bulk actions. */
+  /** Title of the list: adds checkboxes and "Download selected". */
   exportName?: string;
   data: T[];
   columns: DataColumn<T>[];
@@ -158,7 +158,7 @@ export function DataTable<T extends RowData>({
   const chosen = selection ?? picked;
   const onChoose = onSelectionChange ?? (exportName ? setPicked : undefined);
   const selectable = Boolean(onChoose);
-  const exported = exportName && !onSelectionChange ? data.filter((row) => picked[getRowId(row)]) : [];
+  const exported = exportName ? data.filter((row) => chosen[getRowId(row)]) : [];
 
   const selectColumn: DataColumn<T> = {
     id: "__select",
@@ -243,7 +243,7 @@ export function DataTable<T extends RowData>({
               <Button variant="outline" size="sm" onClick={() => downloadCsv(csvFileName(exportName!), rowsCsv(exported))}>
                 Download selected
               </Button>
-              <Button variant="ghost" size="sm" onClick={() => setPicked({})}>
+              <Button variant="ghost" size="sm" onClick={() => onChoose?.({})}>
                 Clear
               </Button>
             </>

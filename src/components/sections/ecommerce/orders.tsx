@@ -458,6 +458,8 @@ export function OrdersList() {
           />
         ) : (
           <DataTable
+            views="orders"
+            exportName="Orders"
             {...data.table}
             columns={columns}
             getRowId={(v) => v.order.id}

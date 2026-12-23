@@ -132,7 +132,7 @@ export const undoDecision: typeof contract.undoDecision = async (token) => {
 };
 
 export const cancelRequisition: typeof contract.cancelRequisition = async (id) => {
-  const r = (await loadContext()).requisitions.find((x) => x.id === id);
+  const r = (await loadContext("requisition", id)).requisitions.find((x) => x.id === id);
   if (!r) throw new ApiError("Requisition not found.", "not-found");
   await http.post(`${req(r.ref)}/cancel`);
   return { ref: r.ref, prev: r.status };
@@ -163,17 +163,17 @@ export const acceptReceipt: typeof contract.acceptReceipt = async (ref, receiptI
 
 export const requestNewReceipt: typeof contract.requestNewReceipt = async (ref, receiptIds, message) => {
   const { data } = await http.post<Raw>(`${req(ref)}/receipts/request-new`, { receiptIds, message });
-  return { requester: nameOf(await loadContext(), data.requesterId) };
+  return { requester: nameOf(await loadContext("requisition"), data.requesterId) };
 };
 
 export const rejectReceipts: typeof contract.rejectReceipts = async (ref, reason) => {
   const { data } = await http.post<Raw>(`${req(ref)}/receipts/reject`, { reason });
-  return { requester: nameOf(await loadContext(), data.requesterId) };
+  return { requester: nameOf(await loadContext("requisition"), data.requesterId) };
 };
 
 export const recordCashReturn: typeof contract.recordCashReturn = async (ref, p) => {
   await post(`${req(ref)}/cash-returns`, { ...p, amount: String(p.amount) });
-  return { account: (await loadContext()).accounts.find((a) => a.id === p.accountId)?.name ?? "the account" };
+  return { account: (await loadContext("requisition")).accounts.find((a) => a.id === p.accountId)?.name ?? "the account" };
 };
 
 export const completeReconciliation: typeof contract.completeReconciliation = async (ref) => {

@@ -446,6 +446,8 @@ export function EventsList() {
         </>
       ) : view === "list" ? (
         <DataTable
+          views="events"
+          exportName="Events"
           {...list.table}
           columns={columns}
           getRowId={(r) => r.event.id}

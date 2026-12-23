@@ -86,7 +86,7 @@ function waiting(a: Approval) {
  */
 export function DecisionQueuePanel({ className }: { className?: string }) {
   const { user } = useSession();
-  const db = useOpsDb();
+  const db = useOpsDb("inbox");
   const q = useQuery(() => homeApi.listDecisionQueue(), []);
   const [openId, open, close] = usePanelParam("approval");
   const mine = new Set(approvalsFor(db, user).map((a) => a.id));
@@ -201,7 +201,7 @@ export function ApprovalDetailPanel({
   onClose: () => void;
   onNext?: () => void;
 }) {
-  const db = useOpsDb();
+  const db = useOpsDb("inbox", approvalId);
   const a = approvalId
     ? db.approvals.find((x) => x.id === approvalId)
     : undefined;

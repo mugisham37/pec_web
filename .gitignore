@@ -46,3 +46,7 @@ next-env.d.ts
 
 # written by pnpm gen:api
 /openapi.json
+
+# browser tests
+/e2e/.run
+/test-results

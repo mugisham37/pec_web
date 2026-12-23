@@ -1,11 +1,12 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { EMPTY_OPS_DB, loadContext, type OpsDb } from "../remote/ops-context.ts";
+import { EMPTY_OPS_DB, loadContext, serverId, type OpsDb, type OpsScreen } from "../remote/ops-context.ts";
 
-/** The records operations and home screens read: the server's context. */
-export function useOpsDb(): OpsDb {
-  return useQuery({ queryKey: ["ops-context"], queryFn: loadContext }).data ?? EMPTY_OPS_DB;
+/** The records one screen reads; `id` is a record (or approval) that must be in it however old. */
+export function useOpsDb(screen: OpsScreen = "inbox", id?: string): OpsDb {
+  const record = id && serverId(id);
+  return useQuery({ queryKey: ["ops-context", screen, record], queryFn: () => loadContext(screen, record) }).data ?? EMPTY_OPS_DB;
 }
 
 /**

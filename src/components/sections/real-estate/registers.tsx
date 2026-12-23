@@ -9,6 +9,8 @@ import { PageHeader } from "@/components/blocks/entity-header";
 import { Paged } from "@/components/blocks/loadable";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ExportMenu } from "@/components/sections/shared/export-menu";
+import { everyPage } from "@/hooks/use-cursor-list";
 import { uploadFile } from "@/data/remote/upload";
 import { http, newKey, type Page } from "@/data/http/client";
 import { formatDate, formatRWF } from "@/lib/format";
@@ -137,6 +139,15 @@ export function RegisterPage() {
   return (
     <div className="space-y-5">
       <PageHeader title={register.title} description={register.lead} />
+      {/* No filters or selection on these card registers: the whole list downloads. */}
+      <ExportMenu
+        key={slug}
+        title={register.title}
+        noun="records"
+        module="real-estate"
+        rows={() => everyPage(async ({ cursor, limit }) => (await http.get<Page<Row>>(`/rentals/${slug}`, { params: { cursor, limit } })).data, {})}
+        columns={[{ header: "Ref", value: (row: Row) => row.ref }, ...register.columns.map(([key, header]) => ({ header, value: (row: Row) => String(row[key] ?? "") })), { header: "Status", value: (row: Row) => row.status }]}
+      />
       {register.create ? (
         <>
           <Button onClick={() => setAdding(!adding)} aria-expanded={adding}>

@@ -296,6 +296,8 @@ export function ReturnsList() {
       }
     >
       <DataTable
+        views="returns"
+        exportName="Returns"
         {...data.table}
         columns={columns}
         getRowId={(v) => v.ret.id}

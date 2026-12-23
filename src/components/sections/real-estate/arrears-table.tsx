@@ -300,6 +300,8 @@ export function ArrearsTable({
         ) : null}
       </div>
       <DataTable
+        views="arrears"
+        exportName="Arrears"
         {...server?.table}
         data={visible}
         columns={columns}

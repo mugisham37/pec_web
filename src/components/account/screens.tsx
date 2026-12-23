@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Container, EmptyState } from "@/components/site/primitives";
 import * as api from "@/data/account";
 import { formatDate, formatRWF } from "@/lib/format";
-import { useT } from "@/lib/i18n";
+import { setLanguage, useT, type Language } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { AREAS, GENERAL, type Action, type Column, type Section } from "./sections";
 
@@ -32,7 +32,7 @@ export function AccountNav() {
     ["/account/security", "Payment and security"],
   ];
   return (
-    <nav aria-label="Account" className="flex gap-1 overflow-x-auto pb-2 md:flex-col md:overflow-visible">
+    <nav aria-label={t("Account")} className="flex gap-1 overflow-x-auto pb-2 md:flex-col md:overflow-visible">
       {links.map(([href, label]) => {
         const active = href === "/account" ? path === href : path === href || path.startsWith(`${href}/`);
         return (
@@ -110,7 +110,7 @@ export function Profile() {
               const yes = (channel: string) => (p.consents.some((c) => c.channel === channel && c.purpose === "marketing" && c.granted) ? "yes" : undefined);
               return (
                 <>
-                  <p className="text-sm text-ink-3">Signed in with {m.phone ?? m.email}. To change this number, contact support.</p>
+                  <p className="text-sm text-ink-3">{t("Signed in with {who}. To change this number, contact support.", { who: m.phone ?? m.email ?? "" })}</p>
                   <AutoForm
                     fields={[
                       { name: "name", label: "Full name", required: true, defaultValue: m.name },
@@ -124,8 +124,9 @@ export function Profile() {
                     submit="Save"
                     onSubmit={async ({ name, email, otherPhone, language, sms, email_news, whatsapp }) => {
                       await api.act("profile", { name, email: email || undefined, language, otherPhones: otherPhone ? [otherPhone] : [], consents: { sms: !!sms, email: !!email_news, whatsapp: !!whatsapp } });
+                      setLanguage(language as Language);
                       await client.invalidateQueries({ queryKey: ["account"] });
-                      toast.success("Saved");
+                      toast.success(t("Saved"));
                     }}
                   />
                   <p className="text-sm">
@@ -144,17 +145,18 @@ export function Profile() {
 }
 
 function Value({ row, col }: { row: api.Row; col: Column }) {
+  const t = useT();
   const v = row[col.key];
   if (v === undefined || v === null || v === "") return <>–</>;
   if (col.kind === "money") return <>{formatRWF(Number(v))}</>;
   if (col.kind === "date") return <>{formatDate(String(v), "long")}</>;
-  if (col.kind === "status") return <Badge variant="neutral">{String(v)}</Badge>;
+  if (col.kind === "status") return <Badge variant="neutral">{t(String(v))}</Badge>;
   if (col.kind === "link")
     return (
       // Same-origin or https only: the value comes from data.
       /^(\/(?!\/)|https:)/.test(String(v)) ? (
         <a href={String(v)} className="text-brand-ink underline" target="_blank" rel="noreferrer">
-          Open
+          {t("Open")}
         </a>
       ) : (
         <>–</>
@@ -192,7 +194,7 @@ function List({ path, route, section }: { path: string; route: string; section: 
               }
               await api.act(path, body, key);
               setAdding(false);
-              toast.success("Saved");
+              toast.success(t("Saved"));
               await client.invalidateQueries({ queryKey: ["account", path] });
             }}
           />
@@ -234,7 +236,7 @@ function Detail({ path, route, id, section }: { path: string; route: string; id:
     queryFn: async () => {
       if (!section.noDetail) return api.detail(path, id);
       const row = (await api.list(path)).items.find((r) => r.id === id);
-      if (!row) throw new ApiError("We couldn't find that.", "not-found");
+      if (!row) throw new ApiError(t("We couldn't find that."), "not-found");
       return row;
     },
   });
@@ -266,11 +268,11 @@ function Detail({ path, route, id, section }: { path: string; route: string; id:
               ))}
             </dl>
             {Array.isArray(row.replies) && row.replies.length ? (
-              <ul className="space-y-2" aria-label="Replies">
+              <ul className="space-y-2" aria-label={t("Replies")}>
                 {(row.replies as { id: string; fromStaff: boolean; body: string; createdAt: string }[]).map((r) => (
                   <li key={r.id} className={cn("rounded-card border border-line p-3 text-sm", r.fromStaff ? "bg-brand-tint" : "bg-surface")}>
                     <p className="text-xs text-ink-4">
-                      {r.fromStaff ? "PEC" : "You"} · {formatDate(r.createdAt, "long")}
+                      {r.fromStaff ? "PEC" : t("You")} · {formatDate(r.createdAt, "long")}
                     </p>
                     <p className="whitespace-pre-wrap">{r.body}</p>
                   </li>
@@ -299,7 +301,7 @@ function Detail({ path, route, id, section }: { path: string; route: string; id:
                   if (r && r.redirectUrl?.startsWith("https://")) return location.assign(r.redirectUrl);
                   if (r && r.paymentId) return router.push(`/account/payments/${r.paymentId}`);
                   setOpen(undefined);
-                  toast.success(open.verb === "pay" ? "Approve the request on your phone" : "Done");
+                  toast.success(t(open.verb === "pay" ? "Approve the request on your phone" : "Done"));
                   await client.invalidateQueries({ queryKey: ["account", path] });
                 }}
               />
@@ -328,6 +330,11 @@ export function AccountPath() {
     return (
       <div className="space-y-4">
         <h1 className="text-headline">{t(area.title)}</h1>
+        {area.slug === "contractor" ? (
+          <Link href="/field/contractor" className="block rounded-card bg-brand-tint p-4 font-medium text-brand-ink">
+            {t("Open my jobs screen")}
+          </Link>
+        ) : null}
         {area.sections.map((s) => (
           <Link key={s.slug} href={`/account/${area.slug}/${s.slug}`} className="block rounded-card border border-line bg-surface p-4 font-medium hover:shadow-raised">
             {t(s.title)}

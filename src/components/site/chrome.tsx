@@ -45,10 +45,10 @@ export function SiteHeader() {
         {t("Skip to content")}
       </a>
       <Container className="flex h-full items-center gap-6">
-        <Link href="/" aria-label="PEC home">
+        <Link href="/" aria-label={t("PEC home")}>
           <Logo />
         </Link>
-        <nav aria-label="Main" className="flex gap-6 max-md:hidden">
+        <nav aria-label={t("Main")} className="flex gap-6 max-md:hidden">
           <NavLinks />
         </nav>
         <div className="ml-auto flex items-center gap-1">
@@ -60,7 +60,7 @@ export function SiteHeader() {
             ))}
           </select>
           <Button asChild variant="ghost" size="icon">
-            <Link href="/shop/cart" aria-label={`Cart, ${count} items`} className="relative">
+            <Link href="/shop/cart" aria-label={t("Cart, {n} items", { n: count })} className="relative">
               <ShoppingBagIcon />
               {count ? <span className="absolute -top-0.5 -right-0.5 grid min-w-4 place-items-center rounded-full bg-brand px-1 text-[10px] text-white">{count}</span> : null}
             </Link>
@@ -72,7 +72,7 @@ export function SiteHeader() {
           </Button>
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="md:hidden" aria-label="Menu">
+              <Button variant="ghost" size="icon" className="md:hidden" aria-label={t("Menu")}>
                 <MenuIcon />
               </Button>
             </SheetTrigger>
@@ -80,7 +80,7 @@ export function SiteHeader() {
               <SheetHeader>
                 <SheetTitle>{t("Menu")}</SheetTitle>
               </SheetHeader>
-              <nav aria-label="Mobile" className="flex flex-col gap-4 px-4">
+              <nav aria-label={t("Menu")} className="flex flex-col gap-4 px-4">
                 <NavLinks className="text-lg" onPick={() => setOpen(false)} />
               </nav>
             </SheetContent>

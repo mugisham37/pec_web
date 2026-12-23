@@ -1,4 +1,5 @@
 /** `/api/account/v1`: the signed-in party's own records (plan §5.2, §9). */
+import type { Got } from "../http/api-types.ts";
 import { COMPANY, read, send, surface, type Page } from "../public/client.ts";
 
 export const accountHttp = surface("/api/account/v1", {
@@ -9,13 +10,13 @@ export const accountHttp = surface("/api/account/v1", {
   },
 });
 
-export type Me = { id: string; name: string; phone?: string | null; email?: string | null; language?: string | null; roles: string[] };
+export type Me = Omit<Got<"/api/account/v1/auth/me">["party"], "kind"> & { roles: Got<"/api/account/v1/auth/me">["roles"] };
 export const me = async (): Promise<Me> => {
-  const r = await read<{ party: Omit<Me, "roles">; roles: string[] }>(accountHttp, "/auth/me");
+  const r = await read<Got<"/api/account/v1/auth/me">>(accountHttp, "/auth/me");
   return { ...r.party, roles: r.roles };
 };
-export const urgent = () => read<{ items: { title: string; detail?: string; href: string }[] }>(accountHttp, "/urgent");
-export type ProfileData = { otherPhones: string[]; consents: { channel: string; purpose: string; granted: boolean }[] };
+export const urgent = () => read<Got<"/api/account/v1/urgent">>(accountHttp, "/urgent");
+export type ProfileData = Omit<Got<"/api/account/v1/profile">, "otherPhones"> & { otherPhones: string[] };
 export const profile = () => read<ProfileData>(accountHttp, "/profile");
 export const requestCode = (phone: string) => send(accountHttp, "/auth/request-code", { phone, company: COMPANY });
 export const verifyCode = (phone: string, code: string) => send(accountHttp, "/auth/verify-code", { phone, code, company: COMPANY });
@@ -39,11 +40,7 @@ export async function uploadPhoto(area: string, file: File) {
 }
 
 /* Sign-in extras and saved payment methods. */
-export type Security = {
-  hasPassword: boolean;
-  passkeys: { id: string; createdAt: string; lastUsedAt: string | null }[];
-  devices: { id: string; userAgent: string; lastSignInAt: string; current: boolean }[];
-};
+export type Security = Got<"/api/account/v1/auth/security">;
 export const security = () => read<Security>(accountHttp, "/auth/security");
 export const setPassword = async (password: string | null) => void (await accountHttp.put("/auth/password", { password }));
 export const forgetDevice = (id: string) => send(accountHttp, `/auth/devices/${encodeURIComponent(id)}/forget`);
@@ -61,8 +58,8 @@ export async function passkeySignIn() {
   await send(accountHttp, "/auth/passkey/sign-in", { response: (credential as PublicKeyCredential).toJSON() });
 }
 
-export type PaymentMethod = { id: string; kind: "momo" | "airtel" | "bank" | "card"; label: string; last4: string; bank: string | null; isDefault: boolean };
+export type PaymentMethod = Got<"/api/account/v1/payment-methods">["items"][number];
 export const methodName = (m: PaymentMethod) => `${m.bank ?? { momo: "MTN MoMo", airtel: "Airtel Money", bank: "Bank", card: "Card" }[m.kind]} ··${m.last4}${m.label ? ` (${m.label})` : ""}`;
-export const paymentMethods = async () => (await read<{ items: PaymentMethod[] }>(accountHttp, "/payment-methods")).items;
+export const paymentMethods = async () => (await read<Got<"/api/account/v1/payment-methods">>(accountHttp, "/payment-methods")).items;
 export const addPaymentMethod = (body: { kind: string; number: string; bank?: string; label?: string }) => send(accountHttp, "/payment-methods", body);
 export const removePaymentMethod = async (id: string) => void (await accountHttp.delete(`/payment-methods/${encodeURIComponent(id)}`));

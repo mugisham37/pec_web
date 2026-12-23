@@ -256,6 +256,37 @@ export const REGISTERS: Record<string, Register> = {
     create: [pick("projectUnitId", "Unit", "projectUnits"), text("name", "Buyer"), phone, num("deposit", "Deposit (RWF)"), num("instalments", "Monthly instalments")],
     actions: [act("handover", "Hand over", ["reserved"])],
   },
+  associations: {
+    title: "Owners' associations",
+    lead: "One per building. Spend from the reserve fund here.",
+    columns: [["ref", "Ref"], ["name", "Name"], ["lastSpent", "Last spent on"]],
+    create: [pick("propertyId", "Property", "properties"), text("name", "Name")],
+    actions: [act("spend", "Spend from reserve", ["active"], [pick("accountId", "Paid from", "moneyAccounts"), num("amount", "Amount (RWF)"), text("description", "What for"), date("date", "Date", false)])],
+  },
+  members: {
+    title: "Unit owners",
+    lead: "Who owns each unit. Owners see their contributions and the fund statement in their account.",
+    columns: [["name", "Owner"], ["phone", "Phone"], ["unit", "Unit"], ["association", "Association"]],
+    create: [pick("associationId", "Association", "associations"), pick("unitId", "Unit", "units"), text("name", "Owner"), phone, { name: "email", label: "Email", type: "email" }],
+    actions: [act("remove", "No longer owner", ["active"])],
+  },
+  "association-budgets": {
+    title: "Association budgets",
+    lead: "The year's amount, billed monthly to unit owners by floor area.",
+    columns: [["association", "Association"], ["year", "Year"], ["amount", "Year total", "money"], ["billed", "Last billed (units)"]],
+    create: [pick("associationId", "Association", "associations"), num("year", "Year"), num("amount", "Amount for the year (RWF)")],
+    actions: [act("approve", "Approve", ["draft"]), act("bill", "Bill this month", ["approved"])],
+  },
+  contributions: {
+    title: "Contributions",
+    lead: "Monthly contributions billed to unit owners.",
+    columns: [["ref", "Ref"], ["owner", "Owner"], ["unit", "Unit"], ["period", "Month"], ["amount", "Amount", "money"]],
+  },
+  "fund-expenses": {
+    title: "Reserve fund spending",
+    lead: "What was paid out of each association's reserve fund.",
+    columns: [["date", "Date", "date"], ["association", "Association"], ["description", "What"], ["amount", "Amount", "money"]],
+  },
   compliance: {
     title: "Property compliance",
     lead: "Titles (UPI), permits, insurance, claims, valuations and property tax with due dates.",

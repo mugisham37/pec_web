@@ -528,6 +528,8 @@ export function PropertiesList() {
           </>
         ) : (
           <DataTable
+            views="properties"
+            exportName="Properties"
             data={shown}
             cursor={list.table.cursor}
             columns={columns}

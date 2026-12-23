@@ -24,3 +24,4 @@ export const {
   restoreUser,
   saveRoleGrants,
 } = api;
+export { pageUsers } from "../remote/people.ts";

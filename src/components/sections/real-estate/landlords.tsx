@@ -245,6 +245,8 @@ export function LandlordsList() {
       onRetry={data.retry}
     >
       <DataTable
+        views="landlords"
+        exportName="Landlords"
         {...data.table}
         columns={columns}
         getRowId={(r) => r.landlord.id}

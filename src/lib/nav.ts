@@ -49,6 +49,7 @@ const WORKSPACE_NAV: Record<Workspace, Group | Group[]> = {
       ["Owners", [["Landlords", "landlords", KeyRoundIcon], ["Agreements", "agreements", FileSignatureIcon], ["Owner approvals", "approvals", CheckCheckIcon], ["Expenses", "expenses", ReceiptIcon], ["Commissions", "commissions", HandCoinsIcon]]],
       ["Sell", [["Sales pipeline", "sales", BarChart3Icon], ["Offers", "offers", HandCoinsIcon], ["Due diligence", "checklist", ClipboardListIcon], ["Co-agents", "co-agents", UsersIcon], ["Instalments", "instalments", CoinsIcon], ["Developments", "projects", LandmarkIcon], ["Development units", "project-units", LayoutGridIcon], ["Reservations", "reservations", LockIcon]]],
       ["Properties", [["Properties", "properties", Building2Icon], ["Compliance", "compliance", ShieldCheckIcon]]],
+      ["Associations", [["Associations", "associations", LandmarkIcon], ["Unit owners", "members", UsersIcon], ["Budgets", "association-budgets", ClipboardListIcon], ["Contributions", "contributions", CoinsIcon], ["Fund spending", "fund-expenses", HandCoinsIcon]]],
     ] as [string, [string, string, LucideIcon][]][]
   ).map(([title, items]) => ({ title, items: items.map(([label, path, icon]) => ({ label, href: path ? `/real-estate/${path}` : "/real-estate", icon, guard: view("real-estate") })) })),
   events: (

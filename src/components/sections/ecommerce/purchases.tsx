@@ -433,6 +433,8 @@ export function PurchasesList() {
         />
       ) : (
         <DataTable
+          views="purchase-orders"
+          exportName="Purchase orders"
           {...data.table}
           columns={columns}
           getRowId={(v) => v.po.id}

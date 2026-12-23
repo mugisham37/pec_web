@@ -5,7 +5,7 @@ import { type RoleGrants } from "../../domain/permissions.ts";
 import { needsDepartment, inviteErrors, commentOf, INVITE_DAYS, inviteExpiry } from "../rules/people.ts";
 export { commentOf, INVITE_DAYS, needsDepartment, inviteExpiry, inviteErrors };
 /** Department-scoped viewers (users: view@dept) only see their own department's people. */
-export declare const listUsers: () => Promise<{
+export declare const listUsers: (params?: { role?: string }) => Promise<{
     id: string;
     createdAt: string;
     slug: string;

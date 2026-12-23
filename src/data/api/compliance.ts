@@ -31,3 +31,4 @@ export const {
   uploadContractDocument,
   listDocuments,
 } = api;
+export { pageTaxReturns } from "../remote/compliance.ts";

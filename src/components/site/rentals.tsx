@@ -11,7 +11,12 @@ import { Button } from "@/components/ui/button";
 import { StockImage } from "@/components/ui/stock-image";
 import * as api from "@/data/public/rentals";
 import { formatDate } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { Container, EmptyState, FiltersDrawer, Hero, ListingCard, PriceTag, SearchBar, Section, grid, type Filter } from "./primitives";
+
+function Tr({ text }: { text: string }) {
+  return <>{useT()(text)}</>;
+}
 
 const DISTRICTS = ["Gasabo", "Kicukiro", "Nyarugenge"];
 const FILTERS: Filter[] = [
@@ -52,7 +57,7 @@ export function RentalsHome() {
             </Button>
           ))}
           <Button asChild variant="link">
-            <Link href="/rentals/sale">Property for sale</Link>
+            <Link href="/rentals/sale"><Tr text="Property for sale" /></Link>
           </Button>
         </div>
       </Section>
@@ -61,7 +66,7 @@ export function RentalsHome() {
       </Section>
       <Section title="Own property?">
         <Button asChild size="lg">
-          <Link href="/rentals/list-property">List your property with PEC</Link>
+          <Link href="/rentals/list-property"><Tr text="List your property with PEC" /></Link>
         </Button>
       </Section>
     </>
@@ -83,16 +88,18 @@ export function Search({ kind }: { kind: "rent" | "sale" }) {
 }
 
 function Gallery({ photos, alt }: { photos: string[]; alt: string }) {
+  const t = useT();
   return (
     <div className="grid gap-2 sm:grid-cols-2">
       {(photos.length ? photos : [undefined]).slice(0, 4).map((src, i) => (
-        <StockImage key={i} src={src} alt={`${alt}, photo ${i + 1}`} ratio="4/3" className={i === 0 ? "rounded-card sm:col-span-2" : "rounded-card"} priority={i === 0} />
+        <StockImage key={i} src={src} alt={`${alt}, ${t("Photo {n}", { n: i + 1 })}`} ratio="4/3" className={i === 0 ? "rounded-card sm:col-span-2" : "rounded-card"} priority={i === 0} />
       ))}
     </div>
   );
 }
 
 export function PropertyPage() {
+  const t = useT();
   const { id } = useParams<{ id: string }>();
   const q = useQuery({ queryKey: ["public", "property", id], queryFn: () => api.property(id) });
   return (
@@ -114,11 +121,11 @@ export function PropertyPage() {
             {p.lat != null && p.lng != null ? (
               <Button asChild variant="outline">
                 <a href={`https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lng}#map=16/${p.lat}/${p.lng}`} target="_blank" rel="noreferrer">
-                  View on the map
+                  {t("View on the map")}
                 </a>
               </Button>
             ) : null}
-            <h2 className="text-title">Available units</h2>
+            <h2 className="text-title">{t("Available units")}</h2>
             {p.units.length ? (
               <div className={grid}>
                 {p.units.map((u) => (
@@ -141,6 +148,7 @@ const useUnit = () => {
 };
 
 export function UnitPage() {
+  const t = useT();
   const { id, q } = useUnit();
   return (
     <Container className="py-10">
@@ -156,20 +164,20 @@ export function UnitPage() {
               {u.description ? <p className="max-w-2xl text-ink-2">{u.description}</p> : null}
               <div className="flex flex-wrap gap-2">
                 {[...u.features, ...(u.furnished ? ["Furnished"] : []), ...(u.parking ? ["Parking"] : [])].map((f) => (
-                  <Badge key={f} variant="neutral">{f}</Badge>
+                  <Badge key={f} variant="neutral">{t(f)}</Badge>
                 ))}
               </div>
             </div>
             <aside className="h-fit space-y-3 rounded-panel border border-line bg-surface p-6 shadow-raised lg:sticky lg:top-24">
               <PriceTag className="text-2xl" amount={u.price} suffix={u.kind === "rent" ? "/ month" : undefined} />
-              {u.deposit ? <p className="text-sm text-ink-4">Deposit <PriceTag amount={u.deposit} /></p> : null}
-              {u.availableFrom ? <p className="text-sm text-ink-4">Available from {formatDate(u.availableFrom, "long")}</p> : null}
+              {u.deposit ? <p className="text-sm text-ink-4">{t("Deposit")} <PriceTag amount={u.deposit} /></p> : null}
+              {u.availableFrom ? <p className="text-sm text-ink-4">{t("Available from {date}", { date: formatDate(u.availableFrom, "long") })}</p> : null}
               <Button asChild size="lg" className="w-full">
-                <Link href={`/rentals/unit/${id}/viewing`}>Book a viewing</Link>
+                <Link href={`/rentals/unit/${id}/viewing`}>{t("Book a viewing")}</Link>
               </Button>
               {u.kind === "rent" ? (
                 <Button asChild variant="outline" size="lg" className="w-full">
-                  <Link href={`/rentals/unit/${id}/apply`}>Apply now</Link>
+                  <Link href={`/rentals/unit/${id}/apply`}>{t("Apply now")}</Link>
                 </Button>
               ) : null}
             </aside>
@@ -187,22 +195,23 @@ const PERSON: FieldSpec[] = [
 ];
 
 export function BookViewing() {
+  const t = useT();
   const { id } = useParams<{ id: string }>();
   const q = useQuery({ queryKey: ["public", "slots", id], queryFn: () => api.slots(id) });
   return (
     <Container className="max-w-lg py-10">
-      <h1 className="text-headline mb-6">Book a viewing</h1>
+      <h1 className="text-headline mb-6">{t("Book a viewing")}</h1>
       <Loadable q={q}>
         {(slots) =>
           slots.length ? (
             <AutoForm
-              fields={[{ name: "slotId", label: "Time", type: "select", required: true, options: slots.map((s) => ({ value: s.id, label: `${formatDate(s.startsAt, "datetime")}${s.agent ? ` with ${s.agent}` : ""}` })) }, ...PERSON]}
+              fields={[{ name: "slotId", label: "Time", type: "select", required: true, options: slots.map((s) => ({ value: s.id, label: s.agent ? t("{when} with {agent}", { when: formatDate(s.startsAt, "datetime"), agent: s.agent }) : formatDate(s.startsAt, "datetime") })) }, ...PERSON]}
               submit="Book viewing"
               onSubmit={(v) => api.bookViewing(id, v)}
               done={<EmptyState title="Viewing booked" description="We will send you a reminder by SMS." />}
             />
           ) : (
-            <EmptyState title="No viewing times are open" description="Send us a message and we will arrange one." action={<Button asChild><Link href="/contact">Contact us</Link></Button>} />
+            <EmptyState title="No viewing times are open" description="Send us a message and we will arrange one." action={<Button asChild><Link href="/contact">{t("Contact us")}</Link></Button>} />
           )
         }
       </Loadable>
@@ -227,6 +236,7 @@ const STEPS: { title: string; fields: FieldSpec[] }[] = [
 
 /** S77: details → income → documents → consent; the holding deposit is paid on the payment page. */
 export function Apply() {
+  const t = useT();
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const [step, setStep] = useState(0);
@@ -235,8 +245,8 @@ export function Apply() {
   const last = step === STEPS.length - 1;
   return (
     <Container className="max-w-lg py-10">
-      <p className="eyebrow">Step {step + 1} of {STEPS.length}</p>
-      <h1 className="text-headline mb-6">{STEPS[step]!.title}</h1>
+      <p className="eyebrow">{t("Step {n} of {total}", { n: step + 1, total: STEPS.length })}</p>
+      <h1 className="text-headline mb-6">{t(STEPS[step]!.title)}</h1>
       <AutoForm
         key={step}
         fields={STEPS[step]!.fields.map((f) => ({ ...f, defaultValue: values[f.name] }))}
@@ -264,7 +274,7 @@ export function Apply() {
       >
         {step ? (
           <Button type="button" variant="ghost" onClick={() => setStep(step - 1)}>
-            Back
+            {t("Back")}
           </Button>
         ) : null}
       </AutoForm>
@@ -273,6 +283,7 @@ export function Apply() {
 }
 
 export function ApplicationStatus() {
+  const t = useT();
   const { ref } = useParams<{ ref: string }>();
   const q = useQuery({ queryKey: ["public", "application", ref], queryFn: () => api.application(ref) });
   return (
@@ -280,9 +291,9 @@ export function ApplicationStatus() {
       <Loadable q={q}>
         {(a) => (
           <EmptyState
-            title={`Application ${a.ref}: ${a.status}`}
-            description={`${a.unitTitle}. Updated ${formatDate(a.updatedAt, "long")}. ${a.note ?? ""}`}
-            action={a.paymentId ? <Button asChild><Link href="/account/payments">Pay the holding deposit</Link></Button> : <Button asChild variant="outline"><Link href="/account">My account</Link></Button>}
+            title={t("Application {ref}: {status}", { ref: a.ref, status: t(a.status) })}
+            description={`${a.unitTitle}. ${t("Updated {date}", { date: formatDate(a.updatedAt, "long") })}. ${a.note ?? ""}`}
+            action={a.paymentId ? <Button asChild><Link href="/account/payments">{t("Pay the holding deposit")}</Link></Button> : <Button asChild variant="outline"><Link href="/account">{t("My account")}</Link></Button>}
           />
         )}
       </Loadable>

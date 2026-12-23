@@ -30,7 +30,7 @@ export function useReceiptFlow(
   askedLine?: number,
   onSaved?: () => void,
 ) {
-  const db = useOpsDb();
+  const db = useOpsDb("requisition", d?.requisition.id);
   const [uploadKey, setUploadKey] = useState<string>();
   const online = useOnline();
   const [photo, setPhoto] = useState<{

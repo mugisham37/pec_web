@@ -298,6 +298,8 @@ export function RentList() {
               ) : null}
             </div>
             <DataTable
+              views="rent-receipts"
+              exportName="Rent receipts"
               {...receipts.table}
               columns={columns}
               getRowId={(r) => r.ref}

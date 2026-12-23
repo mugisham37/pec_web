@@ -924,6 +924,8 @@ export function EventSalesTab() {
         noun="orders"
       />
       <DataTable
+        views="ticket-sales"
+        exportName="Ticket sales"
         {...sales.table}
         columns={columns}
         getRowId={(r) => r.sale.id}
@@ -1100,6 +1102,8 @@ export function EventAttendeesTab() {
         noun={`tickets · ${list.data?.checkedIn ?? 0} checked in`}
       />
       <DataTable
+        views="attendees"
+        exportName="Attendees"
         {...list.table}
         columns={columns}
         getRowId={(r) => r.ticket.id}

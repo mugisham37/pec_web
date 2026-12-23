@@ -133,7 +133,7 @@ export function ApprovalsInbox({
   selRef?: string;
 }) {
   const router = useRouter();
-  const db = useOpsDb();
+  const db = useOpsDb("inbox");
   const [type, setType] = useQueryState("type", {
     ...parseAsEnum(TYPE_IDS),
     default: "for-me" as InboxType,

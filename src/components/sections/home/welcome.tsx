@@ -396,7 +396,7 @@ export function WelcomeModal({
   onTour: () => void;
 }) {
   const { user } = useSession();
-  const db = useOpsDb();
+  const db = useOpsDb("home");
   const [twoStep, setTwoStep] = useState(false);
   const [, bump] = useState(0);
   if (!user) return null;

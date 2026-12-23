@@ -3,7 +3,8 @@ import type { Notification, Role, User } from "../../domain/people.ts";
 import { normalizeRwPhone } from "../../lib/momo.ts";
 import type * as contract from "../contracts/people.ts";
 import { needsDepartment } from "../rules/people.ts";
-import { http } from "../http/client.ts";
+import type { Got } from "../http/api-types.ts";
+import { http, type PageParams } from "../http/client.ts";
 import { all, clean } from "./pages.ts";
 
 export { inviteErrors, commentOf, INVITE_DAYS, needsDepartment, inviteExpiry } from "../rules/people.ts";
@@ -18,7 +19,14 @@ export function toUser(u: UserView): User {
 }
 const userPath = (id: string) => `/users/${encodeURIComponent(id)}`;
 
-export const listUsers: typeof contract.listUsers = async () => (await all<UserView>("/users")).map(toUser);
+export const listUsers = async (params?: { role?: string }) => (await all<UserView>("/users", params)).map(toUser);
+
+export type UserPageParams = PageParams & { q?: string; role?: string; department?: string; status?: string; slug?: string };
+/** `counts` (per status, under the other filters) comes with the first page only. */
+export async function pageUsers(params: UserPageParams) {
+  const { data } = await http.get<Got<"/api/v1/users">>("/users", { params });
+  return { items: data.items.map((u) => toUser(u as unknown as UserView)), nextCursor: data.nextCursor ?? null, counts: data.counts };
+}
 
 const roleVersions = new Map<string, number>();
 

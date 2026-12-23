@@ -2,6 +2,7 @@
 import axios, { AxiosError, type AxiosInstance } from "axios";
 import { newKey, toMoney } from "../http/client.ts";
 import { ApiError, problemToError } from "../http/errors.ts";
+import type { Amounts } from "../http/api-types.ts";
 import { botToken } from "../../lib/turnstile.ts";
 
 export { newKey, toMoney, ApiError };
@@ -51,4 +52,4 @@ export const send = async <T = void>(client: AxiosInstance, url: string, body?: 
   (await client.post<T>(url, body, { idempotencyKey })).data;
 
 /** Money arrives as digit strings (bigint). Converts the named fields of a row. */
-export const money = <T extends object>(row: T, ...keys: (keyof T)[]) => toMoney(row, ...keys) as unknown as T;
+export const money = <T extends object, K extends keyof T>(row: T, ...keys: K[]) => toMoney(row, ...keys) as unknown as Amounts<T, K>;

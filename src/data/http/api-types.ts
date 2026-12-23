@@ -13,3 +13,9 @@ export type Response<P extends keyof paths, M extends keyof paths[P]> = paths[P]
       ? B
       : never
   : never;
+
+/** What a GET answers: `Got<"/api/v1/approvals">`. */
+export type Got<P extends keyof paths> = paths[P] extends { get: { responses: { 200: { content: { "application/json": infer B } } } } } ? B : never;
+
+/** Money travels as digit strings; the named fields are numbers once `money()` has run. */
+export type Amounts<T, K extends keyof T> = { [P in keyof T]: P extends K ? Exclude<T[P], string> | number : T[P] };

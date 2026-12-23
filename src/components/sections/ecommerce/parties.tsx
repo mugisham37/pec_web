@@ -193,6 +193,8 @@ export function CustomersList() {
       }
     >
       <DataTable
+        views="customers"
+        exportName="Customers"
         {...data.table}
         columns={columns}
         getRowId={(r) => r.customer.id}
@@ -580,6 +582,8 @@ export function SuppliersList() {
       }
     >
       <DataTable
+        views="suppliers"
+        exportName="Suppliers"
         {...data.table}
         columns={columns}
         getRowId={(r) => r.supplier.id}

@@ -522,7 +522,7 @@ export function ReceiptReminderButton({
   r: Requisition;
   className?: string;
 }) {
-  const db = useOpsDb();
+  const db = useOpsDb("requisition");
   const [open, setOpen] = useState(false);
   const requester = db.users.find((u) => u.id === r.requesterId);
   return (

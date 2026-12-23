@@ -1,7 +1,7 @@
 "use client";
 
 /** en/rw/fr for the public site and the account. English is the key, so a missing entry still reads. */
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { STRINGS } from "./i18n.strings";
 
 export const LANGUAGES = [
@@ -29,11 +29,21 @@ export function setLanguage(language: Language) {
 }
 
 /** shortcut: chosen in the browser and applied after load; put the language in the address when search engines need it. */
-export const useLanguage = () => useSyncExternalStore(subscribe, stored, (): Language => "en");
+export function useLanguage() {
+  const language = useSyncExternalStore(subscribe, stored, (): Language => "en");
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+  return language;
+}
 
-export const translate = (language: Language, text: string) => (language === "en" ? text : (STRINGS[text]?.[language === "rw" ? 0 : 1] ?? text));
+/** `{name}` in the text is replaced from `vars`, after the text is looked up. */
+export const translate = (language: Language, text: string, vars?: Record<string, string | number>) => {
+  const found = language === "en" ? text : (STRINGS[text]?.[language === "rw" ? 0 : 1] ?? text);
+  return vars ? found.replace(/\{(\w+)\}/g, (all, name: string) => String(vars[name] ?? all)) : found;
+};
 
 export function useT() {
   const language = useLanguage();
-  return useCallback((text: string) => translate(language, text), [language]);
+  return useCallback((text: string, vars?: Record<string, string | number>) => translate(language, text, vars), [language]);
 }

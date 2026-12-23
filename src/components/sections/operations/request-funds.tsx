@@ -148,7 +148,7 @@ function payeeOptions(db: DB) {
 /** S34: request funds. Autosaved draft; live budget impact and approval path; one step per screen on phones. */
 export function RequisitionDraftForm({ reqRef }: { reqRef: string }) {
   const router = useRouter();
-  const db = useOpsDb();
+  const db = useOpsDb("requisition");
   const { user } = useSession();
   const online = useOnline();
   const canSeeBudget = useCan("budgets", "view");

@@ -526,6 +526,8 @@ export function InventoryPage() {
         />
       ) : (
         <DataTable
+          views="inventory"
+          exportName="Inventory"
           data={rows}
           columns={columns}
           getRowId={(r) => r.product.id}

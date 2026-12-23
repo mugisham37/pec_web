@@ -51,6 +51,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { complianceApi, useQuery } from "@/data/api";
+import { everyPage, useCursorList } from "@/hooks/use-cursor-list";
 import { addMonths, daysBetween, periodOf, today } from "@/data/clock";
 import {
   TAX_GROUP,
@@ -146,23 +147,22 @@ export function TaxesHub() {
   ]
     .sort()
     .reverse();
-  const needle = q.q.trim().toLowerCase();
-  const rows = all.filter(
-    (r) =>
-      (q.type === "all" || TAX_GROUP[r.taxReturn.type] === q.type) &&
-      (!q.due ||
-        (r.taxReturn.status !== "paid" &&
-          daysBetween(t, r.taxReturn.dueDate) <= 30)) &&
-      (!needle ||
-        `${r.label} ${r.period} ${r.taxReturn.ref} ${r.taxReturn.acknowledgement ?? ""}`
-          .toLowerCase()
-          .includes(needle)),
-  );
+  const needle = q.q.trim();
+  const filters = {
+    year: q.year,
+    // PAYE and RSSB share a tab.
+    type: q.type === "all" ? undefined : Object.entries(TAX_GROUP).filter(([, g]) => g === q.type).map(([t]) => t).join(","),
+    q: needle || undefined,
+    dueWithin: q.due ? 30 : undefined,
+  };
+  const list = useCursorList(complianceApi.pageTaxReturns, filters, 20);
+  const rows = list.table.data;
+  const countOf = (tab: (typeof TYPES)[number]) => (list.data?.counts ?? []).filter((c) => tab === "all" || TAX_GROUP[c.type as keyof typeof TAX_GROUP] === tab).reduce((sum, c) => sum + c.count, 0);
   const k = taxKpis(d?.rows ?? [], Number(q.year));
   const open = (d?.rows ?? [])
     .filter((r) => r.taxReturn.status !== "paid")
     .sort((a, b) => a.taxReturn.dueDate.localeCompare(b.taxReturn.dueDate));
-  const docsOf = (id: string) => (d?.documents ?? []).filter((x) => x.link?.id === id);
+  const docsOf = (id: string) => [...new Map([...(d?.documents ?? []), ...(list.data?.documents ?? [])].map((x) => [x.id, x])).values()].filter((x) => x.link?.id === id);
   const proofFile = proof && {
     id: proof.id,
     name: proof.name,
@@ -438,7 +438,8 @@ export function TaxesHub() {
               title={`Tax register ${q.year}`}
               module="taxes"
               noun="returns"
-              rows={rows}
+              rows={() => everyPage(complianceApi.pageTaxReturns, filters)}
+              count={countOf(q.type)}
               columns={[
                 { header: "Ref", value: (r) => r.taxReturn.ref },
                 { header: "Tax", value: (r) => r.label },
@@ -466,14 +467,12 @@ export function TaxesHub() {
                 options: TYPES.map((v) => ({
                   value: v,
                   label: TYPE_LABEL[v],
-                  count: all.filter(
-                    (r) => v === "all" || TAX_GROUP[r.taxReturn.type] === v,
-                  ).length,
+                  count: countOf(v),
                 })),
                 value: q.type,
                 onChange: (v) => setQ({ type: v }),
               }}
-              resultCount={q.due ? rows.length : undefined}
+              resultCount={q.due ? countOf(q.type) : undefined}
               noun="returns"
             />
             {q.due ? (
@@ -485,9 +484,10 @@ export function TaxesHub() {
             ) : null}
             <DataTable
               data={rows}
+              loading={list.table.loading}
+              cursor={list.table.cursor}
               columns={columns}
               getRowId={(r) => r.taxReturn.id}
-              loading={data.loading && !d}
               skeletonRows={7}
               rowTone={(r) =>
                 r.state === "overdue"
@@ -512,12 +512,12 @@ export function TaxesHub() {
                 <EmptyState
                   icon={<FileTextIcon />}
                   title={
-                    all.length
+                    (d?.rows ?? []).some((r) => r.taxReturn.period.startsWith(q.year))
                       ? "No returns match these filters"
                       : `No returns recorded for ${q.year} yet`
                   }
                   action={
-                    all.length ? (
+                    (d?.rows ?? []).some((r) => r.taxReturn.period.startsWith(q.year)) ? (
                       <Button
                         variant="outline"
                         onClick={() =>

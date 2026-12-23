@@ -252,7 +252,7 @@ const RANGES: { value: HomeRange; label: string }[] = [
 /** S06 My work: greeting, quick actions, KPIs and panels configured per role and department (myWorkPlan). */
 export function MyWorkPage() {
   const { user } = useSession();
-  const db = useOpsDb();
+  const db = useOpsDb("home");
   const [range, setRange] = useQueryState("range", {
     ...parseAsEnum(RANGES.map((r) => r.value)),
     default: "week",
@@ -486,7 +486,7 @@ function DecisionsPanel() {
 }
 
 function LeasesPanel() {
-  const db = useOpsDb();
+  const db = useOpsDb("home");
   const q = useQuery(() => realEstateApi.getExpiringLeases(60), []);
   const items = q.data?.map((l) => {
     const unit = db.units.find((u) => u.id === l.unitId);
@@ -568,7 +568,7 @@ function TaxDeadlinesPanel() {
 }
 
 function PeoplePanel() {
-  const db = useOpsDb();
+  const db = useOpsDb("home");
   const failed = db.loginEvents.filter(
     (e) => !e.success && e.at.slice(0, 10) >= addDays(today(), -6),
   ).length;

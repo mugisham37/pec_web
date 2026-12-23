@@ -136,8 +136,8 @@ export const AREAS: Area[] = [
           { label: "Ask for a refund", verb: "refund", fields: [REASON] },
         ],
       },
-      { slug: "transfers", title: "Transfers and refunds", columns: [col("eventName", "Event"), col("kind", "Request"), status, date], empty: "No requests." },
-      { slug: "waitlist", title: "Waitlist and alerts", columns: [col("eventName", "Event"), status, date], empty: "You are not on any waitlist.", actions: [{ label: "Remove me", verb: "cancel" }] },
+      { slug: "transfers", noDetail: true, title: "Transfers and refunds", columns: [col("eventName", "Event"), col("kind", "Request"), status, date], empty: "No requests." },
+      { slug: "waitlist", noDetail: true, title: "Waitlist and alerts", columns: [col("eventName", "Event"), status, date], empty: "You are not on any waitlist.", actions: [{ label: "Remove me", verb: "cancel" }] },
     ],
   },
   {
@@ -164,11 +164,20 @@ export const AREAS: Area[] = [
     ],
   },
   {
+    slug: "owner",
+    title: "Your association",
+    roles: ["unit-owner"],
+    sections: [
+      { slug: "contributions", title: "Contributions", columns: [col("association", "Association"), amount, col("dueDate", "Due", "date"), status, col("unit", "Unit"), col("period", "Month")], empty: "Nothing billed yet.", actions: [PAY] },
+      { slug: "statements", title: "Fund statement", columns: [col("association", "Association"), col("collected", "Collected (RWF)", "money"), col("spent", "Spent (RWF)", "money"), col("balance", "Reserve fund (RWF)", "money"), col("paid", "You paid (RWF)", "money"), col("due", "You owe (RWF)", "money"), col("expenses", "Recent spending")], empty: "No statement yet." },
+    ],
+  },
+  {
     slug: "contractor",
     title: "Your jobs",
     roles: ["contractor"],
     sections: [
-      { slug: "work-orders", title: "Work orders", columns: [col("title", "Job"), ref, amount, status, date], empty: "No work orders.", actions: [{ label: "Mark done", verb: "done", fields: [{ name: "notes", label: "What was done", type: "textarea", required: true }, { name: "materials", label: "Materials used" }, { name: "minutes", label: "Time spent (minutes)", type: "number" }] }] },
+      { slug: "work-orders", title: "Work orders", columns: [col("title", "Job"), ref, amount, status, date], empty: "No work orders.", actions: [{ label: "Start work", verb: "start" }, { label: "Mark done", verb: "done", fields: [{ name: "notes", label: "What was done", type: "textarea", required: true }, { name: "materials", label: "Materials used" }, { name: "minutes", label: "Time spent (minutes)", type: "number" }] }] },
       { slug: "quote-requests", title: "Quote requests", columns: [col("title", "Job"), ref, amount, status, date], empty: "No quote requests.", actions: [{ label: "Send quote", verb: "submit", fields: [{ name: "amount", label: "Total price (RWF)", type: "number", required: true }, { name: "leadDays", label: "Days to do it", type: "number", required: true }, NOTE] }] },
     ],
   },
@@ -189,6 +198,7 @@ export const AREAS: Area[] = [
     sections: [
       {
         slug: "contracts",
+        noDetail: true,
         title: "Events and contracts",
         columns: [col("eventName", "Event"), col("role", "Your role"), col("fee", "Fee (RWF)", "money"), status, file],
         empty: "No contracts yet.",
@@ -198,8 +208,8 @@ export const AREAS: Area[] = [
           { label: "Decline", verb: "decline" },
         ],
       },
-      { slug: "settlements", title: "Settlements and payments", columns: [col("eventName", "Event"), amount, status, date, file], empty: "No settlements yet.", actions: [{ label: "Approve", verb: "approve" }, { label: "Query", verb: "query", fields: [REASON] }] },
-      { slug: "deliverables", title: "Deliverables and booths", columns: [col("title", "Item"), col("eventName", "Event"), col("dueDate", "Due", "date"), status], empty: "Nothing to deliver.", actions: [{ label: "Mark delivered", verb: "complete", fields: [NOTE] }] },
+      { slug: "settlements", noDetail: true, title: "Settlements and payments", columns: [col("eventName", "Event"), amount, status, date, file], empty: "No settlements yet.", actions: [{ label: "Approve", verb: "approve" }, { label: "Query", verb: "query", fields: [REASON] }] },
+      { slug: "deliverables", noDetail: true, title: "Deliverables and booths", columns: [col("title", "Item"), col("eventName", "Event"), col("dueDate", "Due", "date"), status], empty: "Nothing to deliver.", actions: [{ label: "Mark delivered", verb: "complete", fields: [NOTE] }] },
     ],
   },
 ];

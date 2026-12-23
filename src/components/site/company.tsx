@@ -8,6 +8,7 @@ import { Loadable } from "@/components/blocks/loadable";
 import { Button } from "@/components/ui/button";
 import * as api from "@/data/public/company";
 import { formatDate } from "@/lib/format";
+import { useT } from "@/lib/i18n";
 import { Container, EmptyState, EventCard, Faq, Hero, ListingCard, Marquee, ProductCard, Section, StaggerReveal, StickySteps, accentText, accentTint, grid, type Accent } from "./primitives";
 
 const BUSINESSES: { href: string; accent: Accent; name: string; line: string }[] = [
@@ -23,6 +24,7 @@ const FAQS = [
 ];
 
 export function Home() {
+  const t = useT();
   const q = useQuery({ queryKey: ["public", "featured"], queryFn: api.featured });
   return (
     <>
@@ -30,7 +32,7 @@ export function Home() {
         <div className="flex flex-wrap gap-3">
           {BUSINESSES.map((b) => (
             <Button asChild key={b.href} size="lg" variant={b.accent === "rentals" ? "default" : "outline"}>
-              <Link href={b.href}>{b.name}</Link>
+              <Link href={b.href}>{t(b.name)}</Link>
             </Button>
           ))}
         </div>
@@ -40,8 +42,8 @@ export function Home() {
         <StaggerReveal className="grid gap-5 md:grid-cols-3">
           {BUSINESSES.map((b) => (
             <Link key={b.href} href={b.href} className={`block h-full rounded-panel p-6 ${accentTint[b.accent]}`}>
-              <h3 className={`text-title ${accentText[b.accent]}`}>{b.name}</h3>
-              <p className="mt-2 text-ink-2">{b.line}</p>
+              <h3 className={`text-title ${accentText[b.accent]}`}>{t(b.name)}</h3>
+              <p className="mt-2 text-ink-2">{t(b.line)}</p>
             </Link>
           ))}
         </StaggerReveal>
@@ -72,7 +74,7 @@ export function Home() {
           ]}
         />
       </Section>
-      <Section eyebrow="Questions" title="Good to know" action={<Button asChild variant="outline"><Link href="/contact">Talk to us</Link></Button>}>
+      <Section eyebrow="Questions" title="Good to know" action={<Button asChild variant="outline"><Link href="/contact">{t("Talk to us")}</Link></Button>}>
         <Faq items={FAQS} />
       </Section>
     </>
@@ -122,6 +124,7 @@ export function Contact() {
 }
 
 export function Legal() {
+  const t = useT();
   const { doc } = useParams<{ doc: string }>();
   const q = useQuery({ queryKey: ["public", "legal", doc], queryFn: () => api.legal(doc) });
   return (
@@ -130,7 +133,7 @@ export function Legal() {
         {(d) => (
           <article className="max-w-2xl space-y-6">
             <h1 className="text-headline">{d.title}</h1>
-            <p className="text-sm text-ink-4">Updated {formatDate(d.updatedAt, "long")}</p>
+            <p className="text-sm text-ink-4">{t("Updated {date}", { date: formatDate(d.updatedAt, "long") })}</p>
             {d.sections.map((s) => (
               <section key={s.heading}>
                 <h2 className="text-title">{s.heading}</h2>

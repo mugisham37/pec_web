@@ -19,9 +19,9 @@ export function SecurityAndPayment() {
     try {
       await work();
       await client.invalidateQueries({ queryKey: ["account"] });
-      toast.success(done);
+      toast.success(t(done));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Something went wrong. Try again.");
+      toast.error(e instanceof Error ? e.message : t("Something went wrong. Try again."));
     }
   };
   const card = "space-y-3 rounded-card border border-line bg-surface p-4";
@@ -40,9 +40,9 @@ export function SecurityAndPayment() {
                   <li key={m.id} className={`${row} py-2`}>
                     <span>
                       {api.methodName(m)}
-                      {m.isDefault ? <span className="text-ink-4"> · default</span> : null}
+                      {m.isDefault ? <span className="text-ink-4"> · {t("default")}</span> : null}
                     </span>
-                    <Button variant="ghost" size="sm" aria-label={`Remove ${api.methodName(m)}`} onClick={() => run(() => api.removePaymentMethod(m.id), "Removed")}>
+                    <Button variant="ghost" size="sm" aria-label={t("Remove {name}", { name: api.methodName(m) })} onClick={() => run(() => api.removePaymentMethod(m.id), "Removed")}>
                       {t("Remove")}
                     </Button>
                   </li>
@@ -70,7 +70,7 @@ export function SecurityAndPayment() {
           <>
             <section className={card} aria-labelledby="password">
               <h2 id="password" className="text-title">{t("Password")}</h2>
-              <p className="text-sm text-ink-3">{s.hasPassword ? "You can sign in with your password. A code to your phone always works too." : "Optional. A code to your phone always works."}</p>
+              <p className="text-sm text-ink-3">{t(s.hasPassword ? "You can sign in with your password. A code to your phone always works too." : "Optional. A code to your phone always works.")}</p>
               <AutoForm
                 key={String(s.hasPassword)}
                 fields={[{ name: "password", label: "New password (10 characters or more)", type: "password", required: true }]}
@@ -86,10 +86,10 @@ export function SecurityAndPayment() {
 
             <section className={card} aria-labelledby="passkeys">
               <h2 id="passkeys" className="text-title">{t("Passkeys")}</h2>
-              <p className="text-sm text-ink-3">Sign in with your fingerprint, face or screen lock.</p>
+              <p className="text-sm text-ink-3">{t("Sign in with your fingerprint, face or screen lock.")}</p>
               {s.passkeys.map((p) => (
                 <div key={p.id} className={row}>
-                  <span>Added {formatDate(p.createdAt, "long")}</span>
+                  <span>{t("Added {date}", { date: formatDate(p.createdAt, "long") })}</span>
                   <Button variant="ghost" size="sm" onClick={() => run(() => api.removePasskey(p.id), "Removed")}>
                     {t("Remove")}
                   </Button>
@@ -105,12 +105,12 @@ export function SecurityAndPayment() {
               {s.devices.map((d) => (
                 <div key={d.id} className={row}>
                   <span className="min-w-0">
-                    <span className="block truncate">{d.userAgent || "Unknown device"}</span>
+                    <span className="block truncate">{d.userAgent || t("Unknown device")}</span>
                     <span className="text-ink-4">{d.current ? t("This device") : formatDate(d.lastSignInAt, "datetime")}</span>
                   </span>
                   {d.current ? null : (
                     <Button variant="ghost" size="sm" onClick={() => run(() => api.forgetDevice(d.id), "Signed out")}>
-                      Sign out
+                      {t("Sign out")}
                     </Button>
                   )}
                 </div>

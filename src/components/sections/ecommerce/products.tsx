@@ -393,6 +393,8 @@ export function ProductsList() {
     >
       {q.view === "table" ? (
         <DataTable
+          views="products"
+          exportName="Products"
           {...data.table}
           columns={columns}
           getRowId={(r) => r.product.id}

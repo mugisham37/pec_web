@@ -427,6 +427,8 @@ export function TenantsList() {
         }
       >
         <DataTable
+          views="tenants"
+          exportName="Tenants"
           {...data.table}
           columns={columns}
           getRowId={(r) => r.lease.id}

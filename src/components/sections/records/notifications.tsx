@@ -306,7 +306,7 @@ const refFromHref = (href: string) =>
 /** S53 notifications inbox (?tab=unread|all|mentions|done &type=approvals|money|alerts|mentions|system). */
 export function NotificationsPage() {
   const { user } = useSession();
-  const db = useOpsDb();
+  const db = useOpsDb("inbox");
   const online = useOnline();
   const [q, setQ] = useQueryStates(SPEC);
   const data = useQuery(() => peopleApi.listNotifications(), []);

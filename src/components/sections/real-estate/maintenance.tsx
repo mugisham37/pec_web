@@ -20,6 +20,7 @@ import {
   WrenchIcon,
   ZapIcon,
 } from "lucide-react";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -249,6 +250,16 @@ type Pending =
   | { kind: "assign"; v: TicketView; then?: "in-progress" }
   | { kind: "close"; v: TicketView };
 
+/** One board column, paged by the server. A successful write invalidates every query, so moves show up. */
+function useColumn(status: MaintenanceTicket["status"], filters: object) {
+  return useInfiniteQuery({
+    queryKey: ["maintenance-board", status, filters],
+    queryFn: ({ pageParam }) => realEstateApi.pageTickets({ ...filters, status, sort: "-priority", limit: 25, cursor: pageParam }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (p) => p.nextCursor ?? undefined,
+  });
+}
+
 /** S17 /real-estate/maintenance: board (drag or "Move to…") or list, report issue, assign, close with cost. */
 export function MaintenanceBoard() {
   const router = useRouter();
@@ -270,37 +281,37 @@ export function MaintenanceBoard() {
     assigneeId: q.mine ? user?.id : undefined,
   };
   const key = JSON.stringify(filters);
-  // shortcut: the board shows the 100 most urgent open tickets; the list pages through all of them.
-  const data = useQuery(() => realEstateApi.pageTickets({ ...filters, status: "open,assigned,in-progress", sort: "-priority", limit: 100 }), [key]);
-  const done = useQuery(() => realEstateApi.pageTickets({ ...filters, status: "done", resolvedSince: weekAgo, limit: 4 }), [key]);
+  // KPIs, the total and the people to assign come with a first page.
+  const data = useQuery(() => realEstateApi.pageTickets({ ...filters, status: "open,assigned,in-progress", limit: 1 }), [key]);
+  const open = useColumn("open", filters);
+  const assigned = useColumn("assigned", filters);
+  const started = useColumn("in-progress", filters);
+  const done = useColumn("done", { ...filters, resolvedSince: weekAgo });
+  const perColumn = [open, assigned, started, done];
   const list = useCursorList(realEstateApi.pageTickets, filters, 25);
   const properties = useQuery(() => realEstateApi.listProperties(), []);
   const k = data.data?.kpis;
-  const doneWeek = done.data?.items ?? [];
-  const doneTotal = done.data?.total ?? 0;
+  const doneTotal = done.data?.pages[0]?.total ?? 0;
   const resultCount = q.view === "board" ? (data.data?.total ?? 0) + doneTotal : list.total;
-  const boardItems = [...(data.data?.items ?? []), ...doneWeek].map((v) => ({
+  const boardItems = perColumn.flatMap((c) => c.data?.pages.flatMap((p) => p.items) ?? []).map((v) => ({
     id: v.ticket.id,
     name: v.ticket.title,
     column: v.ticket.status,
     v,
   }));
-  const columns = COLUMNS.map((c) =>
-    c.id === "done" && doneTotal > doneWeek.length
-      ? {
-          ...c,
-          footer: (
-            <Button
-              variant="link"
-              size="sm"
-              onClick={() => setQ({ view: "list" })}
-            >
-              + {doneTotal - doneWeek.length} more
-            </Button>
-          ),
-        }
-      : c,
-  );
+  const columns = COLUMNS.map((c, i) => {
+    const query = perColumn[i]!;
+    const total = query.data?.pages[0]?.total;
+    return {
+      ...c,
+      meta: total === undefined ? undefined : `${total} in all`,
+      footer: query.hasNextPage ? (
+        <Button variant="link" size="sm" loading={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
+          Load more
+        </Button>
+      ) : undefined,
+    };
+  });
 
   const restore = (before: MaintenanceTicket) =>
     realEstateApi.restoreTicket(before);
@@ -566,7 +577,7 @@ export function MaintenanceBoard() {
           <KanbanPage
             columns={columns}
             items={boardItems}
-            loading={data.loading && !data.data}
+            loading={perColumn.some((c) => c.isPending)}
             onMove={onMove}
             renderCard={(it) => (
               <button
@@ -601,6 +612,8 @@ export function MaintenanceBoard() {
           />
         ) : (
           <DataTable
+            views="maintenance"
+            exportName="Maintenance"
             {...list.table}
             columns={listCols}
             getRowId={(v) => v.ticket.id}

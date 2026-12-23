@@ -50,6 +50,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { peopleApi, useQuery } from "@/data/api";
+import { everyPage, useCursorList } from "@/hooks/use-cursor-list";
 import {
   inviteErrors,
   inviteExpiry,
@@ -148,48 +149,42 @@ export function UsersPage() {
   const { user: me } = useSession();
   const canEdit = useCan("users", "edit");
   const [q, setQ] = useQueryStates(SPEC);
-  const data = useQuery(() => peopleApi.listUsers(), []);
-  const users = useMemo(() => data.data ?? [], [data.data]);
+  const needle = q.q.trim().toLowerCase();
+  const filters = {
+    q: needle || undefined,
+    department: q.dept.join(",") || undefined,
+    role: q.role.join(",") || undefined,
+    status: q.status === "all" ? undefined : q.status === "deactivated" ? "suspended" : q.status,
+  };
+  const data = useCursorList(peopleApi.pageUsers, filters, 25);
+  const shown = data.table.data;
+  // The last-admin guard needs every admin, not just this page.
+  const admins = useQuery(() => peopleApi.listUsers({ role: "system-admin" }), []);
+  const users = useMemo(
+    () => [...new Map([...shown, ...(admins.data ?? []), ...(me ? [me] : [])].map((u) => [u.id, u])).values()],
+    [shown, admins.data, me],
+  );
   const [confirm, setConfirm] = useState<{
     kind: "deactivate" | "revoke";
     u: User;
   }>();
   const [busy, setBusy] = useState(false);
 
-  const needle = q.q.trim().toLowerCase();
-  const base = users.filter(
-    (u) =>
-      (!q.dept.length ||
-        (u.department
-          ? q.dept.includes(u.department)
-          : q.dept.includes("all"))) &&
-      (!q.role.length || q.role.includes(u.role)) &&
-      (!needle ||
-        u.name.toLowerCase().includes(needle) ||
-        u.email.includes(needle)),
-  );
-  const count = (t: Tab) =>
-    t === "all" ? base.length : base.filter((u) => tabOf(u) === t).length;
-  const shown = base
-    .filter((u) => q.status === "all" || tabOf(u) === q.status)
-    .sort((a, b) =>
-      a.id === me?.id
-        ? -1
-        : b.id === me?.id
-          ? 1
-          : ROLES.indexOf(a.role) - ROLES.indexOf(b.role) ||
-            a.name.localeCompare(b.name),
-    );
+  const counts = data.data?.counts;
+  const countOf = (status?: string) => (counts ?? []).filter((c) => !status || c.status === status).reduce((sum, c) => sum + c.count, 0);
   const totals = {
-    all: users.length,
-    active: users.filter((u) => u.status === "active").length,
-    invited: users.filter((u) => u.status === "invited").length,
-    deactivated: users.filter((u) => u.status === "suspended").length,
+    all: countOf(),
+    active: countOf("active"),
+    invited: countOf("invited"),
+    deactivated: countOf("suspended"),
   };
-  const editing = q.edit ? users.find((u) => u.slug === q.edit) : undefined;
+  // A deep link (`?edit=slug`) may point past this page.
+  const onPage = q.edit ? users.find((u) => u.slug === q.edit) : undefined;
+  const linked = useQuery(async () => (q.edit && !onPage ? (await peopleApi.pageUsers({ slug: q.edit })).items[0] : undefined), [q.edit, !!onPage]);
+  const editing = onPage ?? (linked.data?.slug === q.edit ? linked.data : undefined);
 
   const guardFor = (u: User, next: Partial<Pick<User, "role" | "status">>) =>
-    me ? userChangeError(users, me.id, u.id, next) : undefined;
+    me ? userChangeError(users.some((x) => x.id === u.id) ? users : [...users, u], me.id, u.id, next) : undefined;
 
   const run = async <T,>(p: Promise<T>, ok: (r: T) => void) => {
     setBusy(true);
@@ -297,6 +292,7 @@ export function UsersPage() {
     col.accessor((u) => u.department ?? "", {
       id: "dept",
       header: "Department",
+      enableSorting: false,
       cell: (c) =>
         c.row.original.department ? (
           <DepartmentChip department={c.row.original.department} />
@@ -307,6 +303,7 @@ export function UsersPage() {
     }),
     col.accessor("mfa", {
       header: "2-step",
+      enableSorting: false,
       cell: (c) => <TwoStep u={c.row.original} />,
       meta: { hideBelow: "lg" },
     }),
@@ -323,6 +320,7 @@ export function UsersPage() {
     col.accessor((u) => u.lastLoginAt ?? "", {
       id: "last",
       header: "Last active",
+      enableSorting: false,
       cell: (c) => (
         <div className="flex items-center gap-2 whitespace-nowrap">
           <StatusLine u={c.row.original} />
@@ -365,7 +363,7 @@ export function UsersPage() {
       <ListPage
         title="Users"
         description={
-          data.data
+          counts
             ? `${totals.all} people · ${totals.active} active · ${totals.invited} invited · ${totals.deactivated} deactivated`
             : "People who can sign in to PEC"
         }
@@ -376,7 +374,8 @@ export function UsersPage() {
             <ExportMenu
               title="PEC users"
               noun="people"
-              rows={shown}
+              rows={() => everyPage(peopleApi.pageUsers, filters)}
+              count={q.status === "all" ? totals.all : totals[q.status]}
               columns={[
                 { header: "Name", value: (u) => u.name },
                 { header: "Email", value: (u) => u.email },
@@ -409,7 +408,7 @@ export function UsersPage() {
               options: TABS.map((t) => ({
                 value: t,
                 label: t[0]!.toUpperCase() + t.slice(1),
-                count: count(t),
+                count: totals[t],
               })),
               value: q.status,
               onChange: (v) => setQ({ status: v }),
@@ -439,7 +438,7 @@ export function UsersPage() {
                 onChange: (v) => setQ({ role: v }),
               },
             ]}
-            resultCount={data.data ? shown.length : undefined}
+            resultCount={counts ? (q.status === "all" ? totals.all : totals[q.status]) : undefined}
             noun="people"
           />
         }
@@ -489,12 +488,10 @@ export function UsersPage() {
         <DataTable
           views="users"
           exportName="Users"
-          data={shown}
+          {...data.table}
           columns={columns}
           getRowId={(u) => u.id}
-          loading={data.loading && !data.data}
           skeletonRows={9}
-          pageSize={12}
           activeRowId={me?.id}
           isRowMuted={(u) => u.status === "suspended"}
           onRowClick={

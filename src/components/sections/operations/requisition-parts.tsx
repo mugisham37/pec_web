@@ -158,7 +158,7 @@ export function RequisitionBody({
   d: RequisitionDetail;
   className?: string;
 }) {
-  const db = useOpsDb();
+  const db = useOpsDb("requisition", d.requisition.id);
   const r = d.requisition;
   const link = linkLabel(db, r.link);
   const requester = d.row.requester;
@@ -506,7 +506,7 @@ export function RecordPaymentModal({
   onOpenChange: (o: boolean) => void;
   d: RequisitionDetail;
 }) {
-  const db = useOpsDb();
+  const db = useOpsDb("requisition", d.requisition.id);
   const r = d.requisition;
   const amount = r.approvedAmount ?? d.total;
   const pay = useMutation(operationsApi.recordRequisitionPayment);
@@ -559,7 +559,7 @@ export function ReturnInfoModal({
   onOpenChange: (o: boolean) => void;
   r: Requisition;
 }) {
-  const db = useOpsDb();
+  const db = useOpsDb("requisition");
   const [msg, setMsg] = useState("");
   const [touched, setTouched] = useState(false);
   const ret = useMutation(operationsApi.returnRequisition);

@@ -60,8 +60,10 @@ const withEmpty = (data: Partial<OpsDb>): OpsDb => {
 };
 export const EMPTY_OPS_DB = withEmpty({ decidable: new Set(), quick: new Set(), details: new Map() });
 
-export async function loadContext(): Promise<OpsDb> {
-  const { data: c } = await http.get<Raw>("/approvals/context");
+export type OpsScreen = "home" | "inbox" | "requisition" | "rules";
+
+export async function loadContext(screen: OpsScreen = "inbox", id?: string): Promise<OpsDb> {
+  const { data: c } = await http.get<Raw>("/approvals/context", { params: { screen, id } });
   // Newest round per record only: an earlier, sent-back round would block the new ladder.
   const latest = new Map<string, Raw>();
   for (const a of c.approvals) if (!latest.has(a.subjectId)) latest.set(a.subjectId, a);

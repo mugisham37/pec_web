@@ -541,6 +541,8 @@ export function SalesPipeline() {
           />
         ) : (
           <DataTable
+            views="sales"
+            exportName="Sales"
             {...list.table}
             columns={listCols}
             getRowId={(v) => v.deal.id}
